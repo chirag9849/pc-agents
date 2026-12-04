@@ -1,0 +1,65 @@
+{
+  "_comment": "SYNTHETIC TEST DATA ONLY. Fictional companies, prices and filings. Also the research-bundle schema example (see references/bundle-schema.md).",
+  "sessionDate": "2026-11-18",
+  "prices": {
+    "TESTFMCG": { "price": 460.0, "prevClose": 450.0, "asOf": "2026-11-18T15:30:00 IST", "session": "regular-close", "verified": true, "source": "SYNTHETIC NSE close + SYNTHETIC second source",
+      "history": [ { "date": "2025-12-31", "close": 380 }, { "date": "2026-08-18", "close": 420 }, { "date": "2026-10-16", "close": 440 }, { "date": "2026-11-11", "close": 445 }, { "date": "2026-11-17", "close": 450 } ] },
+    "TESTHOTEL": { "price": 1100.0, "prevClose": 1090.0, "asOf": "2026-11-18T15:30:00 IST", "session": "regular-close", "verified": true, "source": "SYNTHETIC" },
+    "TESTBANK": { "price": 820.0, "prevClose": 830.0, "asOf": "2026-11-18T15:30:00 IST", "session": "regular-close", "verified": false, "source": "SYNTHETIC single source",
+      "history": [ { "date": "2026-11-10", "close": 800 }, { "date": "2026-11-17", "close": 830 } ] },
+    "TESTPOWER": { "price": 270.0, "prevClose": 268.0, "asOf": "2026-11-17T15:30:00 IST", "session": "regular-close", "verified": true, "source": "SYNTHETIC (feed did not update today)" }
+  },
+  "benchmarks": {
+    "^NSEI": { "price": 25000, "prevClose": 24900, "asOf": "2026-11-18T15:30:00 IST", "session": "regular-close", "verified": true, "source": "SYNTHETIC",
+      "history": [ { "date": "2025-12-31", "close": 24000 }, { "date": "2026-08-18", "close": 24500 }, { "date": "2026-10-16", "close": 24800 }, { "date": "2026-11-11", "close": 24900 } ] },
+    "^CNXFMCG": { "price": 50000, "prevClose": 49800, "asOf": "2026-11-18T15:30:00 IST", "session": "regular-close", "verified": true, "source": "SYNTHETIC",
+      "history": [ { "date": "2025-12-31", "close": 48000 }, { "date": "2026-10-16", "close": 49000 } ] }
+  },
+  "corporateActions": {
+    "TESTFMCG": [ { "type": "demerger", "newTicker": "TESTHOTEL", "newName": "SYNTHETIC Test Hotels Ltd", "newSector": "Realty", "ratio": 0.1, "costShare": 0.25, "exDate": "2026-03-10", "source": "SYNTHETIC NSE corporate-action filing + company cost-apportionment notice" } ],
+    "TESTBANK": [ { "type": "bonus", "ratio": 2, "exDate": "2026-05-15", "source": "SYNTHETIC NSE filing: 1:1 bonus" } ]
+  },
+  "developments": [
+    { "ticker": "TESTBANK", "headline": "Q2 net interest income beats; margin slips", "category": "earnings", "impact": "high",
+      "context": "TESTBANK is a SYNTHETIC private lender that earns most of its income from the spread between loan yields and deposit costs.",
+      "fact": "NII rose 13% YoY to Rs 5,200 cr; NIM fell 10bp to 3.5%; GNPA improved to 1.3%.",
+      "marketReaction": "Shares fell 1.2% in the regular session.",
+      "mechanism": "Deposit repricing lags repo cuts, so funding costs stay high while loan yields reset lower, which compresses NIM.",
+      "interpretation": "Earnings growth is coming from volume, not margin.",
+      "view": "I would not read too much into one quarter of NIM compression; watch whether CASA ratio stabilises.",
+      "sources": [ { "title": "SYNTHETIC TESTBANK Q2 results filing", "url": "https://example.com/synthetic/testbank-q2", "date": "2026-11-18" } ] }
+  ],
+  "actuals": {
+    "TESTBANK": [
+      { "metric": "advances_growth_yoy", "period": "Q2 FY27", "value": 15.0, "unit": "pct", "source": "SYNTHETIC results filing", "date": "2026-11-18" },
+      { "metric": "nim", "period": "Q2 FY27", "value": 3.5, "unit": "pct", "source": "SYNTHETIC results filing", "date": "2026-11-18" },
+      { "metric": "gnpa_ratio", "period": "Q2 FY27", "value": 1.3, "unit": "pct", "source": "SYNTHETIC results filing", "date": "2026-11-18" }
+    ]
+  },
+  "earningsCalendar": [
+    { "ticker": "TESTBANK", "fiscalPeriod": "Q2 FY27", "date": "2026-11-18", "timing": "after market", "confirmed": true, "source": { "title": "SYNTHETIC NSE board-meeting intimation", "url": "https://example.com/synthetic/testbank-board" } },
+    { "ticker": "TESTPOWER", "fiscalPeriod": "Q2 FY27", "date": "2026-11-18", "timing": "after market", "confirmed": true, "source": { "title": "SYNTHETIC board-meeting intimation" } }
+  ],
+  "earningsReports": [
+    { "ticker": "TESTBANK", "fiscalPeriod": "Q2 FY27", "releaseDate": "2026-11-18",
+      "officialLinks": [ { "title": "SYNTHETIC results filing (NSE)", "url": "https://example.com/synthetic/testbank-q2" } ],
+      "metrics": [
+        { "name": "NII", "unit": "INR", "actual": 52000000000, "consensus": 50000000000, "consensusSource": "SYNTHETIC consensus", "priorYear": 46000000000 },
+        { "name": "NIM", "unit": "pct", "actual": 3.5, "consensus": 3.6, "consensusSource": "SYNTHETIC consensus", "priorYear": 3.6 },
+        { "name": "GNPA ratio", "unit": "pct", "actual": 1.3, "priorYear": 1.5 },
+        { "name": "PAT", "unit": "INR", "actual": 40000000000, "priorYear": 35000000000 },
+        { "name": "EPS", "unit": "INR/share", "actual": 21.5, "priorYear": 18.9 }
+      ],
+      "guidance": [ "Management guided FY27 loan growth of 15-16%." ],
+      "cashFlowBalanceSheet": [ "CASA ratio 38%; provision coverage 75%." ],
+      "callTakeaways": [],
+      "openQuestions": [ "How quickly do deposit costs fall after the repo cut?" ] }
+  ],
+  "macro": [
+    { "topic": "RBI policy", "impact": "medium", "fact": "SYNTHETIC: MPC cut the repo rate 25bp to 5.25%.",
+      "interpretation": "Lower policy rates reprice floating loans faster than deposits.",
+      "sensitivity": [ { "target": "TESTBANK", "direction": "negative near term", "why": "External-benchmark loans reprice immediately; deposits reprice with a lag, squeezing NIM." }, { "target": "TESTPOWER", "direction": "positive", "why": "Bond-proxy utility: lower yields raise the value of regulated cash flows." } ],
+      "sources": [ { "title": "SYNTHETIC RBI policy statement", "url": "https://example.com/synthetic/rbi", "date": "2026-11-18" } ] }
+  ],
+  "dataGaps": [ "TESTAUTO: no verified price today.", "TESTPOWER: primary feed did not publish the 2026-11-18 close." ]
+}

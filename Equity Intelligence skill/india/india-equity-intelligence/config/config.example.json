@@ -1,0 +1,13 @@
+﻿{
+  "_comment": "Example only. The real config.json is created in the data directory by `init` with the full 2026 NSE holiday list; edit that file.",
+  "reportTimeIST": "18:30",
+  "sessionCloseIST": "15:30",
+  "baseCurrency": "INR",
+  "broadBenchmarks": ["^NSEI", "^BSESN"],
+  "sectorBenchmarks": { "Banking": "^NSEBANK", "FMCG": "^CNXFMCG", "Automobile": "^CNXAUTO", "Power": "^CNXENERGY", "IT": "^CNXIT", "Pharma": "^CNXPHARMA" },
+  "alertThresholds": { "dailyMovePct": 5, "concentrationPct": 25, "staleTradingDays": 1 },
+  "thesisTolerances": { "metTolerancePct": 2, "majorMissPct": 10, "metTolerancePP": 0.5, "majorMissPP": 2 },
+  "nseHolidays": { "2027": [ { "date": "2027-01-26", "name": "Republic Day" } ] },
+  "specialSessions": [ { "date": "2027-11-07", "name": "Muhurat trading (example - confirm from NSE circular)", "reportAfterIST": "20:30" } ],
+  "externalAlertChannels": []
+}

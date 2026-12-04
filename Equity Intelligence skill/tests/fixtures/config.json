@@ -1,0 +1,160 @@
+{
+ "_note": "Test fixture: made-up watchlist settings for the unit tests. Not anyone's holdings; the MAPLELEAF position is invented.",
+ "model": "claude-sonnet-5-5",
+ "thesis_rollup_days": 7,
+ "fast_model": "claude-haiku-5-5",
+ "port": 8784,
+ "news_every_min": 15,
+ "notify_within_hours": 3,
+ "max_live_pings_per_cycle": 3,
+ "highlights_every_min": 55,
+ "thesis_every_hours": 20,
+ "hub": "http://127.0.0.1:8781/api/agent/notify",
+ "markets": {
+  "india": {
+   "name": "India",
+   "currency": "INR",
+   "tz": "Asia/Kolkata",
+   "report": "18:30",
+   "report_label": "18:30 IST",
+   "rss": "hl=en-IN&gl=IN&ceid=IN:en",
+   "macro_query": "Nifty Sensex market",
+   "benchmark": {
+    "symbol": "^NSEI",
+    "name": "Nifty 50"
+   },
+   "stocks": [
+    {
+     "symbol": "ITC",
+     "yahoo": "ITC.NS",
+     "name": "ITC",
+     "query": "ITC Ltd",
+     "sector": "FMCG",
+     "context": "share|stock|price|profit|result|q[1-4]|cigarette|fmcg|demerger|dividend|market|nse|bse|target|brokerage|rating",
+     "exclude": [
+      "ITC Hotels?",
+      "ITC Grand \\w+",
+      "GST ITC",
+      "ITC Michigan",
+      "input tax credit"
+     ]
+    },
+    {
+     "symbol": "HDFCBANK",
+     "yahoo": "HDFCBANK.NS",
+     "name": "HDFC Bank",
+     "query": "HDFC Bank",
+     "sector": "Banks"
+    },
+    {
+     "symbol": "M&M",
+     "yahoo": "M&M.NS",
+     "name": "Mahindra & Mahindra",
+     "query": "Mahindra & Mahindra",
+     "sector": "Autos",
+     "aliases": [
+      "M&M",
+      "Mahindra & Mahindra"
+     ],
+     "exclude": [
+      "Tech Mahindra",
+      "Kotak Mahindra( Bank)?",
+      "Mahindra Finance",
+      "M&M[\u2019']s"
+     ]
+    },
+    {
+     "symbol": "NTPC",
+     "yahoo": "NTPC.NS",
+     "name": "NTPC",
+     "query": "NTPC Ltd",
+     "sector": "Power",
+     "context": "share|stock|profit|q[1-4]|power|mw|order|target|plant|energy|result|rating",
+     "exclude": [
+      "RRB NTPC"
+     ]
+    },
+    {
+     "symbol": "VBL",
+     "yahoo": "VBL.NS",
+     "name": "Varun Beverages",
+     "query": "Varun Beverages",
+     "sector": "Beverages"
+    },
+    {
+     "symbol": "MAPLELEAF",
+     "yahoo": "MAPLELEAF.NS",
+     "name": "Maple Leaf Hotels",
+     "query": "Maple Leaf Hotels",
+     "sector": "Hotels",
+     "position": {
+      "avg_cost": 100,
+      "target": 150
+     }
+    }
+   ],
+   "title_query": true,
+   "require_name_in_title": true
+  },
+  "us": {
+   "name": "US",
+   "currency": "USD",
+   "tz": "America/New_York",
+   "report": "18:30",
+   "report_label": "18:30 ET",
+   "rss": "hl=en-US&gl=US&ceid=US:en",
+   "macro_query": "stock market today S&P 500",
+   "benchmark": {
+    "symbol": "SPY",
+    "name": "S&P 500 (SPY)"
+   },
+   "stocks": [
+    {
+     "symbol": "MSFT",
+     "yahoo": "MSFT",
+     "name": "Microsoft",
+     "query": "Microsoft",
+     "sector": "Software"
+    },
+    {
+     "symbol": "NVDA",
+     "yahoo": "NVDA",
+     "name": "Nvidia",
+     "query": "Nvidia",
+     "sector": "Semiconductors"
+    },
+    {
+     "symbol": "AMZN",
+     "yahoo": "AMZN",
+     "name": "Amazon",
+     "query": "Amazon",
+     "sector": "Internet retail / cloud"
+    },
+    {
+     "symbol": "META",
+     "yahoo": "META",
+     "name": "Meta Platforms",
+     "query": "Meta Platforms",
+     "sector": "Internet media"
+    },
+    {
+     "symbol": "NFLX",
+     "yahoo": "NFLX",
+     "name": "Netflix",
+     "query": "Netflix",
+     "sector": "Streaming"
+    }
+   ]
+  }
+ },
+ "judge_every_min": 30,
+ "max_alerts_per_stock_per_day": 3,
+ "move_alert_pct": 8,
+ "move_skip_after_news_hours": 6,
+ "highlights_llm": false,
+ "news_per_stock": 25,
+ "late_listing_hours": 12,
+ "research_ping_pct": 10,
+ "research_notify_hours": 12,
+ "view_add_pct": 20
+}

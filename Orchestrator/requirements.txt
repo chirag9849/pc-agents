@@ -1,0 +1,2 @@
+tzdata
+anthropic  # learning module's weekly wording (via _shared/claude/claudekit.py)

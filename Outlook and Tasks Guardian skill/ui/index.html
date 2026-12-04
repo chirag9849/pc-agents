@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guardian</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23040509'/><path d='M4 12 8 4 12 12Z' fill='%231e6cff'/></svg>">
+<link rel="stylesheet" href="/_shared/sui/sui.css">
+<link rel="stylesheet" href="/_shared/sui/agentpage.css">
+<link rel="stylesheet" href="/_shared/sui/workspace.css">
+<link rel="stylesheet" href="/guardian.css">
+</head>
+<body>
+<div class="v2" id="page">
+  <header class="top">
+    <div class="ttl">
+      <h1>Guardian</h1>
+      <p class="sum" id="sum"></p>
+    </div>
+    <nav class="links right" aria-label="Page">
+      <a href="/" class="lk" id="back">‹ All agents</a>
+      <button type="button" class="lk" id="dialbtn" aria-expanded="false" aria-controls="day">Today's dial</button>
+      <a href="/classic.html" class="lk">Classic view</a>
+      <span class="sui-live off" id="live"><i></i><span>Connecting</span></span>
+    </nav>
+  </header>
+
+  <section class="gday" id="day" hidden aria-label="Today's dial"></section>
+
+  <nav class="splits" id="splits" role="tablist" aria-label="Sections"></nav>
+
+  <main class="pane">
+    <div class="lcol">
+      <section class="box" aria-labelledby="h-tasks"><h2 class="boxh" id="h-tasks">Tasks <span id="n-tasks"></span></h2>
+        <div class="list" id="list"></div></section>
+      <section class="box" aria-labelledby="h-mail"><h2 class="boxh" id="h-mail">Mail <span id="n-mail"></span></h2>
+        <div class="list mail" id="mlist"></div></section>
+    </div>
+    <section class="detail box" id="detail" aria-live="polite"></section>
+  </main>
+
+  <p class="keys" id="keys">
+    <span><kbd>J</kbd><kbd>K</kbd> move</span><span class="ow"><kbd>E</kbd> done</span><span class="ow"><kbd>H</kbd> snooze</span>
+    <span class="ow"><kbd>B</kbd> book</span><span class="ow"><kbd>P</kbd> pin mail</span><span class="ow"><kbd>N</kbd> note</span>
+    <span class="ow"><kbd>Alt</kbd><kbd>↑</kbd><kbd>↓</kbd> reorder (or drag)</span><span><kbd>1</kbd>–<kbd>8</kbd> jump to a section</span>
+  </p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="/_shared/sui/sui.js"></script>
+<script src="/_shared/sui/dial.js"></script>
+<script src="/_shared/sui/agentpage.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,193 @@
+{
+ "_note": "Test fixture: made-up theses for the unit tests.",
+ "stocks": {
+  "ITC": {
+   "original": {
+    "status": "draft",
+    "label": "Draft thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "Steady cash flows"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": []
+  },
+  "HDFCBANK": {
+   "original": {
+    "status": "draft",
+    "label": "Draft thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "Large deposit base"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": []
+  },
+  "M&M": {
+   "original": {
+    "status": "draft",
+    "label": "Draft thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "Strong SUV demand"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": []
+  },
+  "NTPC": {
+   "original": {
+    "status": "draft",
+    "label": "Draft thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "Power demand growth"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": []
+  },
+  "VBL": {
+   "original": {
+    "status": "draft",
+    "label": "Draft thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "Beverage distribution"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": []
+  },
+  "MAPLELEAF": {
+   "original": {
+    "status": "owner",
+    "label": "My thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "Made-up owner thesis"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": []
+  },
+  "MSFT": {
+   "original": {
+    "status": "draft",
+    "label": "Draft thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "Cloud growth"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": [],
+   "adopted": "2026-11-20"
+  },
+  "NVDA": {
+   "original": {
+    "status": "draft",
+    "label": "Draft thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "AI chips"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": []
+  },
+  "AMZN": {
+   "original": {
+    "status": "draft",
+    "label": "Draft thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "Cloud and retail"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": []
+  },
+  "META": {
+   "original": {
+    "status": "draft",
+    "label": "Draft thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "Ads"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": []
+  },
+  "NFLX": {
+   "original": {
+    "status": "draft",
+    "label": "Draft thesis",
+    "authorship": "Made-up test thesis",
+    "written": "2026-11-19",
+    "why_own": [
+     "Subscribers"
+    ],
+    "liked_since": null,
+    "holds": [],
+    "shaky": []
+   },
+   "revisions": [],
+   "expected_return": null,
+   "research": []
+  }
+ }
+}

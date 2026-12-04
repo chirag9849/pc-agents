@@ -1,0 +1,42 @@
+/* Guardian-only additions to the shared workspace layout (_shared/sui/workspace.css, do not fork that file).
+   - the header's right side (links, Today's dial toggle, LIVE badge, and owner.js's Sign in, which it puts in
+     ".top .right" before the LIVE badge)
+   - the day dial (SUI.page.dayPanel, styled by agentpage.css) opened in place above the boxes
+   - read-only rows for visitors on the public site (.ro, rows without a circle: .nock) */
+.top { flex-wrap: wrap; }
+.top .right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: flex-end; }
+.top .right .sui-live { padding: 3px 9px 3px 8px; font-size: 10px; }
+button.lk { background: none; border: 0; padding: 0; cursor: pointer; }
+button.lk[aria-expanded="true"] { color: var(--sui-text); }
+button.lk::after { content: " ▾"; font-size: 9px; }
+button.lk[aria-expanded="true"]::after { content: " ▴"; }
+.lk:focus-visible, .splits button:focus-visible, .ck:focus-visible, .ib:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 2px; }
+
+/* the day dial, in place (collapsed by default) */
+.gday { margin: 14px 0 2px; }
+.gday[hidden] { display: none; }
+.gday > h2 { font: 11px var(--sui-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--sui-dim);
+  margin: 0 0 10px; display: flex; align-items: center; gap: 10px; }
+.gday > h2 .right { margin-left: auto; display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; }
+.gday .empty { padding: 14px 0; font: 13.5px var(--sui-font-reg); text-align: left; }
+.gday .day .pings { max-height: 420px; }
+
+/* rows without a circle (visitors on the site; read-only) */
+.row.nock { grid-template-columns: minmax(0, 1fr) auto; padding-left: 16px; }
+.ro .keys .ow { display: none; }
+
+/* his own task order: a grip on hover drags a row within its section */
+.row .grip { position: absolute; left: 2px; top: 11px; width: 9px; height: 15px; cursor: grab; opacity: 0;
+  background-image: radial-gradient(circle, #5a6a90 1px, transparent 1.4px); background-size: 4.5px 5px; }
+.row:hover .grip { opacity: 1; }
+.row .grip:active { cursor: grabbing; }
+.row.dragging { opacity: .45; }
+.row.drop-before { box-shadow: inset 0 2px 0 var(--sui-blue); }
+.row.drop-after { box-shadow: inset 0 -2px 0 var(--sui-blue); }
+
+@media (max-width: 860px) {
+  .row .grip { display: none; }
+  .top { align-items: flex-start; }
+  .top .right { width: 100%; justify-content: flex-start; gap: 14px; }
+  .top .right .sui-live { margin-left: auto; }
+}

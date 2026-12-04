@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "reportTimeET": "18:30",
+  "baseCurrency": "USD",
+  "broadBenchmarks": ["SPY", "QQQ"],
+  "sectorBenchmarks": {
+    "Information Technology": "XLK", "Communication Services": "XLC", "Consumer Discretionary": "XLY",
+    "Consumer Staples": "XLP", "Financials": "XLF", "Health Care": "XLV", "Industrials": "XLI",
+    "Energy": "XLE", "Materials": "XLB", "Utilities": "XLU", "Real Estate": "XLRE"
+  },
+  "alertThresholds": { "dailyMovePct": 5, "concentrationPct": 25, "staleTradingDays": 1 },
+  "thesisTolerances": { "metTolerancePct": 2, "majorMissPct": 10, "metTolerancePP": 0.5, "majorMissPP": 2 },
+  "adHocMarketClosures": [ { "date": "2025-01-09", "name": "National Day of Mourning (President Carter)" } ],
+  "externalAlertChannels": [],
+  "secUserAgent": ""
+}

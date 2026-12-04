@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Portal Bridge settings</title>
+<link rel="stylesheet" href="sui-lite.css">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body class="options">
+  <div class="wrap">
+    <div><span class="sui-tag">Portal Bridge</span></div>
+    <h1>Agent ports</h1>
+    <p>The bridge asks these local agents (on 127.0.0.1) for Outlook jobs, about once a minute.
+      Guardian (Outlook and Tasks) is 8781.</p>
+
+    <section class="sui-panel" aria-labelledby="h-ports">
+      <div class="sui-panel-head"><span class="sui-label" id="h-ports">Ports</span></div>
+      <div class="sui-panel-body">
+        <div id="list"></div>
+        <form class="add" id="add-form">
+          <input id="new-port" inputmode="numeric" placeholder="Add a port, e.g. 8784" autocomplete="off" aria-label="New agent port">
+          <button class="sui-btn" type="submit">Add</button>
+        </form>
+      </div>
+    </section>
+
+    <div class="bar">
+      <button class="sui-btn primary" id="save" type="button">Save</button>
+      <button class="sui-btn" id="reset" type="button">Back to 8781</button>
+      <span class="note" id="note" role="status"></span>
+    </div>
+
+    <p>Only 127.0.0.1 is ever contacted for agents. The pages the bridge may open are fixed:
+      the Outlook inbox list (outlook.cloud.microsoft/mail/) and the Outlook week view (outlook.cloud.microsoft/calendar/view/week).</p>
+  </div>
+<script type="module" src="options.js"></script>
+</body>
+</html>

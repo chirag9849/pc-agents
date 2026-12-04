@@ -1,0 +1,13 @@
+# Manifest the Orchestrator reads to discover this agent (one per folder next to it).
+id = "{{id}}"
+number = "{{num}}"
+name = "{{title}}"
+kind = "service"
+start = ".venv/Scripts/pythonw.exe agent.py run"
+once = ".venv/Scripts/python.exe agent.py once"
+state = "data/state.json"
+dashboard = "http://127.0.0.1:{{port}}/"
+api = "http://127.0.0.1:{{port}}/api"
+ledger_id = "{{id}}"
+triggers = ["every 30 min"]
+theme = "../_shared/sui"

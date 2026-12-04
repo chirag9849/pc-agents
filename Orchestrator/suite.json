@@ -1,0 +1,36 @@
+{
+  "id": "orchestrator",
+  "title": "Orchestrator",
+  "about": "The home page for all agents, with health checks and restarts.",
+  "python": "3.12",
+  "requirements": "requirements.txt",
+  "setup": [],
+  "start": [
+    "pythonw",
+    "-m",
+    "orchestrator",
+    "run"
+  ],
+  "stop": {
+    "kind": "port",
+    "value": "8780"
+  },
+  "running": {
+    "kind": "port",
+    "value": "8780"
+  },
+  "keys": [
+    {
+      "env": "ANTHROPIC_API_KEY",
+      "need": "optional",
+      "why": "Used only for the weekly wording of the learning note."
+    }
+  ],
+  "at_sign_in": true,
+  "default_on": true,
+  "needs": [],
+  "platforms": [
+    "windows"
+  ],
+  "task_name": "Sub-Agent 00 - Orchestrator"
+}

@@ -1,0 +1,503 @@
+"""claudekit: the one Claude call path for every sub-agent (a design rule, IDEAS.md 2.7).
+
+    ask(agent, call, system, user, schema=None, model=..., max_tokens=..., effort=..., cache_prefix=None)
+        -> parsed JSON (schema given) or text, or None (no key, error, refusal, or skipped by the cap)
+    request(...) -> Reply with .data, .error, .usd, .tokens, .model, .skipped (for callers that keep tallies)
+
+- Structured JSON output via output_config.format. The server-side refusal fallback (beta) is sent
+  only on Opus. Haiku has none: a failed Haiku call is retried once on Haiku, then skipped until the
+  caller's next run (never escalated to Opus, which costs ~40x).
+- One usage log for all agents: usage.jsonl here, one line per call:
+  {"at", "agent", "call", "model", "in", "out", "cache_read", "cache_write", "usd"}
+  A paid call made to test or improve an agent must run with CLAUDEKIT_TEST=1: its line gets "test": true,
+  the websites leave it out of the cost figures, and the rupee limit still counts it (real money).
+- Monthly cap per agent in caps.json (owner edits it): from 80% of the cap Opus calls run on Haiku;
+  from 100% non-essential calls (essential=False) are skipped and return None. Each decision is
+  logged once per agent/call/day to decisions.jsonl.
+- cache_prefix=True marks the system prompt for prompt caching; a string is sent as a cached first
+  system block ahead of `system`. Prefixes under the model's minimum (512 tokens on the 5.5 models)
+  simply don't cache; cache_read / cache_write in the log show what happened.
+- The API key comes from ANTHROPIC_API_KEY or the Windows user environment. It is never printed or logged.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sys
+import threading
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+HERE = Path(__file__).resolve().parent
+USAGE = HERE / "usage.jsonl"
+CAPS = HERE / "caps.json"
+DECISIONS = HERE / "decisions.jsonl"
+IST = ZoneInfo("Asia/Kolkata")
+log = logging.getLogger("claudekit")
+
+OPUS, SONNET, HAIKU = "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# $ per million tokens: input, output, cache read, cache write (5-minute TTL = 1.25x input).
+# Batch API = 50% of all four. Source: claude-api skill, cached 2026-11-03.
+PRICE = {
+    OPUS: (4.0, 20.0, 0.20, 5.0),
+    SONNET: (2.0, 10.0, 0.10, 2.5),
+    HAIKU: (0.10, 0.50, 0.01, 0.125),
+    "claude-opus-5": (5.0, 25.0, 0.50, 6.25),      # possible server-side fallback targets
+    "claude-opus-4-8": (5.0, 25.0, 0.50, 6.25),
+    "claude-sonnet-5": (2.0, 10.0, 0.20, 2.5),
+}
+HAIKU_LONG = (0.50, 2.50, 0.05, 0.625)             # Haiku 5.5 prompts over 100K tokens
+DEFAULT_CAPS = {"equity": 2.5, "guardian": 2.0, "placement": 0.5, "academic": 0.5}
+DROP_AT, SKIP_AT = 0.8, 1.0
+# A design rule (2026-11-28): one monthly limit in rupees for ALL agents together ("_budget_inr" in caps.json).
+# warn: one heads-up ping and Opus runs on Sonnet; optional: non-essential calls stop; routine: every call
+# except the core ones stops; hard: everything stops (checked with the call's worst-case cost first).
+DEFAULT_BUDGET = {"warn": 300, "optional": 380, "routine": 450, "hard": 500}
+CORE = {("guardian", "mail"), ("equity", "judge")}     # mail and big-news alerts stop last
+FX = HERE.parents[1] / "Orchestrator" / "data" / "fx.json"
+BUDGET_STATE = HERE / "budget_state.json"
+HUB = "http://127.0.0.1:8781/api/agent/notify"
+
+
+def now_iso() -> str:
+    return datetime.now(IST).isoformat(timespec="seconds")
+
+
+# ------------------------------------------------------------------ prices and the log
+def _price(model: str | None) -> tuple:
+    m = model or OPUS
+    if m in PRICE:
+        return PRICE[m]
+    for k in sorted(PRICE, key=len, reverse=True):     # dated or suffixed ids
+        if m.startswith(k):
+            return PRICE[k]
+    return PRICE[OPUS]
+
+
+def cost(model: str | None, inp: int, out: int, cache_read: int = 0, cache_write: int = 0,
+         batch: bool = False) -> float:
+    p = _price(model)
+    if p is PRICE[HAIKU] and inp + cache_read + cache_write > 100_000:
+        p = HAIKU_LONG
+    usd = (inp * p[0] + out * p[1] + cache_read * p[2] + cache_write * p[3]) / 1e6
+    return usd * (0.5 if batch else 1.0)
+
+
+_wlock = threading.Lock()
+
+
+def log_usage(agent: str, call: str, model: str | None, inp: int, out: int, cache_read: int = 0,
+              cache_write: int = 0, usd: float | None = None, at: str | None = None, **extra) -> float:
+    """Append one line to usage.jsonl and return its dollars. Never raises."""
+    if usd is None:
+        usd = cost(model, inp, out, cache_read, cache_write, batch=bool(extra.get("batch")))
+    row = {"at": at or now_iso(), "agent": agent, "call": call, "model": model, "in": int(inp or 0),
+           "out": int(out or 0), "cache_read": int(cache_read or 0), "cache_write": int(cache_write or 0),
+           "usd": round(usd, 6)}
+    row.update({k: v for k, v in extra.items() if v not in (None, "", False)})
+    if os.environ.get("CLAUDEKIT_TEST"):               # testing, not running: the websites leave it out
+        row["test"] = True
+    try:
+        with _wlock, open(USAGE, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except OSError:
+        log.debug("usage log failed", exc_info=True)
+    return usd
+
+
+def rows() -> list[dict]:
+    out = []
+    try:
+        with open(USAGE, encoding="utf-8") as f:
+            for ln in f:
+                try:
+                    out.append(json.loads(ln))
+                except ValueError:
+                    continue
+    except OSError:
+        pass
+    return out
+
+
+_tot = {"pos": 0, "by": {}}                          # (agent, "YYYY-MM" or "YYYY-MM-DD") -> [usd, calls]
+_rlock = threading.Lock()
+
+
+def _totals() -> dict:
+    """Running totals read incrementally from usage.jsonl (other agents append to it too)."""
+    with _rlock:
+        try:
+            size = USAGE.stat().st_size
+        except OSError:
+            return _tot["by"]
+        if size < _tot["pos"]:
+            _tot.update(pos=0, by={})
+        if size > _tot["pos"]:
+            with open(USAGE, "rb") as f:
+                f.seek(_tot["pos"])
+                chunk = f.read()
+            end = chunk.rfind(b"\n") + 1
+            for ln in chunk[:end].splitlines():
+                try:
+                    r = json.loads(ln)
+                    a, at, usd = r.get("agent") or "?", r.get("at") or "", float(r.get("usd") or 0)
+                except (ValueError, TypeError):
+                    continue
+                for k in ((a, at[:7]), (a, at[:10])):
+                    v = _tot["by"].setdefault(k, [0.0, 0])
+                    v[0] += usd
+                    v[1] += 1
+            _tot["pos"] += end
+        return _tot["by"]
+
+
+def caps() -> dict:
+    try:
+        c = json.loads(CAPS.read_text(encoding="utf-8"))
+        return {k: float(v) for k, v in c.items() if not k.startswith("_")}
+    except (OSError, ValueError, TypeError):
+        if not CAPS.exists():
+            try:
+                CAPS.write_text(json.dumps({"_note": "Monthly Claude cap per agent in US$. From 80% Opus calls run on "
+                                            "Haiku; from 100% non-essential calls are skipped.", **DEFAULT_CAPS},
+                                           indent=1), encoding="utf-8")
+            except OSError:
+                pass
+        return dict(DEFAULT_CAPS)
+
+
+def spent(agent: str, period: str | None = None) -> float:
+    """Dollars logged for an agent in a period: "YYYY-MM" (default: this month) or "YYYY-MM-DD"."""
+    return _totals().get((agent, period or now_iso()[:7]), [0.0, 0])[0]
+
+
+def summary() -> dict:
+    """Per agent: today's $, month-to-date $, calls, the cap and how much of it is used."""
+    t = now_iso()
+    by, cp = _totals(), caps()
+    agents = sorted({a for a, _ in by} | set(cp))
+    out = {}
+    for a in agents:
+        d, m = by.get((a, t[:10]), [0.0, 0]), by.get((a, t[:7]), [0.0, 0])
+        cap = cp.get(a)
+        out[a] = {"today_usd": round(d[0], 4), "calls_today": d[1], "month_usd": round(m[0], 4),
+                  "calls_month": m[1], "cap_usd": cap, "cap_used_pct": round(m[0] / cap * 100, 1) if cap else None,
+                  "mode": _mode(m[0], cap)}
+    return out
+
+
+def _mode(month_usd: float, cap: float | None) -> str:
+    if not cap:
+        return "normal"
+    f = month_usd / cap
+    return "skip non-essential" if f >= SKIP_AT else "Opus->Sonnet" if f >= DROP_AT else "normal"
+
+
+# ------------------------------------------------------------------ the all-agents rupee budget
+def fx() -> float:
+    """Rupees per dollar from the orchestrator's daily rate; 92.98 if it can't be read."""
+    try:
+        return float(json.loads(FX.read_text(encoding="utf-8"))["rate"]) or 92.98
+    except (OSError, ValueError, KeyError, TypeError):
+        return 92.98
+
+
+def budget() -> dict:
+    try:
+        b = json.loads(CAPS.read_text(encoding="utf-8")).get("_budget_inr") or {}
+        return {k: float(b.get(k, v)) for k, v in DEFAULT_BUDGET.items()}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {k: float(v) for k, v in DEFAULT_BUDGET.items()}
+
+
+def month_inr(period: str | None = None) -> float:
+    """Rupees logged this month by every agent together."""
+    p = period or now_iso()[:7]
+    return sum(v[0] for (a, k), v in _totals().items() if k == p) * fx()
+
+
+def tier(agent: str, call: str, essential: bool) -> str:
+    return "core" if (agent, call) in CORE else "routine" if essential else "optional"
+
+
+def budget_status() -> dict:
+    b, m = budget(), month_inr()
+    level = next((k for k in ("hard", "routine", "optional", "warn") if m >= b[k]), "normal")
+    stops = {"normal": "nothing", "warn": "nothing yet; Opus calls run on Sonnet",
+             "optional": "optional calls (task estimates, quick takes, highlights, drafts)",
+             "routine": "everything except mail rating and Equity news judging",
+             "hard": "every Claude call"}[level]
+    return {"month_inr": round(m, 1), "fx": fx(), "levels": b, "level": level, "stopped": stops}
+
+
+_btold: set = set()
+
+
+def _heads_up(level: str, m: float, b: dict) -> None:
+    """One ping per level per month through the Guardian hub, remembered in budget_state.json."""
+    month = now_iso()[:7]
+    if (month, level) in _btold:
+        return
+    _btold.add((month, level))
+    try:
+        st = json.loads(BUDGET_STATE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        st = {}
+    if st.get("month") != month:
+        st = {"month": month, "told": []}
+    if level in st["told"]:
+        return
+    st["told"].append(level)
+    try:
+        BUDGET_STATE.write_text(json.dumps(st), encoding="utf-8")
+    except OSError:
+        pass
+    # No spend figure in the ping or in a skip reason: both can show on the websites, and the amount behind
+    # them includes testing calls. The figure goes to the local log only.
+    title, body = {"warn": ("first warning", "At the next level optional calls stop (task estimates, quick takes, highlights)."),
+                   "optional": ("optional calls stopped", "At the next level briefs, theses and Academic stop too."),
+                   "routine": ("only mail and news alerts run", "Everything stops at the monthly limit."),
+                   "hard": ("limit reached", "Every Claude call has stopped until the 1st; keyword fallbacks keep mail working.")}[level]
+    title = f"Claude budget: {title}"
+    log.warning("claude budget: Rs %.0f of Rs %.0f for all agents. %s", m, b["hard"], body)
+    if os.environ.get("CLAUDEKIT_NO_PING"):
+        return
+
+    def send():
+        import urllib.request
+        p = {"agent": "orchestrator", "key": f"budget:{month}:{level}", "ref": f"budget:{month}", "tag": "System",
+             "title": title, "body": body, "deliver": "both"}
+        try:
+            req = urllib.request.Request(HUB, data=json.dumps(p).encode("utf-8"),
+                                         headers={"Content-Type": "application/json"}, method="POST")
+            urllib.request.urlopen(req, timeout=10).close()
+        except Exception:  # noqa: BLE001  the hub may be down; the log line above stays
+            log.debug("budget ping failed", exc_info=True)
+    threading.Thread(target=send, daemon=True).start()
+
+
+def _budget_check(agent: str, call: str, essential: bool, model: str, system: str, user: str,
+                  max_tokens: int) -> tuple[str | None, str]:
+    """(reason to skip or None, model to use). The hard stop counts this call's worst case first, so
+    real spend can't pass it: input estimated at 1 token per 3 characters, output at max_tokens."""
+    b, m, t = budget(), month_inr(), tier(agent, call, essential)
+    level = next((k for k in ("hard", "routine", "optional", "warn") if m >= b[k]), None)
+    if level:
+        _heads_up(level, m, b)
+    worst = cost(model, (len(system or "") + len(user or "")) // 3, max_tokens) * fx()
+    if m + worst > b["hard"]:
+        return f"monthly budget: this call (up to Rs {worst:.1f}) would pass the monthly limit", model
+    if t != "core" and m >= b["routine"]:
+        return "monthly budget: routine stop reached", model
+    if t == "optional" and m >= b["optional"]:
+        return "monthly budget: optional stop reached", model
+    if m >= b["warn"] and model.startswith("claude-opus"):
+        return None, SONNET
+    return None, model
+
+
+_told: set = set()
+
+
+def _decide(agent: str, call: str, what: str, month_usd: float, cap: float) -> None:
+    key = (agent, call, what, now_iso()[:10])
+    if key in _told:
+        return
+    _told.add(key)
+    log.warning("claude cap: %s %s -> %s (month $%.2f of $%.2f)", agent, call, what, month_usd, cap)
+    try:
+        with _wlock, open(DECISIONS, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"at": now_iso(), "agent": agent, "call": call, "decision": what,
+                                "month_usd": round(month_usd, 4), "cap_usd": cap}) + "\n")
+    except OSError:
+        pass
+
+
+# ------------------------------------------------------------------ client
+def key() -> str | None:
+    """ANTHROPIC_API_KEY from the process, else the Windows user environment (a service started
+    before the key was set doesn't see it in os.environ). Never print the value."""
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return os.environ["ANTHROPIC_API_KEY"]
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+            return winreg.QueryValueEx(k, "ANTHROPIC_API_KEY")[0]
+    except (OSError, ImportError):
+        return None
+
+
+def available() -> bool:
+    return bool(key())
+
+
+_client = None
+_clock = threading.Lock()
+
+
+def client():
+    global _client
+    with _clock:
+        if _client is None:
+            k = key()
+            if not k:
+                return None
+            import anthropic
+            _client = anthropic.Anthropic(api_key=k, max_retries=3, timeout=120)
+    return _client
+
+
+# ------------------------------------------------------------------ calls
+@dataclass
+class Reply:
+    data: object = None
+    error: str | None = None
+    model: str | None = None
+    stop: str | None = None
+    usd: float = 0.0
+    tokens: dict = field(default_factory=lambda: {"in": 0, "out": 0, "cache_read": 0, "cache_write": 0})
+    skipped: str | None = None
+    calls: int = 0
+
+    @property
+    def ok(self) -> bool:
+        return self.data is not None
+
+
+def _flow_tick(stage: str, agent: str, call: str):
+    """One count for the flow watchdog (_shared/flow; off unless switched on). Never for test calls."""
+    if os.environ.get("CLAUDEKIT_TEST"):
+        return
+    try:
+        fdir = str(Path(__file__).resolve().parents[1] / "flow")
+        if fdir not in sys.path:
+            sys.path.insert(0, fdir)
+        import flow
+        flow.tick("claude", stage, 1, f"{agent}:{call}")
+    except Exception:                                   # noqa: BLE001
+        pass
+
+
+def _system(system: str, cache_prefix) -> object:
+    if not cache_prefix:
+        return system
+    cc = {"type": "ephemeral"}
+    if isinstance(cache_prefix, str):
+        blocks = [{"type": "text", "text": cache_prefix, "cache_control": cc}]
+        if system:
+            blocks.append({"type": "text", "text": system})
+        return blocks
+    return [{"type": "text", "text": system, "cache_control": cc}]
+
+
+def request(agent: str, call: str, system: str, user: str, schema: dict | None = None, *,
+            model: str | None = None, max_tokens: int = 3000, effort: str | None = "low",
+            cache_prefix=None, essential: bool = True, stream: bool = False,
+            timeout: float | None = None, max_retries: int | None = None) -> Reply:
+    rep = Reply()
+    c = client()
+    if c is None:
+        rep.error = "no ANTHROPIC_API_KEY"
+        log.warning("claude (%s %s): %s", agent, call, rep.error)
+        return rep
+    use = model or OPUS
+    cap = caps().get(agent)
+    note = None
+    if cap:
+        m = spent(agent)
+        if m >= cap * SKIP_AT and not essential:
+            _decide(agent, call, "skipped (over cap)", m, cap)
+            rep.skipped = rep.error = "over monthly cap"
+            return rep
+        if m >= cap * DROP_AT and use.startswith("claude-opus"):   # 2026-11-28: Sonnet, not Haiku
+            _decide(agent, call, f"{use} -> {SONNET}", m, cap)
+            note, use = f"cap: {use} -> sonnet", SONNET
+    why, to = _budget_check(agent, call, essential, use, system, user, max_tokens)
+    if why:
+        _decide(agent, call, "skipped (" + why + ")", spent(agent), cap or 0)
+        rep.skipped = rep.error = why
+        return rep
+    if to != use:
+        _decide(agent, call, f"{use} -> {to} (budget warn level)", spent(agent), cap or 0)
+        note, use = f"budget: {use} -> sonnet", to
+    import anthropic
+    opts = {k: v for k, v in (("timeout", timeout), ("max_retries", max_retries)) if v is not None}
+    cl = c.with_options(**opts) if opts else c
+    kw = dict(model=use, max_tokens=max_tokens, system=_system(system, cache_prefix),
+              messages=[{"role": "user", "content": user}])
+    oc = {}
+    if effort:
+        oc["effort"] = effort
+    if schema:
+        oc["format"] = {"type": "json_schema", "schema": schema}
+    if oc:
+        kw["output_config"] = oc
+    if use.startswith("claude-opus"):
+        kw.update(betas=[FALLBACK_BETA], fallbacks="default")
+    tries = 2 if use == HAIKU else 1                    # Haiku: once more on Haiku, then skip
+    for attempt in range(tries):
+        try:
+            if stream:
+                with cl.beta.messages.stream(**kw) as st:
+                    r = st.get_final_message()
+            else:
+                r = cl.beta.messages.create(**kw)
+            rep.calls += 1
+            u = r.usage
+            tk = {"in": u.input_tokens or 0, "out": u.output_tokens or 0,
+                  "cache_read": getattr(u, "cache_read_input_tokens", 0) or 0,
+                  "cache_write": getattr(u, "cache_creation_input_tokens", 0) or 0}
+            for k2, v in tk.items():
+                rep.tokens[k2] += v
+            rep.model, rep.stop = r.model, r.stop_reason
+            rep.usd += log_usage(agent, call, r.model, tk["in"], tk["out"], tk["cache_read"], tk["cache_write"],
+                                 note=note, retry=attempt > 0)
+            if r.stop_reason == "refusal":
+                raise ValueError(f"refused: {getattr(r, 'stop_details', None)}")
+            if r.stop_reason == "max_tokens":
+                raise ValueError("answer cut at max_tokens")
+            text = [b.text for b in r.content if b.type == "text"]
+            if not text:
+                raise ValueError("no text in answer")
+            rep.data = json.loads(text[-1]) if schema else text[-1]
+            rep.error = None
+            _flow_tick("ok", agent, call)
+            return rep
+        except anthropic.RateLimitError:
+            rep.error = "rate limited"
+        except anthropic.APIStatusError as e:
+            rep.error = f"API {e.status_code}: {str(e)[:160]}"
+        except anthropic.APIConnectionError:
+            rep.error = "no connection"
+        except (json.JSONDecodeError, IndexError):
+            rep.error = "unreadable answer"
+        except ValueError as e:
+            rep.error = str(e)[:200]
+        log.warning("claude (%s %s, %s): %s", agent, call, use, rep.error)
+    if rep.usd > 0:                                     # paid for, and no answer came back
+        _flow_tick("empty", agent, call)
+    return rep
+
+
+def ask(agent: str, call: str, system: str, user: str, schema: dict | None = None, **kw):
+    """Parsed JSON (with a schema) or text, or None. Keyword arguments as in request()."""
+    return request(agent, call, system, user, schema, **kw).data
+
+
+def print_summary() -> None:
+    s = summary()
+    print(f"Claude spend (usage log: {USAGE})")
+    print(f"{'agent':<13}{'today $':>10}{'calls':>7}{'month $':>11}{'calls':>7}{'cap $':>8}{'used':>8}  mode")
+    tot_d = tot_m = 0.0
+    for a, v in s.items():
+        tot_d += v["today_usd"]
+        tot_m += v["month_usd"]
+        cap = f"{v['cap_usd']:.2f}" if v["cap_usd"] else "-"
+        used = f"{v['cap_used_pct']:.1f}%" if v["cap_used_pct"] is not None else "-"
+        print(f"{a:<13}{v['today_usd']:>10.4f}{v['calls_today']:>7}{v['month_usd']:>11.4f}{v['calls_month']:>7}"
+              f"{cap:>8}{used:>8}  {v['mode']}")
+    print(f"{'total':<13}{tot_d:>10.4f}{'':>7}{tot_m:>11.4f}")

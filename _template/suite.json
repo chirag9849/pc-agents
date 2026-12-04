@@ -1,0 +1,17 @@
+{
+  "id": "{{id}}",
+  "title": "{{title}}",
+  "about": "{{about}}",
+  "python": "3.12",
+  "requirements": "requirements.txt",
+  "setup": [],
+  "start": ["pythonw", "agent.py", "run"],
+  "stop": {"kind": "port", "value": "{{port}}"},
+  "running": {"kind": "port", "value": "{{port}}"},
+  "keys": [],
+  "at_sign_in": true,
+  "default_on": true,
+  "needs": [],
+  "platforms": ["windows"],
+  "task_name": "Sub-Agent {{num2}} - {{title}}"
+}

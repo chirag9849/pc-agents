@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Portal Bridge</title>
+<link rel="stylesheet" href="sui-lite.css">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body class="popup">
+
+  <header class="sui-panel head sui-dots">
+    <div class="head-row">
+      <span class="sui-tag">Portal Bridge</span>
+      <span class="sui-meter" id="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </div>
+    <div class="head-title">Sui Portal Bridge</div>
+    <div class="sui-label" id="last-poll">Not checked yet</div>
+    <div class="strip sui-stepped" aria-hidden="true"></div>
+  </header>
+
+  <section class="sui-panel block" aria-labelledby="h-portals">
+    <div class="sui-panel-head"><span class="sui-label" id="h-portals">Outlook</span></div>
+    <div class="sui-panel-body rows" id="portals"></div>
+  </section>
+
+  <section class="sui-panel block" aria-labelledby="h-agents">
+    <div class="sui-panel-head">
+      <span class="sui-label" id="h-agents">Agents</span>
+      <button class="sui-btn small" id="edit-ports" type="button">Ports</button>
+    </div>
+    <div class="sui-panel-body rows" id="agents"></div>
+  </section>
+
+  <div class="actions">
+    <button class="sui-btn primary" id="check" type="button">Check now</button>
+    <span class="sui-label" id="check-note" role="status"></span>
+  </div>
+
+  <p class="privacy">Reads only your Outlook inbox list and calendar with your sign-in. Never sees your password.</p>
+
+<script type="module" src="popup.js"></script>
+</body>
+</html>

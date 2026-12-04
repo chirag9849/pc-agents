@@ -1,0 +1,44 @@
+# Outlook & Tasks Guardian — copy to config.toml (the connect commands do it for you).
+# Anything left out uses the defaults in guardian/config.py.
+
+[general]
+timezone = "Asia/Kolkata"
+poll_seconds = 120
+about_me = ""            # e.g. "MBA student; recruiting for IB/ER; Corp Fin and Valuation this term"
+
+[hours]
+day_start = "09:00"
+day_end = "22:30"
+breaks = ["13:00-14:00", "20:00-20:45"]
+
+[calendar]
+mode = "urgent+tap"      # design note: book only P1 due within 48 h + tasks he taps "Book time" + agents' blocks; "all" = book every open task (old)
+earliest = "18:00"       # design note: blocks only in the evening, outside his classes
+latest = "23:00"
+max_per_task_per_day = 1 # once booked a block stays put; a missed one gets ONE new block on a later evening
+outlook_read = ["07:30", "13:30"]   # read his Outlook calendar (classes) through his Brave, Portal Bridge op "calendar"
+
+[outlook]
+block_show_as = "busy"   # busy | tentative | free (what colleagues see for Guardian blocks)
+
+[google]
+lists = []               # empty = all lists; or ["My Tasks", "Classes"]
+
+[claude]
+model = "claude-opus-5-5"   # "claude-haiku-5-5" is ~40x cheaper per email
+effort = "low"
+
+[notify]
+popup = true
+email_digest = true
+morning_digest = "08:00"
+evening_digest = "21:30"
+quiet = ["23:30-07:30"]
+
+[college]                # your college's mail setup (used for triage hints and the timetable reader)
+name = "your college"
+programme = ""           # e.g. "MBA, class of 2027"
+domain = "college.example"
+placement_office = "placements@college.example"
+lms_sender = "lms@college.example"
+timetable_sender_prefix = "timetable"   # timetable mails come from <prefix>...@<domain>

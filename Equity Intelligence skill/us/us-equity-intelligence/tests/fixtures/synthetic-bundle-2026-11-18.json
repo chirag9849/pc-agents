@@ -1,0 +1,95 @@
+{
+  "_comment": "SYNTHETIC TEST DATA ONLY. Fictional companies, prices and filings. Also serves as the research-bundle schema example (see references/bundle-schema.md).",
+  "sessionDate": "2026-11-18",
+  "prices": {
+    "TSTA": { "price": 60.0, "prevClose": 58.0, "asOf": "2026-11-18T16:00:00-05:00", "session": "regular-close", "verified": true,
+      "source": "SYNTHETIC exchange close feed + SYNTHETIC second source",
+      "afterHours": { "price": 63.1, "asOf": "2026-11-18T18:10:00-05:00" },
+      "history": [ { "date": "2025-12-31", "close": 40 }, { "date": "2026-08-18", "close": 48 }, { "date": "2026-10-16", "close": 55 }, { "date": "2026-11-11", "close": 57 }, { "date": "2026-11-17", "close": 58 } ] },
+    "TSTB": { "price": 150.0, "prevClose": 152.0, "asOf": "2026-11-18T16:00:00-05:00", "session": "regular-close", "verified": true, "source": "SYNTHETIC",
+      "history": [ { "date": "2026-11-10", "close": 140 }, { "date": "2026-11-17", "close": 152 } ] },
+    "META": { "price": 300.0, "prevClose": 297.0, "asOf": "2026-11-18T16:00:00-05:00", "session": "regular-close", "verified": false, "source": "SYNTHETIC single source" },
+    "TSTD": { "price": 90.0, "prevClose": 88.0, "asOf": "2026-11-17T16:00:00-05:00", "session": "regular-close", "verified": true, "source": "SYNTHETIC (feed did not update today)" }
+  },
+  "benchmarks": {
+    "SPY": { "price": 600, "prevClose": 597, "asOf": "2026-11-18T16:00:00-05:00", "session": "regular-close", "verified": true, "source": "SYNTHETIC",
+      "history": [ { "date": "2025-12-31", "close": 560 }, { "date": "2026-08-18", "close": 580 }, { "date": "2026-10-16", "close": 590 }, { "date": "2026-11-11", "close": 595 } ] },
+    "XLK": { "price": 250, "prevClose": 248, "asOf": "2026-11-18T16:00:00-05:00", "session": "regular-close", "verified": true, "source": "SYNTHETIC",
+      "history": [ { "date": "2025-12-31", "close": 220 }, { "date": "2026-10-16", "close": 240 } ] }
+  },
+  "identity": {
+    "TSTA": { "name": "SYNTHETIC Alpha Test Cloud", "exchange": "Nasdaq", "currency": "USD", "verified": false }
+  },
+  "corporateActions": {
+    "TSTB": [ { "type": "split", "ratio": 4, "exDate": "2026-06-10", "source": "SYNTHETIC 8-K split announcement" } ],
+    "META": [ { "type": "dividend", "exDate": "2026-09-15", "amountPerShare": 0.525, "source": "SYNTHETIC dividend declaration" } ]
+  },
+  "developments": [
+    { "ticker": "TSTA", "headline": "Q3 results above synthetic consensus; FY guide raised", "category": "earnings", "impact": "high",
+      "context": "TSTA is a SYNTHETIC software company that sells multi-year subscriptions to large enterprises. Customers sign contracts first and pay as they use the product.",
+      "fact": "Revenue $1.25bn (+27.6% YoY); adjusted EPS $1.05; FY revenue guidance raised 3%.",
+      "numbers": [ [ "+27.6%", "revenue growth, the pace the thesis needs" ] ],
+      "marketReaction": "Shares +5.2% after hours on above-average volume.",
+      "mechanism": "Higher committed contract backlog converts to recognised revenue over 12-24 months, supporting operating leverage on a largely fixed cost base.",
+      "interpretation": "Supports the recipient's growth forecast; margin forecast roughly met.",
+      "view": "I would not read too much into the guide raise alone. The backlog matters more because it shows next year's revenue is already signed. The one thing I would watch is Q4 billings.",
+      "against": "Sales spend grew faster than revenue, so part of the growth may be bought.",
+      "terms": [ [ "RPO", "Remaining performance obligations: contracted revenue not yet recognised." ] ],
+      "sources": [ { "title": "SYNTHETIC TSTA Q3 press release", "url": "https://example.com/synthetic/tsta-q3", "date": "2026-11-18" } ] },
+    { "ticker": "TSTB", "headline": "Major customer delays orders", "category": "contract", "impact": "medium",
+      "fact": "Company disclosed a top-3 customer pushed shipments to next fiscal year.",
+      "marketReaction": "Shares -1.3% in regular session.",
+      "mechanism": "Order deferral lowers near-term revenue and factory utilisation, compressing gross margin.",
+      "sources": [ { "title": "SYNTHETIC TSTB 8-K", "url": "https://example.com/synthetic/tstb-8k", "date": "2026-11-18" } ] }
+  ],
+  "actuals": {
+    "TSTA": [
+      { "metric": "revenue_growth_yoy", "period": "Q3 FY2026", "value": 27.0, "unit": "pct", "source": "SYNTHETIC 10-Q", "date": "2026-11-18" },
+      { "metric": "operating_margin", "period": "Q3 FY2026", "value": 29.8, "unit": "pct", "source": "SYNTHETIC 10-Q", "date": "2026-11-18" },
+      { "metric": "eps_adjusted", "period": "Q3 FY2026", "value": 1.05, "unit": "USD/share", "source": "SYNTHETIC press release", "date": "2026-11-18" }
+    ],
+    "TSTB": [
+      { "metric": "revenue", "period": "Q3 FY2026", "value": 1700, "unit": "USDm", "source": "SYNTHETIC 10-Q", "date": "2026-10-28" },
+      { "metric": "gross_margin", "period": "Q3 FY2026", "value": 59.0, "unit": "pct", "source": "SYNTHETIC 10-Q", "date": "2026-10-28" }
+    ]
+  },
+  "thesisEvidence": {
+    "TSTA": { "supporting": [ "Net revenue retention 125% (SYNTHETIC 10-Q)." ], "challenging": [ "Sales & marketing spend +30% YoY." ], "wouldStrengthen": [ "Operating margin above 31% in Q4." ], "wouldInvalidate": [ "Revenue growth below 15% for two quarters." ], "watchNext": [ "Q4 billings", "Large-deal count" ] },
+    "TSTB": { "supporting": [], "challenging": [ "Customer order deferral (8-K)." ], "watchNext": [ "Backlog disclosure at next earnings" ] }
+  },
+  "earningsCalendar": [
+    { "ticker": "TSTA", "fiscalPeriod": "Q3 FY2026", "date": "2026-11-18", "timing": "AMC", "confirmed": true, "source": { "title": "SYNTHETIC IR events page", "url": "https://example.com/synthetic/tsta-ir" } },
+    { "ticker": "TSTD", "fiscalPeriod": "Q3 FY2026", "date": "2026-11-18", "timing": "AMC", "confirmed": true, "source": { "title": "SYNTHETIC IR", "url": "https://example.com/synthetic/tstd-ir" } },
+    { "ticker": "TSTB", "fiscalPeriod": "Q4 FY2026", "date": "2027-01-28", "timing": "AMC", "confirmed": false, "source": { "title": "SYNTHETIC estimate (prior-year pattern)" } }
+  ],
+  "earningsReports": [
+    { "ticker": "TSTA", "fiscalPeriod": "Q3 FY2026", "releaseDate": "2026-11-18",
+      "officialLinks": [ { "title": "SYNTHETIC press release", "url": "https://example.com/synthetic/tsta-q3" }, { "title": "SYNTHETIC 10-Q", "url": "https://example.com/synthetic/tsta-10q" } ],
+      "revenue": { "actual": 1250000000, "consensus": 1200000000, "consensusSource": "SYNTHETIC consensus provider", "priorYear": 980000000 },
+      "epsAdjusted": { "actual": 1.05, "consensus": 1.00, "consensusSource": "SYNTHETIC consensus provider", "priorYear": 0.80 },
+      "epsGaap": { "actual": 0.95, "priorYear": 0.70 },
+      "segments": [ "Platform revenue +31% YoY; services +8%." ],
+      "guidance": [ "FY2026 revenue guide raised to $4.80-4.85bn from $4.65-4.70bn." ],
+      "cashFlowBalanceSheet": [ "Free cash flow $310m; net cash $2.1bn." ],
+      "nonRecurring": [ "GAAP EPS includes $0.10 restructuring charge; adjusted EPS excludes it and stock compensation." ],
+      "thesisImplications": [ "Growth and EPS forecasts met; margin forecast within tolerance." ],
+      "callTakeaways": [],
+      "openQuestions": [ "Durability of large-deal pipeline beyond Q4." ] }
+  ],
+  "macro": [
+    { "topic": "Treasury yields", "impact": "medium", "fact": "10-year yield rose 12bp to 4.55% (SYNTHETIC).",
+      "interpretation": "Higher discount rates weigh most on long-duration growth equities.",
+      "sensitivity": [ { "target": "TSTA", "direction": "negative", "why": "High multiple; value concentrated in distant cash flows." }, { "target": "Information Technology", "direction": "negative", "why": "Sector trades at a premium multiple." } ],
+      "sources": [ { "title": "SYNTHETIC Treasury data", "url": "https://example.com/synthetic/ust", "date": "2026-11-18" } ] }
+  ],
+  "valuation": {
+    "TSTA": { "forwardPE": 30, "forwardEps": 2.0, "forwardEpsBasis": "SYNTHETIC consensus NTM", "trailingPE": 38.5, "asOf": "2026-11-18", "source": "SYNTHETIC" }
+  },
+  "decisionReview": {
+    "TSTA": { "changed": "Q3 beat and raised guidance.", "thesisDirection": "stronger", "valuation": "Multiple expanded; re-check the growth rate implied by 30x forward EPS.", "assumptions": "Growth forecast defensible; margin forecast tight.", "furtherAnalysis": "Cohort retention data; sensitivity of FCF to sales spend.", "upcomingEvents": "Q4 results (Feb).",
+      "scenarios": [ { "name": "Bear", "assumption": "Growth slows to 15%, P/E 22x", "impliedValue": 44 }, { "name": "Base", "assumption": "Growth 25%, P/E 30x", "impliedValue": 60 }, { "name": "Bull", "assumption": "Growth 30%, P/E 34x", "impliedValue": 72 } ],
+      "risks": [ "Position is ~39% of valued portfolio - concentration risk." ] }
+  },
+  "catalysts": [ { "date": "2026-12-09", "ticker": "TSTB", "event": "SYNTHETIC investor day", "confirmed": true } ],
+  "dataGaps": [ "TSTC: no verified price available from either source today.", "TSTD: primary feed did not publish the 2026-11-18 close." ]
+}

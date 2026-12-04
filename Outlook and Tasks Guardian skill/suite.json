@@ -1,0 +1,47 @@
+{
+  "id": "outlook-tasks-guardian",
+  "title": "Outlook and Tasks Guardian",
+  "about": "Reads your mail and tasks, plans your day and pings you when something needs you.",
+  "python": "3.12",
+  "requirements": "requirements.txt",
+  "setup": [
+    [
+      "python",
+      "-c",
+      "import os,shutil; os.path.exists('config.toml') or shutil.copy('config.example.toml','config.toml')"
+    ]
+  ],
+  "start": [
+    "pythonw",
+    "-m",
+    "guardian",
+    "run"
+  ],
+  "stop": {
+    "kind": "port",
+    "value": "8781"
+  },
+  "running": {
+    "kind": "port",
+    "value": "8781"
+  },
+  "keys": [
+    {
+      "env": "ANTHROPIC_API_KEY",
+      "need": "required",
+      "why": "Sorts mail and writes the day plan with Claude."
+    },
+    {
+      "env": "BRAVE_EXE",
+      "need": "optional",
+      "why": "Path to Brave, if it is not in the usual place; used to read your Outlook calendar."
+    }
+  ],
+  "at_sign_in": true,
+  "default_on": true,
+  "needs": [],
+  "platforms": [
+    "windows"
+  ],
+  "task_name": "Sub-Agent 01 - Outlook and Tasks Guardian"
+}

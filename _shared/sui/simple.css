@@ -1,0 +1,8 @@
+/* Public-site clean-up for the agent pages (design note: simple, plain names, less text).
+   Injected by _shared/cloud/build.py; the dashboards on the PC keep their full detail. */
+.hero .sui-label, .hero .sui-meter, .hero #status-tag, .hero .sui-tag { display: none !important; }
+.hero h1 { font-size: 32px; }
+.sui-panel-head .head-right.sui-label { display: none !important; }
+.sui-panel-head .head-title { font-size: 15px; }
+.legend { font-size: 12.5px; }
+.simple-live { margin-top: 2px; }

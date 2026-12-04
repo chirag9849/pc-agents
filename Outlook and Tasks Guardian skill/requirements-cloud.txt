@@ -1,0 +1,7 @@
+# Linux-installable packages, pinned to this skill's .venv.
+# Left out: nothing in pip. guardian/popup.py needs tkinter and a Windows desktop, so it is not used in cloud chats.
+anthropic==2.10.0
+msal==1.39.0
+requests==2.34.2
+tzdata==2026.6
+websockets==15.0.1

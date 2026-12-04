@@ -1,0 +1,15 @@
+# Manifest the orchestrator reads to discover sub-agents (one per folder under Sub-Agents/).
+id = "equity-intelligence"
+number = 4
+name = "Equity Intelligence"
+kind = "service"
+start = ".venv/Scripts/pythonw.exe -m equity run"
+once = ".venv/Scripts/python.exe -m equity once"
+backfill = ".venv/Scripts/python.exe -m equity backfill"
+state = "data/state.json"
+dashboard = "http://127.0.0.1:8784/"
+api = "http://127.0.0.1:8784/api"
+ledger_id = "equity"
+triggers = ["news watch every 15 min", "India brief 18:30 IST (weekdays)", "US brief 18:30 ET (05:00 IST next morning)"]
+depends_on = ["outlook-tasks-guardian (notify hub, port 8781)", "Yahoo chart API", "Google News RSS", "Anthropic API"]
+theme = "../_shared/sui"

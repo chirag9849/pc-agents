@@ -1,0 +1,16 @@
+# Manifest of sub-agent 00: the orchestrator (reads every other agent; writes nothing but its own state).
+id = "orchestrator"
+number = 0
+name = "Orchestrator"
+kind = "service"                       # long-running, Task Scheduler "Sub-Agent 00 - Orchestrator"
+start = ".venv/Scripts/pythonw.exe -m orchestrator run"
+once = ".venv/Scripts/python.exe -m orchestrator overview"
+state = "data/state.json"
+dashboard = "http://127.0.0.1:8780/"
+api = "http://127.0.0.1:8780/api"
+demo_port = 8790                       # reserved, unused
+ledger_id = "orchestrator"             # supervisor lines only: "restart", "health" (quiet) and system alert pings; not in ledger.AGENTS (no ring, no card)
+triggers = ["polls 8781-8784 + the ledger every 30 s", "supervisor every 60 s: health checks, restarts (3 missed checks; max 3/h per agent), system alerts once per incident", "on request: GET /api/overview (homepage, Jarvis), GET /api/health"]
+depends_on = ["_shared/ledger", "agents 01-03 (/api/state)"]
+public = ""                          # the owner's own site address, if any
+theme = "../_shared/sui"

@@ -1,0 +1,6 @@
+anthropic>=2.10
+msal>=1.39
+requests>=2.34
+tzdata
+
+websockets==15.0.1   # cloud publisher: tap socket to the site (2026-11-21)

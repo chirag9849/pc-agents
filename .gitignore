@@ -1,0 +1,81 @@
+# Keys and secrets
+*.key
+*.pem
+*.jks
+*.keystore
+key.properties
+secrets*.toml
+!secrets*.example.toml
+*token*.json
+*client_secret*.json
+secret.json
+.dev.vars
+.env
+.env.*
+!.env.example
+
+# Personal settings (copy the *.example.* file to make your own)
+config.toml
+settings.toml
+/Equity Intelligence skill/config.json
+!config.example.toml
+
+# Personal data folders, logs, databases, caches
+data/
+/_shared/calendar/
+/_shared/claude/*.json
+/_shared/claude/*.jsonl
+# The ledger: only its data is personal; ledger.py itself is code and is tracked
+/_shared/ledger/events.jsonl*
+/_shared/ledger/log/
+/_shared/ledger/archive/
+/_shared/ledger/*.lock
+/_shared/ledger/*.tmp
+# Agents a person added with the suite's add-agent (their own PC's registry)
+/_shared/ledger/extra_agents.json
+/_shared/notes/*.json
+/_shared/learn/*.json
+/_shared/learn/*.log
+/_shared/cloud/acts_applied.json
+/_shared/cloud/date*
+/Demo Drill/work/
+/Demo Drill/notes/
+/Demo Drill/data/
+/.claude/hooks/state/
+*.log
+*.db
+*.sqlite*
+owa-profile/
+reports/
+
+# Owner working notes (the Markdown notes themselves are tracked, see .claude/notes_files.txt)
+COST-REPORT*
+*.bak
+*.bak-*
+*.bak*
+
+# Build output
+build/
+dist/
+out/
+obj/
+bin/
+*.apk
+*.zip
+*.exe
+*.crx
+__pycache__/
+*.pyc
+
+# Re-downloadable
+.venv/
+venv/
+node_modules/
+models/
+.wrangler/
+public/
+
+# Local Claude settings
+.claude/settings.local.json
+.claude/launch.json
+/Demo Drill/

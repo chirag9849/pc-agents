@@ -1,0 +1,12 @@
+# Manifest the orchestrator reads to discover sub-agents (one per folder under Sub-Agents/).
+id = "outlook-tasks-guardian"
+number = 1
+name = "Outlook & Tasks Guardian"
+kind = "service"                       # long-running; the orchestrator supervises it
+start = ".venv/Scripts/pythonw.exe -m guardian run"
+once = ".venv/Scripts/python.exe -m guardian once --json"
+state = "data/state.json"
+dashboard = "http://127.0.0.1:8781/"
+api = "http://127.0.0.1:8781/api"
+triggers = ["every 120 s", "new Outlook mail", "Google Tasks change", "08:00 digest", "21:30 digest", "5 min before each block"]
+theme = "../_shared/sui"

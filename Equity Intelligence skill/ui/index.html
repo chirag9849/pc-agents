@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equity Intelligence</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23040509'/><path d='M4 12 8 4 12 12Z' fill='%237fd6a0'/></svg>">
+<link rel="stylesheet" href="/_shared/sui/sui.css">
+<link rel="stylesheet" href="/_shared/sui/agentpage.css">
+<link rel="stylesheet" href="/_shared/sui/workspace.css">
+<link rel="stylesheet" href="/eq.css">
+</head>
+<body>
+<div class="v2 eq">
+  <header class="top">
+    <div class="ttl">
+      <h1>Equity Intelligence</h1>
+      <p class="sum" id="sum">Loading prices and news…</p>
+    </div>
+    <div class="links right">
+      <button type="button" class="addbtn" id="addbtn" hidden aria-expanded="false" title="Add a stock you own (A)">+ Add stock</button>
+      <button type="button" class="lk" id="dialbtn" aria-expanded="false" aria-controls="day">Today's dial</button>
+      <a href="/classic.html" class="lk">Classic view</a>
+    </div>
+  </header>
+
+  <section class="ap eqday" id="day" hidden></section>
+
+  <nav class="splits" id="splits" aria-label="Sections"></nav>
+
+  <section class="box eqaddbox" id="addbox" hidden aria-label="Add a stock"></section>
+
+  <main class="pane">
+    <div class="lcol">
+      <section class="box" aria-labelledby="h-hold"><h2 class="boxh" id="h-hold">Holdings <span id="n-hold"></span></h2>
+        <p class="eqlegend" id="legend"></p>
+        <div class="list" id="list"></div></section>
+      <section class="box" aria-labelledby="h-news"><h2 class="boxh" id="h-news">News and briefs <span id="n-news"></span></h2>
+        <div class="list news" id="nlist"></div></section>
+    </div>
+    <section class="detail box" id="detail" aria-live="polite"></section>
+  </main>
+
+  <p class="keys" id="keys">
+    <span><kbd>J</kbd><kbd>K</kbd> move</span><span class="own"><kbd>R</kbd> review my position</span>
+    <span class="own"><kbd>M</kbd> mute news</span><span class="own"><kbd>N</kbd> note</span><span class="own"><kbd>A</kbd> add a stock</span><span><kbd>1</kbd>–<kbd>4</kbd> jump to a section</span>
+  </p>
+  <p class="eqfoot">Prices from Yahoo Finance · news from Google News · India brief 18:30 IST, US brief 18:30 New York · decision support, not advice</p>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="/_shared/sui/sui.js"></script>
+<script src="/_shared/sui/dial.js"></script>
+<script src="/_shared/sui/agentpage.js"></script>
+<script src="/eq.js"></script>
+</body>
+</html>

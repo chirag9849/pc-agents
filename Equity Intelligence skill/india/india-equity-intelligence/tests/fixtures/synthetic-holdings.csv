@@ -1,0 +1,5 @@
+Company,Symbol,Quantity,Avg. cost,Buy date,Sector,LTP,P&L
+SYNTHETIC Test FMCG Ltd,NSE:testfmcg,100,400.00,2025-02-03,FMCG,999.99,
+SYNTHETIC Test Bank Ltd,TESTBANK.NS,50,"1,500.00",2024-11-11,Banking,999.99,
+SYNTHETIC Test Auto Ltd,TESTAUTO,,,,Automobile,,
+SYNTHETIC Test Power Ltd,TESTPOWER,200,250,,Power,999.99,

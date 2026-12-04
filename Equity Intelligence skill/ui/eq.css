@@ -1,0 +1,202 @@
+/* Equity Intelligence page: page-only styles on top of _shared/sui/workspace.css (do not fork the shared ones).
+   Colour for meaning only: green / red on a price move number, --sui-warn for a big move (3 % or more),
+   light Sui blue for what the agent is doing for him (a review asked or ready); everything else neutral. */
+.eq .top .right { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.eq button.lk { background: none; border: 0; padding: 0; cursor: pointer; }
+.eq .list { max-height: 50vh; }
+.eq .list.news { max-height: 46vh; }
+
+/* the dial, expanded in place under the header (agentpage.js dayPanel) */
+.eqday.ap { max-width: none; margin: 0; padding: 0 0 6px; }
+.eqday.ap > h2:first-child { margin-top: 14px; }
+
+/* holdings rows: no circle (nothing to complete); price and 1D / 7D / 1M always visible in fixed columns under
+   labelled heads (the market heading row), actions beside them on hover */
+.eqlegend { margin: 0; padding: 8px 16px; font: 11.5px/1.45 var(--sui-font-reg); color: var(--sui-grey); border-bottom: 1px solid var(--sui-hair); }
+.eqlegend b { font: 10.5px var(--sui-mono); letter-spacing: .05em; color: var(--sui-dim); font-weight: 400; }
+.eqlegend .mv { font: inherit; }
+.eqgrp { align-items: flex-end; gap: 12px; }
+.eqgrp .gl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eqgrp .ao { text-transform: none; letter-spacing: .02em; }
+.cols, .nums { display: grid; grid-template-columns: 86px 56px 56px 56px; column-gap: 4px; text-align: right; flex: none; }
+.cols span { cursor: help; }
+.nums { align-items: baseline; padding-top: 1px; }
+.nums .px { font-size: 12.5px; }
+.nums .mv { font-size: 12px; }
+.eqrow { grid-template-columns: minmax(0, 1fr) auto; padding-left: 16px; }
+.eqrow .t .tk, .eqnews .tk { font: 12px var(--sui-mono); letter-spacing: .03em; color: var(--sui-text); }
+.eqrow .t .nm { color: var(--sui-dim); }
+.eqrow .pv.nt { color: var(--sui-grey); }
+.eqrow .m .pos { color: var(--sui-grey); font: 10px var(--sui-mono); letter-spacing: .05em; text-transform: uppercase; padding-top: 1px; }
+.eqr { display: flex; align-items: center; gap: 6px; padding-top: 1px; }
+.eqr .when { display: inline-flex; gap: 10px; align-items: baseline; font-size: 12px; }
+.eqrow:hover .when, .eqnews:hover .when { display: inline-flex; }
+.eqrow .hov { display: none; }
+.eqrow:hover .hov, .eqrow.sel .hov { display: flex; }
+.px { font: 12.5px var(--sui-mono); color: var(--sui-text); }
+.mv { font: 12px var(--sui-mono); color: var(--sui-dim); white-space: nowrap; }
+.mv.up { color: #4fd18b; }
+.mv.dn { color: #ff6b6b; }
+
+/* news and briefs */
+.eqbrief { padding: 10px 16px 12px; border-top: 1px solid var(--sui-hair); }
+.grp + .eqbrief { border-top: 0; }
+.eqbrief .bh { display: flex; justify-content: space-between; gap: 12px; font: 10.5px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sui-grey); }
+.eqbrief .bt { font: 400 14px/1.4 var(--sui-font-reg); color: var(--sui-text); margin-top: 4px; }
+.eqbrief ul { margin: 6px 0 0; padding-left: 16px; font: 300 12.5px/1.5 var(--sui-font); color: var(--sui-dim); }
+.eqbrief li + li { margin-top: 2px; }
+.grp .gsel { text-transform: uppercase; letter-spacing: .07em; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.grp .gsel:hover { color: var(--sui-text); }
+a.eqnews { color: inherit; text-decoration: none; }
+.eqnews { grid-template-columns: minmax(0, 1fr) auto; padding-left: 16px; }
+.eqnews .nt2 { font: 400 13.5px/1.4 var(--sui-font-reg); color: var(--sui-text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+a.eqnews:hover .nt2 { text-decoration: underline; text-decoration-color: var(--sui-grey); }
+
+/* the selected stock */
+.eqd .d-sub { margin-bottom: 12px; }
+.eqpx { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; }
+.eqpx .big { font: 300 28px/1 var(--sui-font); color: var(--sui-text); }
+.eqpx .mv { font-size: 14px; }
+.spark { display: block; width: 100%; height: 46px; margin: 0 0 14px; }
+.spark polyline { stroke: #6f7b96; }
+.rng { display: inline-flex; align-items: center; gap: 10px; }
+.r52 { position: relative; display: inline-block; width: 110px; height: 3px; background: var(--sui-line); border-radius: 2px; }
+.r52 i { position: absolute; top: -3px; width: 2px; height: 9px; margin-left: -1px; background: var(--sui-text); }
+.eqpx .chg { display: inline-flex; gap: 5px; align-items: baseline; cursor: help; }
+.eqpx .chg i, .r52row > i, .hold .kv i { font: normal 10px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sui-grey); }
+.eqpx .chg .mv { font-size: 13px; }
+.r52row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: -4px 0 16px; font: 12px var(--sui-font-reg); }
+
+/* a-d: my position now (always open, one quiet bordered block) */
+.eqview { border: 1px solid var(--sui-line); border-radius: var(--sui-radius); background: var(--sui-black); padding: 14px 16px 16px; margin: 0 0 16px; }
+.eqview .vh { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.eqview h3 { margin: 0; font: 10.5px var(--sui-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--sui-grey); font-weight: 400; }
+.eqview .nb { font: 11px var(--sui-font-reg); color: var(--sui-grey); }
+.eqview .vs { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 0; }
+.stance { display: inline-block; font: 13px var(--sui-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--sui-text);
+  border: 1px solid #4a5672; border-radius: var(--sui-radius); padding: 4px 11px; }
+.stance.warn { color: var(--sui-warn); border-color: rgba(255,112,80,.55); }
+.stance.add { color: #86aef8; border-color: rgba(134,174,248,.55); }
+.stance.sm { font-size: 10px; padding: 1px 5px; border-radius: 3px; }
+.eqview .hold { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--sui-hair); }
+.hold .kv { display: inline-flex; gap: 7px; align-items: baseline; font: 13px var(--sui-font-reg); }
+.hold .kv b { font-weight: 400; color: var(--sui-text); }
+.eqview .vsec { margin-top: 14px; }
+.eqd h4 { margin: 0 0 4px; font: 400 12.5px var(--sui-font-reg); color: var(--sui-dim); }
+.eqd h4 .n { margin-left: 8px; font: 10.5px var(--sui-mono); color: var(--sui-grey); }
+.eqd .pts { margin: 0; padding-left: 18px; font: 300 13.5px/1.55 var(--sui-font); color: var(--sui-text); }
+.eqd .pts li + li { margin-top: 5px; }
+.eqd .tx, .eqd .rv { margin: 0; font: 300 13.5px/1.55 var(--sui-font); color: var(--sui-text); }
+.eqd .review .rv { color: #86aef8; }
+.eqview .why { margin: 12px 0 0; }
+.eqview .er { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.eqview .er .erp .mv { font-size: 18px; }
+.eqview .er .cite { flex-basis: 100%; margin: 0; }
+.eqd .more { background: none; border: 0; padding: 4px 0 0; cursor: pointer; font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; color: #86aef8; }
+.eqd .pts .more { margin-left: -18px; }
+.eqd .more:hover { color: var(--sui-text); }
+
+/* e-f: folds (details/summary); research and news open, why I own it closed */
+.eqfold { border-top: 1px solid var(--sui-hair); }
+.eqfold summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; padding: 12px 0; user-select: none; }
+.eqfold summary::-webkit-details-marker { display: none; }
+.eqfold summary::before { content: "›"; display: inline-block; width: 10px; color: var(--sui-grey); font: 14px var(--sui-mono); transition: transform .12s; }
+.eqfold[open] summary::before { transform: rotate(90deg); }
+.eqfold summary .st { font: 10.5px var(--sui-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--sui-dim); }
+.eqfold summary .sc { font: 10.5px var(--sui-mono); color: var(--sui-grey); }
+.eqfold summary:hover .st { color: var(--sui-text); }
+.eqfold summary:focus-visible { outline: 1px solid var(--sui-blue); outline-offset: 2px; }
+.eqfold .fb { padding: 0 0 14px 20px; }
+.eqfold .fb h4 { margin-top: 14px; }
+.eqfold .own-by { margin: 0 0 10px; }
+.eqfold .lb { margin: 0 0 8px; }
+.rs .rating { color: var(--sui-text); }
+.eqsec { margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--sui-hair); }
+.eqsec h3 { margin: 0 0 10px; font: 10.5px var(--sui-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--sui-grey); font-weight: 400; }
+.eqsec h4 { margin: 14px 0 4px; font: 400 12.5px var(--sui-font-reg); color: var(--sui-dim); }
+.eqsec .facts { margin-bottom: 4px; }
+.eqsec + .why { margin-top: 16px; }
+.eqsec .pts { margin: 0; padding-left: 18px; font: 300 13.5px/1.55 var(--sui-font); color: var(--sui-text); }
+.eqsec .pts li + li { margin-top: 4px; }
+.eqsec .tx, .eqsec .rv { margin: 0; font: 300 13.5px/1.55 var(--sui-font); color: var(--sui-text); }
+.eqsec.review .rv { color: #86aef8; }
+.eqd .m .plan, .eqrow .m .plan { color: #86aef8; }
+.cite { font: 12px/1.45 var(--sui-font-reg); color: var(--sui-grey); }
+.cite a { color: var(--sui-dim); }
+.eqd p.cite { margin: 4px 0 0; }
+.dim { color: var(--sui-dim); font: 13px var(--sui-font-reg); margin: 0; }
+.rs { padding: 8px 0; border-top: 1px solid var(--sui-hair); }
+.rs:first-of-type { border-top: 0; padding-top: 0; }
+.rs .rt { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; font: 13px var(--sui-font-reg); color: var(--sui-dim); }
+.rs .rt b { font-weight: 400; color: var(--sui-text); }
+.rs .v, .ni .v { font: 300 13px/1.5 var(--sui-font); color: var(--sui-dim); margin-top: 2px; }
+.ni { padding: 7px 0; }
+.ni .link { font-size: 13.5px; line-height: 1.4; }
+.ni span.link { color: var(--sui-text); }
+.hint2 { font: 12px var(--sui-font-reg); color: var(--sui-grey); margin: 0 0 6px; }
+.eqd .src { font: 11.5px/1.5 var(--sui-font-reg); color: var(--sui-grey); margin: 22px 0 0; }
+.eqfoot { margin: 14px 2px 0; font: 11.5px var(--sui-font-reg); color: var(--sui-grey); }
+
+/* + Add stock (owner only): a quiet bordered button in the header; the form opens in the right panel (phones: a box
+   above the lists). Inputs follow the note box of workspace.css. */
+.eq .addbtn { background: none; border: 1px solid var(--sui-line); border-radius: var(--sui-radius); color: var(--sui-text);
+  font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 10px; cursor: pointer; }
+.eq .addbtn:hover, .eq .addbtn[aria-expanded="true"] { border-color: var(--sui-blue); background: rgba(30,108,255,.14); }
+.eq .addbtn[hidden] { display: none; }
+.eqaddbox { margin: 14px 0 0; padding: 18px 16px; }
+.eqaddbox[hidden] { display: none; }
+.eqform { max-width: 640px; }
+.eqform .f { display: block; margin: 0 0 12px; min-width: 0; }
+.eqform .fl { display: block; font: 10.5px var(--sui-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--sui-grey); margin-bottom: 5px; }
+.eqform input[type=text], .eqform input[type=number], .eqform input[type=date], .eqform textarea {
+  display: block; width: 100%; box-sizing: border-box; background: var(--sui-black); color: var(--sui-text); color-scheme: dark;
+  border: 1px solid var(--sui-hair); border-radius: var(--sui-radius); padding: 8px 11px; font: 300 13.5px/1.45 var(--sui-font); }
+.eqform textarea { resize: vertical; min-height: 40px; }
+.eqform input:focus, .eqform textarea:focus { outline: none; border-color: var(--sui-blue); }
+.eqform input[readonly] { color: var(--sui-dim); }
+.eqform input::placeholder, .eqform textarea::placeholder { color: #5d6780; }
+.eqform input[type=number] { -moz-appearance: textfield; }
+.eqform input[type=number]::-webkit-inner-spin-button, .eqform input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.eqform .fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.eqform .seg { display: inline-flex; border: 1px solid var(--sui-line); border-radius: var(--sui-radius); overflow: hidden; }
+.eqform .seg label { position: relative; cursor: pointer; }
+.eqform .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.eqform .seg span { display: block; padding: 5px 14px; font: 12px var(--sui-font-reg); color: var(--sui-dim); }
+.eqform .seg label + label span { border-left: 1px solid var(--sui-line); }
+.eqform .seg input:checked + span { background: rgba(30,108,255,.18); color: var(--sui-text); }
+.eqform .seg input:focus-visible + span { outline: 1px solid var(--sui-blue); outline-offset: -1px; }
+.eqform .seg input:disabled + span { cursor: default; opacity: .6; }
+.eqform .acts { margin-top: 4px; }
+.eqform .btn:disabled { opacity: .5; cursor: progress; }
+.eqform .addmsg { min-height: 1.4em; margin: 4px 0 10px; font: 13px/1.5 var(--sui-font-reg); color: var(--sui-dim); }
+.eqform .addmsg.wait { color: #86aef8; }
+.eqform .addmsg.ok { color: var(--sui-text); }
+.eqform .addmsg.err { color: var(--sui-warn); }
+.eqform .addmsg .link { background: none; border: 0; padding: 0; cursor: pointer; margin-left: 4px; }
+
+/* visitors on the site: read-only (no key hints for actions) */
+html:not(.eq-owner) .keys .own { display: none; }
+
+/* phones: price, 1D, 7D (1M is in the stock's page) */
+@media (max-width: 520px) {
+  .cols, .nums { grid-template-columns: 76px 50px 50px; column-gap: 2px; }
+  .cols .c1m, .nums .c1m { display: none; }
+  .eqgrp .gl { white-space: normal; }
+}
+
+@media (max-width: 860px) {
+  .eq .top { flex-wrap: wrap; }
+  .eq .top .right { margin-left: 0; justify-content: flex-start; }
+  .eq .list, .eq .list.news { max-height: none; }
+  .eqrow .hov, .eqrow:hover .hov, .eqrow.sel .hov { display: none; }
+  .eqrow .when, .eqrow:hover .when, .eqnews .when { display: inline-flex; }
+  .eqnews { grid-template-columns: minmax(0, 1fr); }
+  .eqnews .when { padding-top: 0; }
+  .eqrow .inline-detail { border-top: 1px solid var(--sui-hair); margin-top: 8px; padding-top: 12px; }
+  .eqpx .big { font-size: 24px; }
+  .eqfold .fb { padding-left: 0; }
+  .eqview { padding: 12px 12px 14px; }
+  .r52 { width: 70px; }
+  .eqform .fgrid { gap: 0 10px; }
+  .eqform input[type=text], .eqform input[type=number], .eqform input[type=date], .eqform textarea { font-size: 16px; }  /* no iOS zoom */
+}

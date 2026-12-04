@@ -1,0 +1,59 @@
+# Runs the tests that need no Windows, no accounts and no keys, on every push and pull request.
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4          # the site's tests run the Worker in node (node:sqlite needs 22)
+        with:
+          node-version: "22"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r "Outlook and Tasks Guardian skill/requirements.txt" -r "Orchestrator/requirements.txt" \
+                      -r "Equity Intelligence skill/requirements.txt" -r "_shared/cloud/requirements.txt"
+      - name: Guardian
+        working-directory: Outlook and Tasks Guardian skill
+        run: python -m unittest discover -s tests
+      - name: Orchestrator
+        working-directory: Orchestrator
+        run: python -m unittest discover -s tests
+      - name: Equity
+        working-directory: Equity Intelligence skill
+        run: python -m unittest discover -s tests
+      - name: Shared ledger, learning, local-only guard, suite kit and site
+        working-directory: _shared
+        run: |
+          python -m unittest discover -s ledger
+          python -m unittest discover -s learn
+          python -m unittest discover -s live
+          (cd suitekit && python -m unittest discover -s tests)
+          (cd cloud && python -m unittest discover -s tests)
+  bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Portal Bridge
+        working-directory: _shared/portal-bridge
+        run: |
+          node --test tests/*.test.mjs
+          python -B tests/e2e_bridge.py

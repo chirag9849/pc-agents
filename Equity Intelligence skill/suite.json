@@ -1,0 +1,44 @@
+{
+  "id": "equity-intelligence",
+  "title": "Equity Intelligence",
+  "about": "Watches your stocks and news and sends a short brief each evening.",
+  "python": "3.12",
+  "requirements": "requirements.txt",
+  "setup": [
+    [
+      "python",
+      "-c",
+      "import os,shutil; os.path.exists('config.json') or shutil.copy('config.example.json','config.json')"
+    ]
+  ],
+  "start": [
+    "pythonw",
+    "-m",
+    "equity",
+    "run"
+  ],
+  "stop": {
+    "kind": "port",
+    "value": "8784"
+  },
+  "running": {
+    "kind": "port",
+    "value": "8784"
+  },
+  "keys": [
+    {
+      "env": "ANTHROPIC_API_KEY",
+      "need": "required",
+      "why": "Writes the news briefs with Claude."
+    }
+  ],
+  "at_sign_in": true,
+  "default_on": true,
+  "needs": [
+    "outlook-tasks-guardian"
+  ],
+  "platforms": [
+    "windows"
+  ],
+  "task_name": "Sub-Agent 04 - Equity Intelligence"
+}

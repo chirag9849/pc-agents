@@ -1,0 +1,24 @@
+{
+  "_note": "Event labels (aria-label of each event in Outlook's week view) in the formats Outlook on the web uses, with made-up titles, rooms and organizers. Last ones: formats not seen live yet (12-hour times, all-day, cancelled, day-first date) and non-events (an empty time slot, the date picker).",
+  "labels": [
+    "FINC-A, 08:00 to 10:00, Monday, November 23, 2026, By timetable@school.example, Tentative",
+    "OPER-A, 14:45 to 16:45, Monday, November 23, 2026, By timetable@school.example, Tentative",
+    "MKTG-A, 10:15 to 12:15, Tuesday, November 24, 2026, Room 6, By timetable@school.example, Tentative",
+    "Team photo at the main building, 12:30 to 12:50, Tuesday, November 24, 2026, By A Colleague, Tentative",
+    "FINC-A, 08:00 to 10:00, Wednesday, November 25, 2026, Room 6, By timetable@school.example, Tentative",
+    "OPER-A, 14:45 to 16:45, Wednesday, November 25, 2026, Room 3B, By timetable@school.example, Tentative",
+    "MKTG-A, 08:00 to 10:00, Thursday, November 26, 2026, Room 6, By timetable@school.example, Tentative",
+    "MKTG-A, 10:15 to 12:15, Thursday, November 26, 2026, Room 6, By timetable@school.example, Tentative",
+    "FINC-A, 08:00 to 10:00, Monday, November 30, 2026, Room 6, By timetable@school.example, Tentative",
+    "ACCT-A, 08:00 to 10:00, Tuesday, December 01, 2026, Room 6, By timetable@school.example, Tentative",
+    "Interview :- Example Co (Design, Research) , 19:00 to 20:00, Monday, October 26, 2026, By A Recruiter, Tentative",
+    "Plane icon, Example Air flight 123 to Springfield (ABC123), 23:00 Sunday, August 30, 2026 to 00:35 Monday, August 31, 2026, Busy, Private",
+    "MKTG-A, 10:15 to 12:15, Tuesday, November 24, 2026, Room 6, By timetable@school.example, Tentative",
+    "21:00 to 21:30, Monday, November 23, 2026, Outside of working hours",
+    "19–25 October, 2026, Jump to a specific date or date range.",
+    "Team sync, 9:00 AM to 12:30 PM, Monday, 23 November 2026, Room 4, Busy",
+    "Diwali, all day event, Monday, November 23, 2026, Free",
+    "Canceled: FINC-A, 08:00 to 10:00, Monday, December 07, 2026, Room 6, By timetable@school.example, Busy",
+    "Late call, 23:30 to 00:15, Friday, November 27, 2026, Busy"
+  ]
+}

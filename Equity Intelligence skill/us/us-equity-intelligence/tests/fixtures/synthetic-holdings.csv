@@ -1,0 +1,6 @@
+Stock Name,Ticker,Qty,Avg Price,Purchase Date,Sector,Market Price,Thesis
+SYNTHETIC Alpha Test Cloud,TSTA,100,50.00,2025-03-03,Information Technology,999.99,
+SYNTHETIC Beta Test Semis,tstb,10,"$500.00",2025-01-10,Information Technology,999.99,
+SYNTHETIC Gamma Test Retail,TSTC,,,,Consumer Discretionary,,
+SYNTHETIC position in a renamed ticker,FB,5,200,2025-06-02,Communication Services,999.99,
+SYNTHETIC Delta Test Media,NASDAQ:tstd,20,80,,Communication Services,999.99,Subscription bundling should lift retention and pricing power

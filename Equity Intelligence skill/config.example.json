@@ -1,0 +1,55 @@
+{
+  "_note": "Copy to config.json. Add your own tickers under each market's stocks (see equity/core.py for the fields: symbol, yahoo, name, query, sector, aliases). No quantities or positions are needed.",
+  "model": "claude-sonnet-5-5",
+  "thesis_rollup_days": 7,
+  "fast_model": "claude-haiku-5-5",
+  "port": 8784,
+  "news_every_min": 15,
+  "notify_within_hours": 3,
+  "max_live_pings_per_cycle": 3,
+  "highlights_every_min": 55,
+  "thesis_every_hours": 20,
+  "hub": "http://127.0.0.1:8781/api/agent/notify",
+  "markets": {
+    "india": {
+      "name": "India",
+      "currency": "INR",
+      "tz": "Asia/Kolkata",
+      "report": "18:30",
+      "report_label": "18:30 IST",
+      "rss": "hl=en-IN&gl=IN&ceid=IN:en",
+      "macro_query": "Nifty Sensex market",
+      "benchmark": {
+        "symbol": "^NSEI",
+        "name": "Nifty 50"
+      },
+      "stocks": [],
+      "title_query": true,
+      "require_name_in_title": true
+    },
+    "us": {
+      "name": "US",
+      "currency": "USD",
+      "tz": "America/New_York",
+      "report": "18:30",
+      "report_label": "18:30 ET",
+      "rss": "hl=en-US&gl=US&ceid=US:en",
+      "macro_query": "stock market today S&P 500",
+      "benchmark": {
+        "symbol": "SPY",
+        "name": "S&P 500 (SPY)"
+      },
+      "stocks": []
+    }
+  },
+  "judge_every_min": 30,
+  "max_alerts_per_stock_per_day": 3,
+  "move_alert_pct": 8,
+  "move_skip_after_news_hours": 6,
+  "highlights_llm": false,
+  "news_per_stock": 25,
+  "late_listing_hours": 12,
+  "research_ping_pct": 10,
+  "research_notify_hours": 12,
+  "view_add_pct": 20
+}

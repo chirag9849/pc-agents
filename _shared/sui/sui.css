@@ -1,0 +1,374 @@
+/* =====================================================================================
+   SUI — the shared look for every sub-agent app.
+   Copied from Jarvis's second island theme (jarvis/island.py, "sui", 2026-11-17, from the
+   Sui brand identity on Behance): black, electric blue -> white STEPPED ("blocky")
+   gradients that slide, a fine dot grid, grain, light type, monospace labels in white
+   tags with a blue triangle. Every sub-agent links this file; don't fork the colours.
+   ===================================================================================== */
+
+:root {
+  /* Jarvis island.py constants, 1:1 */
+  --sui-black: #040509;        /* SUI_BLACK (4,5,9)      */
+  --sui-navy: #081646;         /* SUI_NAVY  (8,22,70)    */
+  --sui-blue: #1e6cff;         /* SUI_BLUE  (30,108,255) */
+  --sui-white: #eef2fa;        /* SUI_WHITE (238,242,250)*/
+  --sui-grey: #8c96a8;         /* SUI_GREY  (140,150,168)*/
+  --sui-text: #f4f6fc;         /* body text (244,246,252)*/
+  --sui-dim: #96a0b6;          /* dim text  (150,160,182)*/
+  --sui-line: #283450;         /* island outline (40,52,80) */
+  --sui-warn: #ff7050;         /* SUI_WARN_RGB */
+  --sui-red: #ff4848;          /* SUI_RED_RGB  */
+  --sui-tag-bg: #f0f3fa;       /* the white status tag */
+  --sui-tag-fg: #080a10;
+
+  /* derived surfaces */
+  --sui-bg: #020306;
+  --sui-panel: #06080e;
+  --sui-panel-2: #0a0e18;
+  --sui-hair: #161d2e;
+
+  /* the 7-step ramp (black -> navy -> blue -> white), sampled like _sui_ramp(_stepped(v,7)) */
+  --ramp-0: #040509;
+  --ramp-1: #060f2d;
+  --ramp-2: #081646;
+  --ramp-3: #133e9c;
+  --ramp-4: #1e6cff;
+  --ramp-5: #86aef8;
+  --ramp-6: #eef2fa;
+
+  --sui-radius: 5px;           /* blocky: Island.radius() = 5 * s */
+  --sui-font: "Segoe UI Light", "Segoe UI", system-ui, sans-serif;
+  --sui-font-reg: "Segoe UI", system-ui, sans-serif;
+  --sui-mono: Consolas, "Cascadia Mono", "Courier New", monospace;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--sui-bg);
+  color: var(--sui-text);
+  font-family: var(--sui-font);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+/* ---- textures ------------------------------------------------------------------- */
+
+/* The dot grid: one lit pixel every 5px, like _dots(step=5) */
+.sui-dots {
+  background-image: radial-gradient(circle at center, rgba(238,242,250,.13) 0.7px, transparent 0.9px);
+  background-size: 5px 5px;
+}
+
+/* Grain: fixed noise over the whole page (rng.normal(0, 5) in Jarvis) */
+.sui-grain::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 999;
+  opacity: .07; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* A stepped (blocky) gradient bar: black -> blue -> white in 7 flat bands */
+.sui-stepped {
+  background: linear-gradient(90deg,
+    var(--ramp-0) 0 14.28%, var(--ramp-1) 14.28% 28.57%, var(--ramp-2) 28.57% 42.85%,
+    var(--ramp-3) 42.85% 57.14%, var(--ramp-4) 57.14% 71.42%, var(--ramp-5) 71.42% 85.71%,
+    var(--ramp-6) 85.71% 100%);
+}
+.sui-stepped-blue {   /* stops at blue: for big fills where white would glare */
+  background: linear-gradient(90deg,
+    var(--ramp-1) 0 25%, var(--ramp-2) 25% 50%, var(--ramp-3) 50% 75%, var(--ramp-4) 75% 100%);
+}
+
+/* ---- the panel ("island") --------------------------------------------------------- */
+
+.sui-panel {
+  position: relative;
+  background: var(--sui-panel);
+  border: 1px solid var(--sui-line);
+  border-radius: var(--sui-radius);
+  overflow: hidden;
+}
+.sui-panel.dots { background-color: var(--sui-panel); }
+.sui-panel > .sui-panel-head {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--sui-hair);
+}
+.sui-panel > .sui-panel-body { padding: 12px 14px 14px; }
+
+/* ---- the white tag with the blue triangle ("▲ LISTENING") -------------------------- */
+
+.sui-tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--sui-tag-bg); color: var(--sui-tag-fg);
+  font-family: var(--sui-mono); font-size: 11px; letter-spacing: .04em;
+  text-transform: uppercase; line-height: 1; padding: 4px 7px 4px 5px;
+  white-space: nowrap;
+}
+.sui-tag::before {
+  content: ""; width: 0; height: 0;
+  border-left: 4px solid transparent; border-right: 4px solid transparent;
+  border-bottom: 7px solid var(--sui-blue);
+}
+.sui-tag.warn::before { border-bottom-color: var(--sui-warn); }
+.sui-tag.red::before { border-bottom-color: var(--sui-red); }
+.sui-tag.down::before { transform: rotate(180deg); }
+.sui-tag.ghost { background: transparent; color: var(--sui-dim); border: 1px solid var(--sui-line); }
+
+/* small mono label (SPOTIFY · SIDHE MAUT) */
+.sui-label {
+  font-family: var(--sui-mono); font-size: 11px; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--sui-dim);
+}
+.sui-num { font-family: var(--sui-font); font-weight: 300; font-variant-numeric: tabular-nums; }
+.sui-dim { color: var(--sui-dim); }
+
+/* chips: source markers */
+.sui-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-family: var(--sui-mono); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--sui-white); border: 1px solid var(--sui-line); padding: 2px 6px; border-radius: 2px;
+  white-space: nowrap;
+}
+.sui-chip.blue { border-color: var(--sui-blue); color: #9cc0ff; }
+.sui-chip.solid { background: var(--sui-blue); border-color: var(--sui-blue); color: #fff; }
+.sui-chip.warn { border-color: var(--sui-warn); color: var(--sui-warn); }
+
+/* ---- buttons ------------------------------------------------------------------------ */
+
+.sui-btn {
+  appearance: none; cursor: pointer;
+  font-family: var(--sui-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--sui-text); background: transparent;
+  border: 1px solid var(--sui-line); border-radius: 2px; padding: 6px 10px;
+  transition: border-color .15s, background .15s;
+}
+.sui-btn:hover { border-color: var(--sui-blue); background: rgba(30,108,255,.10); }
+.sui-btn:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 1px; }
+.sui-btn.primary { background: var(--sui-blue); border-color: var(--sui-blue); color: #fff; }
+.sui-btn.primary:hover { background: #3a80ff; }
+
+/* ---- the meter: 4 stepped bars (_sui_meter) ------------------------------------------ */
+
+.sui-meter { display: inline-flex; align-items: flex-end; gap: 2px; height: 22px; }
+.sui-meter i {
+  display: block; width: 3px; height: 100%;
+  background: linear-gradient(0deg,
+    var(--ramp-1) 0 16.6%, var(--ramp-2) 16.6% 33.3%, var(--ramp-3) 33.3% 50%,
+    var(--ramp-4) 50% 66.6%, var(--ramp-5) 66.6% 83.3%, var(--ramp-6) 83.3% 100%);
+  -webkit-mask: linear-gradient(0deg, #000 0 var(--v, 50%), transparent var(--v, 50%));
+          mask: linear-gradient(0deg, #000 0 var(--v, 50%), transparent var(--v, 50%));
+}
+.sui-meter.run i { animation: sui-bar 1.1s steps(6) infinite; }
+.sui-meter.run i:nth-child(2) { animation-delay: -.25s; }
+.sui-meter.run i:nth-child(3) { animation-delay: -.5s; }
+.sui-meter.run i:nth-child(4) { animation-delay: -.75s; }
+@property --v { syntax: "<percentage>"; inherits: false; initial-value: 50%; }
+@keyframes sui-bar { 0%,100% { --v: 34%; } 50% { --v: 100%; } }
+
+/* ---- the sliding blocks canvas (drawn by sui.js) ------------------------------------ */
+canvas.sui-blocks { display: block; width: 100%; height: 100%; }
+
+/* ---- the day dial (sui/dial.js) -------------------------------------------------------- */
+.sui-dial { position: relative; width: 100%; max-width: 600px; aspect-ratio: 1; margin: 0 auto; }
+.sui-dial svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.sui-dial .face { fill: var(--sui-black); stroke: var(--sui-line); stroke-width: .6; }
+.sui-dial .track { fill: none; stroke: #121829; stroke-width: .6; stroke-dasharray: .6 1.6; }
+.sui-dial .work { fill: none; stroke: #0b1532; stroke-width: 12; }
+.sui-dial .tick { stroke: #3a4560; stroke-width: .5; }
+.sui-dial .tick.major { stroke: var(--sui-dim); stroke-width: .8; }
+.sui-dial .hour { fill: var(--sui-dim); font: 6.5px var(--sui-mono); text-anchor: middle; }
+.sui-dial .block { fill: none; stroke-width: 8; stroke-linecap: butt; opacity: .85; }
+/* one ring per agent: a faint track in its colour and its name along the ring (news ring grey) */
+.sui-dial .ring { fill: none; stroke-width: .55; opacity: .3; }
+.sui-dial .ring.news { stroke: #4a5266; opacity: .45; stroke-dasharray: 1 1.4; }
+.sui-dial .rpath { fill: none; stroke: none; }
+.sui-dial .rlabel { font: 600 4.6px var(--sui-mono, monospace); letter-spacing: .14em; opacity: .75; pointer-events: none;
+  stroke: var(--sui-black); stroke-width: 2.2; stroke-linejoin: round; paint-order: stroke; }
+.sui-dial .rlabel.news { fill: #6b7385; }
+/* news pings on the outer ring: small, grey, still */
+.sui-dial .np { fill: #6b7385; stroke: none; opacity: .6; }
+.sui-dial .np.done { opacity: .35; }
+.sui-dial .np.high { fill: #8a93a6; opacity: .75; }
+.sui-dial .np.digest { fill: #8a93a6; }
+.sui-dial .np.mark:hover, .sui-dial .np.mark:focus { opacity: 1; fill: #aab3c5; stroke: none; }
+.sui-dial .quiet { stroke: #5a6a90; stroke-width: 1.1; }
+.sui-dial .quiet.k-done { stroke: var(--ramp-5); stroke-width: 1.4; }
+.sui-dial .quiet.k-alert { stroke: var(--sui-warn); }
+.sui-dial .quiet.k-restart { stroke: var(--sui-warn); stroke-dasharray: 1.2 .8; }
+.sui-dial .quiet.k-mail, .sui-dial .quiet.k-task, .sui-dial .quiet.k-merge { stroke: #8fb4ff; }
+.sui-dial .ping { stroke: var(--sui-black); stroke-width: .8; transform-box: fill-box; transform-origin: center;
+  animation: sui-ping-pulse 2.4s ease-in-out infinite; }
+.sui-dial .ping.newest { animation: sui-ping-new 1s ease-in-out infinite; }
+@keyframes sui-ping-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@keyframes sui-ping-new { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .7; transform: scale(1.9); } }
+@media (prefers-reduced-motion: reduce) { .sui-dial .ping, .sui-dial .ping.newest { animation: none; } }
+.sui-dial .ping.digest { fill: var(--sui-white); }
+/* visual hierarchy: the agents' pings glow while open; handled ones sit still and dimmer */
+.sui-dial .ping.done { animation: none; opacity: .5; }
+.sui-dial .ping.open { filter: drop-shadow(0 0 2.4px rgba(255, 255, 255, .4)); }
+.sui-dial .halo { fill: none; stroke-width: 1; opacity: .7; animation: sui-halo 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes sui-halo { from { opacity: .8; transform: scale(.7); } to { opacity: 0; transform: scale(1.5); } }
+.sui-dial .lab3 { font: 5.2px var(--sui-mono, monospace); fill: #6b7385; text-anchor: middle; }
+@media (prefers-reduced-motion: reduce) { .sui-dial .halo { animation: none; } }
+.sui-dial .ping.k-alert { fill: var(--sui-warn); }
+.sui-dial .mark { cursor: pointer; outline: none; transition: opacity .15s; }
+.sui-dial .mark:hover, .sui-dial .mark:focus { opacity: 1; stroke: var(--sui-white); }
+.sui-dial .now { stroke: var(--sui-white); stroke-width: .8; }
+.sui-dial .nowdot { fill: var(--sui-white); }
+.sui-dial .hub { fill: var(--sui-panel); stroke: var(--sui-line); stroke-width: .6; }
+.sui-dial .big { fill: var(--sui-text); font: 300 22px var(--sui-font); text-anchor: middle; }
+.sui-dial .lab { fill: var(--sui-dim); font: 5.5px var(--sui-mono); letter-spacing: .1em; text-anchor: middle; }
+.sui-dial .lab2 { fill: #8fb4ff; font: 6px var(--sui-mono); text-anchor: middle; }
+.sui-dial-tip { position: absolute; z-index: 5; width: 230px; background: var(--sui-black); border: 1px solid var(--sui-line);
+  border-radius: 3px; padding: 8px 10px; pointer-events: none; box-shadow: 0 10px 24px rgba(0,0,0,.6); }
+.sui-dial-tip .t { font: 10.5px var(--sui-mono); color: #8fb4ff; letter-spacing: .03em; text-transform: uppercase; }
+.sui-dial-tip .b { font-size: 14px; margin-top: 3px; line-height: 1.3; }
+.sui-dial-tip .d { font-size: 12px; color: var(--sui-dim); margin-top: 4px; }
+.sui-dial-tip .c { font: 10px var(--sui-mono); color: var(--sui-dim); margin-top: 6px; text-transform: uppercase; }
+
+/* ---- misc ----------------------------------------------------------------------------- */
+.sui-hr { height: 1px; background: var(--sui-hair); border: 0; margin: 0; }
+.sui-scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--sui-line) transparent; }
+::selection { background: var(--sui-blue); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sui-meter.run i { animation: none; }
+}
+
+/* LIVE badge: a red pill whose dot pulses once a second. .off = not connected. */
+.sui-live { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px 5px 9px; border-radius: 999px;
+  background: rgba(255, 59, 59, .12); border: 1px solid rgba(255, 59, 59, .55); color: #ff5a5a;
+  font: 600 11px var(--sui-mono); letter-spacing: .12em; text-transform: uppercase; }
+.sui-live i { width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 0 0 rgba(255, 59, 59, .7);
+  animation: sui-live-beat 1s ease-out infinite; }
+.sui-live.off { background: transparent; border-color: var(--sui-line); color: var(--sui-dim); }
+.sui-live.off i { background: var(--sui-dim); animation: none; }
+@keyframes sui-live-beat { 0% { box-shadow: 0 0 0 0 rgba(255, 59, 59, .7); } 100% { box-shadow: 0 0 0 9px rgba(255, 59, 59, 0); } }
+@media (prefers-reduced-motion: reduce) { .sui-live i { animation: none; } }
+
+/* Homepage: slim Health and Costs lines under the agent cards */
+.sui-sys { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--sui-text); }
+.sui-sys[hidden] { display: none; }
+.sui-sys .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.sui-sys .row b { font: 600 11px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--sui-dim); min-width: 58px; }
+.sui-sys .hs { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sui-sys .hs i { width: 7px; height: 7px; border-radius: 50%; background: #3ad07a; }
+.sui-sys .hs.down { color: #ff5a5a; }
+.sui-sys .hs.down i { background: #ff3b3b; }
+.sui-sys .hs.paused { color: var(--sui-dim); }
+.sui-sys .hs.paused i { background: #6b7384; }
+.sui-sys .dim { color: var(--sui-dim); }
+.sui-sys .warn { color: var(--sui-warn); }
+
+/* ---- Locked values + sign in (site login, a design rule, 2026-11-21) -----------------------------
+   A hidden value is drawn blurred (SUI.text / owner.js): a visitor sees that something is there,
+   the owner sees it after signing in. Blur uses the text's own colour, so it fits any theme.
+   The lock cursor shows on hover, with a small "Sign in to see the details" label (sui.js lockTip). */
+.sui-locked {
+  filter: blur(5px); -webkit-user-select: none; user-select: none; pointer-events: auto;
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'><rect x='3.5' y='8.5' width='13' height='10' rx='1.5' fill='%23040509' stroke='%23eef2fa' stroke-width='1.4'/><path d='M6.5 8.5V6a3.5 3.5 0 0 1 7 0v2.5' fill='none' stroke='%23eef2fa' stroke-width='1.4'/><circle cx='10' cy='13.5' r='1.4' fill='%231e6cff'/></svg>") 10 10, help;
+  transition: filter .15s;
+}
+.sui-locked:hover { filter: blur(4px); }
+.sui-locktip { position: fixed; z-index: 80; display: flex; align-items: center; gap: 6px; padding: 5px 9px; pointer-events: none;
+  background: #0a0e1a; border: 1px solid var(--sui-line); border-radius: 5px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+  font: 12px var(--sui-font-reg, sans-serif); color: var(--sui-text); white-space: nowrap; }
+.sui-locktip svg { color: #9cc0ff; flex: none; }
+svg .sui-locked-svg { filter: blur(3px); }
+@media print { .sui-locked { filter: none; color: transparent; background: currentColor; } }
+
+.sui-signin { display: inline-flex; align-items: center; gap: 8px; }
+.sui-signin .who { font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; color: #7fd6a0;
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sui-signin .who::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #3ad07a; }
+.sui-signin .sui-btn { white-space: nowrap; }
+.sui-signin-fixed { position: fixed; top: 10px; right: 12px; z-index: 30; }
+.sui-hidden-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 0; padding: 7px 12px;
+  border: 1px solid var(--sui-line); border-left: 3px solid var(--sui-blue); border-radius: var(--sui-radius);
+  background: var(--sui-panel); color: var(--sui-dim); font-size: 13px; line-height: 1.35; }
+.sui-hidden-note svg { flex: none; }
+.sui-hidden-note button { all: unset; cursor: pointer; color: var(--sui-text); text-decoration: underline; text-underline-offset: 3px; }
+.sui-hidden-note button:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 2px; }
+dialog.sui-login { width: min(340px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--sui-line); border-radius: var(--sui-radius);
+  background: var(--sui-panel); color: var(--sui-text); box-shadow: 0 18px 60px rgba(0, 0, 0, .6); }
+dialog.sui-login::backdrop { background: rgba(2, 3, 6, .7); }
+.sui-login form { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
+.sui-login .hd { display: flex; align-items: center; gap: 10px; }
+.sui-login .hd b { font: 600 12px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; }
+.sui-login .hd .x { margin-left: auto; padding: 3px 8px; }
+.sui-login label { font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sui-dim); }
+.sui-login input { font: 15px var(--sui-font-reg); color: var(--sui-text); background: var(--sui-bg); border: 1px solid var(--sui-line);
+  border-radius: 2px; padding: 9px 10px; width: 100%; }
+.sui-login input:focus { outline: none; border-color: var(--sui-blue); }
+.sui-login .err { min-height: 18px; font-size: 13px; color: var(--sui-warn); }
+.sui-login .sui-btn.primary { padding: 9px 10px; }
+.sui-login .sui-btn[disabled] { opacity: .6; cursor: wait; }
+
+/* ---- Owner actions and notes (a design rule, _shared/OWNER_ACTIONS.md, 2026-11-22) -------------------
+   SUI.actions (sui.js): a small "⋯" button on each item row, a menu of that section's actions, a small
+   dialog for input, a toast. Only the signed-in owner (html.sui-owner) and the PC dashboards
+   (html.sui-local) see any of it; for visitors it stays hidden. */
+.sui-act, .sui-actx { display: none; }
+html.sui-owner .sui-act, html.sui-local .sui-act { display: inline-flex; }
+html.sui-owner .sui-actx, html.sui-local .sui-actx { display: block; }
+html.sui-owner .sui-actrow.sui-actpad, html.sui-local .sui-actrow.sui-actpad { position: relative; padding-right: 34px; }
+.sui-act { align-items: center; justify-content: center; flex: none; width: 28px; height: 24px; padding: 0; margin: 0;
+  font: 700 15px/1 var(--sui-font-reg); letter-spacing: 0; color: var(--sui-dim); background: transparent;
+  border: 1px solid transparent; border-radius: 2px; cursor: pointer; vertical-align: middle; }
+.sui-act.abs { position: absolute; top: 6px; right: 2px; }
+.sui-act:hover, .sui-act[aria-expanded="true"] { color: var(--sui-text); border-color: var(--sui-line); background: rgba(30, 108, 255, .10); }
+.sui-act:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 1px; color: var(--sui-text); }
+@media (pointer: coarse) { .sui-act { width: 36px; height: 32px; } .sui-act.abs { top: 2px; } html.sui-owner .sui-actrow.sui-actpad { padding-right: 40px; } }
+.sui-actmenu { position: fixed; z-index: 60; min-width: 210px; max-width: calc(100vw - 16px); padding: 4px; display: flex; flex-direction: column;
+  background: var(--sui-panel); border: 1px solid var(--sui-line); border-radius: var(--sui-radius); box-shadow: 0 14px 40px rgba(0, 0, 0, .65); }
+.sui-actmenu button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 12px; cursor: pointer;
+  font: 13.5px var(--sui-font-reg); color: var(--sui-text); border-radius: 2px; white-space: nowrap; }
+.sui-actmenu button:hover, .sui-actmenu button:focus { background: rgba(30, 108, 255, .16); outline: none; }
+.sui-actmenu button:focus-visible { box-shadow: inset 2px 0 0 var(--sui-blue); }
+.sui-actmenu button.sep { margin-top: 4px; border-top: 1px solid var(--sui-hair); border-radius: 0 0 2px 2px; }
+/* what the owner just did, shown at once */
+.sui-acted-done .t, .sui-acted-done .ti, .sui-acted-done .what, .sui-acted-done > td:first-child,
+.sui-acted-done .sym, .sui-acted-done .nm { text-decoration: line-through; text-decoration-color: rgba(238, 242, 250, .55); }
+.sui-acted-done, .sui-acted-dim { opacity: .5; transition: opacity .2s; }
+.sui-acted-dim { filter: grayscale(1); }
+.sui-off { opacity: .5; filter: grayscale(1); }      /* the state says so (not interested, muted) */
+.sui-statetag { display: none; font: 10.5px var(--sui-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--sui-warn);
+  border: 1px solid rgba(255, 112, 80, .4); border-radius: 2px; padding: 0 6px; }
+html.sui-owner .sui-statetag, html.sui-local .sui-statetag { display: inline-block; }
+.sui-owneronly { display: none; }                      /* owner-only bits: the Hidden list, "tap Book time" hints */
+html.sui-owner .sui-owneronly, html.sui-local .sui-owneronly { display: revert; }
+.sui-actx { margin-top: 6px; }
+.sui-actx .fl { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.sui-actx .fl span { font: 10.5px var(--sui-mono); letter-spacing: .04em; text-transform: uppercase; color: #9cc0ff;
+  border: 1px solid rgba(30, 108, 255, .45); border-radius: 2px; padding: 1px 6px; }
+.sui-note { margin-top: 5px; padding: 5px 9px; border-left: 2px solid #ffb547; background: rgba(255, 181, 71, .07);
+  font: 13px/1.4 var(--sui-font-reg); color: var(--sui-text); white-space: pre-wrap; overflow-wrap: anywhere; text-decoration: none; }
+.sui-note b { font: 600 10.5px var(--sui-mono); letter-spacing: .1em; text-transform: uppercase; color: #ffb547; margin-right: 8px; }
+.sui-acted-done .sui-note, .sui-acted-dim .sui-actx { text-decoration: none; }
+/* the small dialog (reuses the sign-in dialog's frame) */
+dialog.sui-actdlg { width: min(400px, calc(100vw - 32px)); }
+.sui-actdlg .what { font-size: 13.5px; color: var(--sui-dim); line-height: 1.35; margin-top: -4px; overflow-wrap: anywhere; }
+.sui-actdlg textarea { font: 14.5px/1.45 var(--sui-font-reg); color: var(--sui-text); background: var(--sui-bg); border: 1px solid var(--sui-line);
+  border-radius: 2px; padding: 9px 10px; width: 100%; resize: vertical; min-height: 96px; }
+.sui-actdlg textarea:focus { outline: none; border-color: var(--sui-blue); }
+.sui-actdlg input[type="number"] { width: 120px; }
+.sui-actdlg .cnt { font: 11px var(--sui-mono); color: var(--sui-dim); margin-top: -8px; text-align: right; }
+.sui-actdlg .err:empty { min-height: 0; margin-top: -12px; }
+.sui-actdlg .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sui-actdlg .row .sui-btn { padding: 8px 12px; }
+.sui-actdlg .row .sui-btn:last-child { margin-left: auto; }
+/* the toast */
+.sui-toast { position: fixed; z-index: 70; left: 50%; bottom: 18px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+  display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 10px 14px;
+  background: var(--sui-panel); border: 1px solid var(--sui-line); border-left: 3px solid #3ad07a; border-radius: var(--sui-radius);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .6); font: 13.5px var(--sui-font-reg); color: var(--sui-text); transition: opacity .2s, transform .2s; }
+.sui-toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.sui-toast.error { border-left-color: var(--sui-warn); }
+.sui-toast button { all: unset; cursor: pointer; font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase;
+  border: 1px solid var(--sui-line); border-radius: 2px; padding: 4px 8px; }
+.sui-toast button:focus-visible { outline: 2px solid var(--sui-blue); }
+@media (prefers-reduced-motion: reduce) { .sui-toast { transition: none; } }

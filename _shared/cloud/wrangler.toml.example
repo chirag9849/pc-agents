@@ -1,0 +1,30 @@
+# The agents site, for your own Cloudflare account. deploy_friend.py copies this file to wrangler.toml and fills the
+# two words below; nothing else in it belongs to anyone. Do not edit by hand unless you know why.
+#   __SITE_NAME__   the name of your Worker (lower case letters, digits and hyphens). Your address becomes
+#                   https://__SITE_NAME__.<your account>.workers.dev
+# Secrets (set by deploy_friend.py, never written in this file): PUSH_TOKEN, SITE_PASSWORD, NTFY_TOPIC.
+name = "__SITE_NAME__"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true   # every request reaches the Worker first, so /api/* works
+not_found_handling = "404-page"   # an unknown address gets public/404.html with status 404
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
+
+[observability]
+enabled = true
+
+# Every 10 min: if your PC has not pushed or polled for 20 min, one ntfy alert (topic = secret NTFY_TOPIC).
+[triggers]
+crons = ["*/10 * * * *"]

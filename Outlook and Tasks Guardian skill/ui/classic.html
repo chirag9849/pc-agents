@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outlook & Tasks Guardian (classic)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23040509'/><path d='M4 12 8 4 12 12Z' fill='%231e6cff'/></svg>">
+<link rel="stylesheet" href="/_shared/sui/sui.css">
+<link rel="stylesheet" href="/_shared/sui/agentpage.css">
+</head>
+<body class="sui-grain">
+<div class="ap">
+  <header class="ap-top">
+    <a class="back" href="/" id="back">‹ All agents</a>
+    <h1>Outlook &amp; Tasks Guardian</h1>
+    <span class="what">Keeps my to-do list moving and books time in my calendar for it.</span>
+    <div class="right">
+      <a class="back" href="/index.html">New view</a>
+      <span class="checked" id="checked"></span>
+      <span class="sui-live off" id="live"><i></i><span>Connecting</span></span>
+    </div>
+  </header>
+
+  <section class="ap-stats" id="stats"></section>
+
+  <section id="day"></section>
+
+  <h2>Tasks <span class="n" id="open-n"></span></h2>
+  <div class="board" id="board" style="--cols:4"></div>
+  <div class="board" style="--cols:1;margin-top:12px" id="board2"></div>
+
+  <h2>Mail</h2>
+  <div class="sui-panel bucket" id="mail"></div>
+
+
+  <footer class="ap-foot" id="foot"></footer>
+</div>
+<script src="/_shared/sui/sui.js"></script>
+<script src="/_shared/sui/dial.js"></script>
+<script src="/_shared/sui/agentpage.js"></script>
+<script src="/classic.js"></script>
+</body>
+</html>
