@@ -6,6 +6,13 @@ setting changes he approves (a design rule; IDEAS.md 2.3). Nothing changes silen
     python -m learn approve <id> | reject <id>
     python -m learn list
     python -m learn weekly                 (Task Scheduler "Sub-Agents - Learning", Fri 18:00)
+    python -m learn rank                   (read-only: what the learned ranking would move, and why)
+    python -m learn.measure                (the ranking scored on a made-up history, learn/madeup.py)
+
+learn/rank.py (2026-12-03; ON by default since 2026-12-04 after his yes, off with [learn] rank = false in
+Orchestrator/config.toml): orders the homepage's "needs you" list and Important mail box by how he treated
+earlier items like each one, with one plain line per moved item; deadline, money, safety, urgent, P1 and
+system items never move.
 
 For the orchestrator homepage:
 

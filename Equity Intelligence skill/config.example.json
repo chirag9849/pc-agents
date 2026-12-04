@@ -51,5 +51,17 @@
   "late_listing_hours": 12,
   "research_ping_pct": 10,
   "research_notify_hours": 12,
-  "view_add_pct": 20
+  "view_add_pct": 20,
+  "_rule45": "rule45 true (2026-12-02 design, his answers the same evening): live news pings only for thesis-changing news; one analyst digest per stock at its own time; research reader with web search; market wrap, move pings and broker pings off. false (the default) = the pings as before. Any of live_news_pings (thesis|big|off), market_brief, move_pings, research_pings, digests set here wins over rule45.",
+  "rule45": false,
+  "digest_every_days": 3,
+  "max_digests_per_cycle": 2,
+  "digest_windows": {"india": ["16:00", "21:30"], "us": ["08:00", "13:00"]},
+  "digest_slots": {},
+  "digest_model": "claude-haiku-5-5",
+  "research_model": "claude-haiku-5-5",
+  "research_read_days": 14,
+  "research_max_searches": 3,
+  "research_max_tokens": 6000,
+  "research_searches_month": 60
 }

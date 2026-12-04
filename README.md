@@ -133,7 +133,7 @@ These files are git-ignored:
 ## Tests
 Every Python suite below runs on Linux, macOS and Windows with no accounts and no keys. GitHub Actions runs them on each push.
 - Guardian, Orchestrator and Equity: `python -m unittest discover -s tests` inside the folder.
-- Shared code, from `_shared`: `python -m unittest discover -s ledger`, then the same with `-s learn` and `-s live`.
+- Shared code, from `_shared`: `python -m unittest discover -s ledger`, then the same with `-s learn`, `-s live` and `-s flow/tests`.
 - Suite kit and site: `python -m unittest discover -s tests` inside `_shared/suitekit` and inside `_shared/cloud`. The site's tests use Node.js 22.
 - Portal Bridge: `npm test` in `_shared/portal-bridge` (Node only, no install step).
 - Equity's PowerShell tests (`tests/Run-Tests.ps1` in `india/` and `us/`) need Windows.

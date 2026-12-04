@@ -117,6 +117,40 @@ class TestReport(unittest.TestCase):
             self.assertIn(want, txt)
 
 
+class TestVerdict(unittest.TestCase):
+    def rows(self, n, days, hit_every=1, msg=4000, saved=3000):
+        out = []
+        for i in range(n):
+            named = True if i % 3 == 0 else None
+            if named and hit_every > 1 and (i // 3) % hit_every == 0:
+                named = False
+            out.append({"at": f"2026-12-{4 + i * days // n:02d}T10:00:00", "full": 30, "short": 4,
+                        "named_in_short": named, "msg_chars": msg, "saved_chars": saved})
+        return out
+
+    def test_a_good_week_switches_on(self):
+        import lean_report
+        v, why = lean_report.verdict(self.rows(60, 7))
+        self.assertEqual(v, "switch on")
+        self.assertIn('lean_prompt = "on"', why)
+        self.assertIn("Verdict: switch on", lean_report.report(self.rows(60, 7)))
+
+    def test_too_early(self):
+        import lean_report
+        self.assertEqual(lean_report.verdict([])[0], "too early")
+        self.assertEqual(lean_report.verdict(self.rows(60, 3))[0], "too early")     # 3 days
+        self.assertEqual(lean_report.verdict(self.rows(20, 7))[0], "too early")     # few mails
+
+    def test_misses_or_small_saving_keep_shadow(self):
+        import lean_report
+        v, why = lean_report.verdict(self.rows(60, 7, hit_every=4))                  # 1 in 4 named tasks missed
+        self.assertEqual(v, "keep shadow")
+        self.assertIn("held the named task", why)
+        v, why = lean_report.verdict(self.rows(60, 7, saved=400))                    # 10% saved
+        self.assertEqual(v, "keep shadow")
+        self.assertIn("saves 10%", why)
+
+
 class TestShortlist(unittest.TestCase):
     def test_on_sends_a_short_list_that_holds_the_task(self):
         tasks, m = lean_set.tasks(60), lean_set.MAILS[1]              # the bank's application form

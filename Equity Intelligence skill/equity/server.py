@@ -217,6 +217,9 @@ def owner_act(ref: str, action: str, args: dict, from_page: bool = False) -> tup
             return ok("unmuted", "News pings for this stock are back on.")
         if action == "review":
             core.FLAGS.set(ref, review_requested=True)
+            if core.r45(core.cfg(), "digests"):         # a design rule on: the stock's own digest carries the review
+                return ok("review requested", "A digest for this stock with a long-term view of the position comes "
+                                              "within about 15 minutes (decision support, not advice).")
             return ok("review requested", "The next brief adds a long-term view of this position "
                                           "(decision support, not advice).")
     if action in agentlive.UNIVERSAL and ((ref.startswith("stock:") and sym in stocks) or ref.startswith(PING_FAMILIES)):

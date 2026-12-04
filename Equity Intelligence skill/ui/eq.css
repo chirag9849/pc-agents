@@ -200,3 +200,17 @@ html:not(.eq-owner) .keys .own { display: none; }
   .eqform .fgrid { gap: 0 10px; }
   .eqform input[type=text], .eqform input[type=number], .eqform input[type=date], .eqform textarea { font-size: 16px; }  /* no iOS zoom */
 }
+
+/* a design rule (2026-12-02): the stock's analyst digest, the research reader's read, analyst targets against the price */
+.dgh { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.dgs { font: 10.5px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sui-dim);
+  border: 1px solid var(--sui-line); border-radius: 999px; padding: 2px 8px; }
+.dgs.warn { color: var(--sui-warn, #e0a050); border-color: currentColor; }
+.eqd p.dgt { font: 15px/1.45 var(--sui-font-reg); color: var(--sui-text); margin: 8px 0 4px; }
+.rread { margin: 0 0 12px; }
+.rread h4 { margin: 0 0 4px; }
+.tgtw { margin: 4px 0 12px; }
+.tgt { display: block; width: 100%; height: 40px; }
+.tgt .ax { stroke: var(--sui-hair, #333); stroke-width: 1; }
+.tgt .dot { fill: #6f7b96; }
+.tgt .px { stroke: var(--sui-text, #eee); stroke-width: 1.5; }

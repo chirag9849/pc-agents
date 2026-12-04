@@ -35,7 +35,9 @@ STOCK = {s["symbol"]: s for s in IND["stocks"]}
 CFG = {"move_alert_pct": 8, "move_skip_after_news_hours": 6, "max_alerts_per_stock_per_day": 3,
        "notify_within_hours": 3, "max_live_pings_per_cycle": 3, "fast_model": "haiku", "model": "opus",
        "judge_every_min": 30, "news_per_stock": 25, "late_listing_hours": 12, "research_ping_pct": 10,
-       "research_notify_hours": 12, "thesis_every_hours": 20}
+       "research_notify_hours": 12, "thesis_every_hours": 20,
+       # the ping rules of 2026-11-20 to 12-02, which a design rule turned off by default; config brings them back
+       "live_news_pings": "big", "research_pings": True, "move_pings": True, "digests": False}
 
 
 def item(nid, title, sym="ITC", hours_ago=0.3, source="The Economic Times", company=None):
@@ -128,6 +130,8 @@ class Base(unittest.TestCase):
                   mock.patch.object(core, "STATE", self.tmp / "state.json"),
                   mock.patch.object(core, "JUDGED", self.tmp / "judged.json"),
                   mock.patch.object(core, "THESES", self.tmp / "theses.json"),
+                  mock.patch.object(core, "DIGESTS", self.tmp / "digests.json"),
+                  mock.patch.object(core, "READS", self.tmp / "research_reads.json"),
                   mock.patch.object(core, "cfg", return_value=CFG),
                   mock.patch.object(core, "notify", side_effect=lambda *a, **k: self.sent.append((a, k)) or {"ok": True}),
                   mock.patch.object(agentlive.ledger, "record", side_effect=lambda *a, **k: self.lines.append((a, k))),

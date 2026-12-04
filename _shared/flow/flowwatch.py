@@ -57,6 +57,8 @@ class Rule:
     hard: int = 0             # burst / waste: never alarm below this count
     window_h: float = 24.0    # burst / waste: how far back to look
     windowed: bool = False    # stale: only judged inside the reading window
+    ok_stage: str = ""        # waste: the stage that counts a good outcome of the same part
+    heal: int = 0             # waste: this many good outcomes after the last bad one end the alarm (0 = never)
 
 
 @dataclass
@@ -87,7 +89,7 @@ DEFAULT_RULES = (
     Rule("news-filter-us", "ratio", "equity", "judged", "Almost every US headline is filtered out before the judge",
          part="us", den="seen", share=0.3, side="low"),
     Rule("claude-empty", "waste", "claude", "empty", "Paid Claude calls are returning nothing", part="*",
-         hard=2, window_h=168),
+         hard=2, window_h=168, ok_stage="ok", heal=2),
 )
 
 
@@ -307,8 +309,14 @@ def _burst(rule, rows, now, start, cut):
 def _waste(rule, rows, now, start, cut):
     a = now - timedelta(hours=rule.window_h)
     parts = rows.parts(rule.agent, rule.stage) if rule.part == "*" else [rule.part]
-    by = {p: rows.get(rule.agent, rule.stage, p).count(a, now + timedelta(seconds=1)) for p in parts}
+    end = now + timedelta(seconds=1)
+    by = {p: rows.get(rule.agent, rule.stage, p).count(a, end) for p in parts}
     bad = {k: n for k, n in by.items() if n >= rule.hard}
+    if rule.heal and rule.ok_stage:                     # the fault is over once the same call worked again, HEAL times,
+        for k in list(bad):                             # after its last empty answer (2026-12-04: the alarm stayed 7 days)
+            last = rows.get(rule.agent, rule.stage, k).last(now)
+            if last is not None and rows.get(rule.agent, rule.ok_stage, k).count(last, end) >= rule.heal:
+                del bad[k]
     if not bad:
         return None
     what = ", ".join(f"{k or 'calls'} x{n}" for k, n in sorted(bad.items()))

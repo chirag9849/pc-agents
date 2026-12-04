@@ -150,7 +150,7 @@
       h("div", { class: "eqr" },
         owner() ? h("span", { class: "hov" },
           h("button", { type: "button", class: "ib", "data-a": s.muted ? "unmutestock" : "mutestock", title: s.muted ? "News pings for this stock back on (M)" : "No news pings for this stock (M)" }, s.muted ? "Unmute" : "Mute news"),
-          h("button", { type: "button", class: "ib", "data-a": "review", title: "Ask for a long-term view of this position in the next brief (R)" }, "Review")) : null,
+          h("button", { type: "button", class: "ib", "data-a": "review", title: "Ask for a long-term view of this position in a digest within about 15 minutes (R)" }, "Review")) : null,
         h("span", { class: "nums" },
           h("span", { class: "px", title: `Price, ${asOf(s) || "latest"}` }, money(priceOf(s), m.currency)),
           tip(move(moveOf(s), 1), T1D), tip(move(s.chg_7d_pct, 1), T7D), tip(move(s.chg_1m_pct, 1), T1M, "c1m"))));
@@ -273,7 +273,7 @@
   /* The stock page, top to bottom: price line; MY POSITION NOW (stance, why, what's become shaky,
      expected return) always open; the owner's buttons and note; then folds: Latest research, News (newest 3, "Show
      all"), Why I own it (closed). Fold states are kept across re-renders and stocks (the page re-reads every 30 s). */
-  const folds = { research: true, news: true, own: false }, showAll = {};
+  const folds = { digest: true, research: true, news: true, own: false }, showAll = {};
   function fold(key, title, count, ...body) {
     const d = h("details", { class: "eqfold", open: folds[key] ? "" : null },
       h("summary", {}, h("span", { class: "st" }, title), count ? h("span", { class: "sc" }, String(count)) : null),
@@ -309,6 +309,60 @@
     else { stance = "Review"; why = `The thesis still holds, but ${n} point${n > 1 ? "s have" : " has"} turned shaky; check them against why I own it.`; }
     if (!own && !none) { stance = "⁣Xxxxx"; why = "⁣" + why.replace(/\S/g, "x"); }   // visitors: blurred like the thesis
     return { stance, why, shaky: sh, er, derived: true };
+  }
+  /* a design rule (2026-12-02): analyst targets on record (dots) against today's price (line), last 90 days */
+  function targetsChart(R, p, c) {
+    const cut = new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10);
+    const pts = R.filter((r) => isNum(r.target) && String(r.date || "") >= cut).slice(0, 14);
+    if (pts.length < 2 || !isNum(p)) return null;
+    const ts = pts.map((r) => r.target), vals = ts.concat([p]);
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    const pad = (hi - lo) * 0.08 || hi * 0.05; lo -= pad; hi += pad;
+    const NS = "http://www.w3.org/2000/svg", W = 300, H = 40, X = (v) => (((v - lo) / (hi - lo)) * (W - 8) + 4).toFixed(1);
+    const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "tgt", role: "img", "aria-label": "Analyst targets against today's price" });
+    svg.append(el("line", { x1: 4, x2: W - 4, y1: 22, y2: 22, class: "ax" }));
+    pts.forEach((r) => {
+      const d = el("circle", { cx: X(r.target), cy: 22, r: 4, class: "dot" }), t = el("title", {});
+      t.textContent = `${r.broker || "Analyst"}, ${r.date}: ${money(r.target, r.currency || c, 0)}`;
+      d.append(t); svg.append(d);
+    });
+    svg.append(el("line", { x1: X(p), x2: X(p), y1: 6, y2: 38, class: "px" }));
+    const avg = ts.reduce((a, b) => a + b, 0) / ts.length;
+    return h("div", { class: "tgtw" }, svg, h("p", { class: "cite" },
+      `${pts.length} analyst targets in 90 days (dots) against today's price (line): `, money(Math.min(...ts), c, 0), " to ",
+      money(Math.max(...ts), c, 0), ", average ", money(avg, c, 0), ` (${signed(upTo(avg, p), 1)} from today)`));
+  }
+  const ext = (u, txt) => (typeof u === "string" && /^https?:\/\//.test(u) ? h("a", { href: u, target: "_blank", rel: "noopener" }, txt) : txt);
+  const DSTAT = { intact: "Thesis intact", strengthening: "Thesis strengthening", weakening: "Thesis weakening",
+    at_risk: "Thesis at risk", broken: "Thesis broken", no_thesis: "No thesis on record" };
+  function digestBox(s) {
+    const D = s.digest && typeof s.digest === "object" ? s.digest : null;
+    if (!D) return [h("p", { class: "dim" }, s.digest_time ? `No digest yet. This stock's digest comes around ${s.digest_time} when there is something to say, and at least every few days.` : "No digest yet.")];
+    const st = DSTAT[D.status];
+    return [
+      h("div", { class: "dgh" }, st ? h("span", { class: "dgs" + (/weak|risk|broken/.test(D.status) ? " warn" : "") }, st) : null,
+        h("span", { class: "cite" }, when(D.at), s.digest_time ? ` · its time: ${s.digest_time}` : "")),
+      h("p", { class: "dgt" }, D.title),
+      D.take ? h("p", { class: "tx" }, D.take) : null,
+      arr(D.points).length ? h("ul", { class: "pts" }, ...arr(D.points).filter((q) => q && q.text).map((q) =>
+        h("li", {}, q.text, q.source ? h("span", { class: "cite" }, " · ", ext(q.url, q.source + " ›")) : null))) : null,
+      ...[["Analysts", D.analysts], ["Large move", D.move], ["Macro", D.macro], ["Watch next", D.watch]]
+        .filter((kv) => kv[1]).map(([k, v]) => h("p", { class: "why" }, h("b", {}, k), v)),
+    ];
+  }
+  function readBox(s) {                                   // the research reader's newest read (web search, a design rule)
+    const r = s.research_read && typeof s.research_read === "object" ? s.research_read : null;
+    if (!r || !arr(r.reports).length) return [];
+    return [h("div", { class: "rread" },
+      h("h4", {}, "What the latest reports say", h("span", { class: "cite" }, " · read ", when(r.at))),
+      r.consensus ? h("p", { class: "tx" }, r.consensus) : null,
+      ...arr(r.reports).map((x) => h("div", { class: "rs" },
+        h("div", { class: "rt" }, h("b", {}, x.broker || "Analyst"), x.rating ? h("span", { class: "rating" }, x.rating) : null,
+          isNum(x.target) || L(x.target) ? h("span", {}, "target ", money(x.target, x.currency, 0)) : null,
+          x.date ? h("span", { class: "cite" }, dayOf(x.date)) : null),
+        h("ul", { class: "pts" }, ...arr(x.points).map((q) => h("li", {}, q))),
+        h("div", { class: "cite" }, ext(x.url, (x.title || "Source") + " ›")))))];
   }
   function detail(x) {
     const s = fx(x.st), m = x.m, c = m.currency, T = s.thesis || null, own = owner();
@@ -348,9 +402,9 @@
     if (s.review && s.review.view) {
       blk.append(h("div", { class: "vsec review" }, h("h4", {}, "Latest review of my position"),
         h("p", { class: "rv" }, s.review.view),
-        h("p", { class: "cite" }, `From the ${m.name} brief, ${when(s.review.at)}`)));
+        h("p", { class: "cite" }, s.review.from === "digest" ? `From the stock digest, ${when(s.review.at)}` : `From the ${m.name} brief, ${when(s.review.at)}`)));
     } else if (s.review_requested && own) {
-      blk.append(h("p", { class: "why" }, h("b", {}, "Review asked"), `The next ${m.name} brief${m.next_brief_at ? ", " + when(m.next_brief_at) + "," : ""} adds a long-term view of this position.`));
+      blk.append(h("p", { class: "why" }, h("b", {}, "Review asked"), "A digest for this stock with a long-term view of this position comes within about 15 minutes."));
     }
     const sh = v.shaky.slice().sort(byDate);
     blk.append(h("div", { class: "vsec" }, h("h4", {}, "What's become shaky", sh.length ? h("span", { class: "n" }, String(sh.length)) : null),
@@ -367,7 +421,7 @@
 
     if (own) {
       const acts = h("div", { class: "acts" },
-        h("button", { type: "button", class: "btn primary", "data-a": "review", title: "Asks for a long-term view of this position in the next brief" },
+        h("button", { type: "button", class: "btn primary", "data-a": "review", title: "Asks for a long-term view of this position in a digest within about 15 minutes" },
           s.review_requested && !(s.review && s.review.view) ? "Review asked" : "Review my position", h("kbd", {}, "R")),
         h("button", { type: "button", class: "btn", "data-a": s.muted ? "unmutestock" : "mutestock" },
           s.muted ? "Unmute news for this stock" : "Mute news for this stock", h("kbd", {}, "M")));
@@ -389,9 +443,11 @@
       wrap.append(nt);
     }
 
+    /* a design rule: the stock's analyst digest, then research (the reader's newest read, targets chart, broker actions) */
+    wrap.append(fold("digest", "Analyst digest", null, ...digestBox(s)));
     /* e: latest research and news, newest first, 3 shown */
     const R = arr(s.research).filter((r) => r && typeof r === "object").sort(byDate), p0 = priceOf(s);
-    wrap.append(fold("research", "Latest research", R.length,
+    wrap.append(fold("research", "Latest research", R.length, ...readBox(s), targetsChart(R, p0, c),
       ...(R.length ? capped("research", R.map((r) => h("div", { class: "rs" },
         h("div", { class: "rt" }, h("b", {}, r.broker || "Broker"),
           r.rating && r.rating !== "not stated" ? h("span", { class: "rating" }, r.rating) : null,
@@ -435,7 +491,7 @@
   const WORD = { mutestock: "News muted for", unmutestock: "News back on for", review: "Review asked for" };
   function act(x, action) {
     if (!owner() || !FX[action]) return;
-    if (action === "review" && fx(x.st).review_requested && !(x.st.review && x.st.review.view)) return toast("Already asked: it comes with the next brief", false);
+    if (action === "review" && fx(x.st).review_requested && !(x.st.review && x.st.review.view)) return toast("Already asked: it comes with the next digest", false);
     flush();
     const ref = x.st.ref, before = over.get(ref);
     over.set(ref, { fx: Object.assign({}, before && before.fx, FX[action]), at: Date.now() });

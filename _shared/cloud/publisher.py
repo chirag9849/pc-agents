@@ -58,6 +58,9 @@ from redact import note_positions, public_event, public_state, set_salt  # noqa:
 TZ = ZoneInfo("Asia/Kolkata")
 AGENT_PORTS = {"orchestrator": 8780, "guardian": 8781, "placement": 8782, "academic": 8783, "equity": 8784}
 AGENT_PORTS.update({aid: 8780 + m["num"] for aid, m in ledger.AGENTS.items() if m["num"] >= 5})   # agents this PC added
+# What this publisher asks an agent for on top of its plain state. The Orchestrator gives the day's count per other
+# app (`apps_today`) only when asked, so a publisher without redact.public_apps never receives it (2026-12-04).
+STATE_ASK = {"orchestrator": "?apps=1"}
 log = logging.getLogger("publisher")
 
 # ---------------------------------------------------------------- redaction
@@ -110,8 +113,11 @@ def site_state(agent: str, st) -> tuple:
 
 
 # Fields that change on every read without anything happening (clocks, countdowns, "last seen").
+# "apps_today" (2026-12-04): the day's counts from his other apps (the Orchestrator's state). They change with
+# every voice command or message, so they ride on the next real change or the 15-minute refresh and never
+# cause a push of their own.
 VOLATILE = {"generated_at", "now", "last_sync", "last_check", "last_seen", "next_check", "pending_jobs",
-            "published_at"}
+            "published_at", "apps_today"}
 HEARTBEAT_S = 15 * 60            # push each agent's state at least this often (keeps its times fresh)
 
 
@@ -239,7 +245,7 @@ class Publisher:
         self.site_has_login()
         for agent, port in AGENT_PORTS.items():
             try:
-                st = requests.get(f"http://127.0.0.1:{port}/api/state", timeout=5).json()
+                st = requests.get(f"http://127.0.0.1:{port}/api/state{STATE_ASK.get(agent, '')}", timeout=5).json()
             except (requests.RequestException, ValueError):
                 continue                                          # agent not running (or not built yet)
             if isinstance(st, dict):

@@ -122,6 +122,20 @@ class Failures(unittest.TestCase):
                               R(D0 + timedelta(days=6, hours=6), "claude", "empty", 1, "guardian:mail")]
         self.assertNotIn("claude-empty", keys(rows2, D0 + timedelta(days=6, hours=7)))   # two different calls, once each
 
+    def test_empty_calls_alarm_ends_once_the_same_call_works_again(self):
+        t = D0 + timedelta(days=6, hours=6)
+        rows = healthy(8) + [R(t, "claude", "empty", 1, "equity:read_research"),
+                             R(t + timedelta(minutes=1), "claude", "empty", 1, "equity:read_research")]
+        self.assertIn("claude-empty", keys(rows, t + timedelta(hours=1)))
+        rows.append(R(t + timedelta(hours=2), "claude", "ok", 1, "equity:read_research"))
+        self.assertIn("claude-empty", keys(rows, t + timedelta(hours=3)))            # one good call is not yet proof
+        rows.append(R(t + timedelta(hours=4), "claude", "ok", 1, "equity:digest"))    # another call's success does not count
+        self.assertIn("claude-empty", keys(rows, t + timedelta(hours=5)))
+        rows.append(R(t + timedelta(hours=6), "claude", "ok", 1, "equity:read_research"))
+        self.assertNotIn("claude-empty", keys(rows, t + timedelta(hours=7)))         # worked twice since: over
+        rows.append(R(t + timedelta(hours=8), "claude", "empty", 1, "equity:read_research"))
+        self.assertIn("claude-empty", keys(rows, t + timedelta(hours=9)))            # empty again: back
+
     def test_rebooking_loop(self):                       # 23 Nov: a block moved every cycle, 10 bookings a day
         rows = healthy(10) + [R(D0 + timedelta(days=9, hours=8 + i), "guardian", "ev", 1, "replan") for i in range(8)]
         self.assertNotIn("replan", keys(rows, D0 + timedelta(days=9, hours=9, minutes=30)))

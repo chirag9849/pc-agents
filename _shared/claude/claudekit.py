@@ -17,6 +17,11 @@
 - cache_prefix=True marks the system prompt for prompt caching; a string is sent as a cached first
   system block ahead of `system`. Prefixes under the model's minimum (512 tokens on the 5.5 models)
   simply don't cache; cache_read / cache_write in the log show what happened.
+- web_search=N (2026-12-02, Equity research reader) gives Claude the server-side web search tool, at most N
+  searches. The answer is text (no schema: web search answers carry citations, which structured output
+  refuses); Reply.sources lists the pages the searches returned, so a caller can refuse a link Claude did
+  not actually find. A paused turn (pause_turn) is resumed up to 3 times. Searches cost $10 per 1,000 on top
+  of tokens; the log line carries "searches" and the dollars include them.
 - The API key comes from ANTHROPIC_API_KEY or the Windows user environment. It is never printed or logged.
 """
 from __future__ import annotations
@@ -281,7 +286,7 @@ def _heads_up(level: str, m: float, b: dict) -> None:
 
 
 def _budget_check(agent: str, call: str, essential: bool, model: str, system: str, user: str,
-                  max_tokens: int) -> tuple[str | None, str]:
+                  max_tokens: int, web_search: int = 0) -> tuple[str | None, str]:
     """(reason to skip or None, model to use). The hard stop counts this call's worst case first, so
     real spend can't pass it: input estimated at 1 token per 3 characters, output at max_tokens."""
     b, m, t = budget(), month_inr(), tier(agent, call, essential)
@@ -289,6 +294,10 @@ def _budget_check(agent: str, call: str, essential: bool, model: str, system: st
     if level:
         _heads_up(level, m, b)
     worst = cost(model, (len(system or "") + len(user or "")) // 3, max_tokens) * fx()
+    if web_search:                                      # F3 (4 Dec): searches and their result pages count too
+        rounds = 4                                      # the first request and up to 3 resumes, each re-reading results
+        worst += (web_search * SEARCH_USD + cost(model, web_search * SEARCH_RESULT_TOKENS * rounds,
+                                                 max_tokens * (rounds - 1))) * fx()
     if m + worst > b["hard"]:
         return f"monthly budget: this call (up to Rs {worst:.1f}) would pass the monthly limit", model
     if t != "core" and m >= b["routine"]:
@@ -362,6 +371,8 @@ class Reply:
     tokens: dict = field(default_factory=lambda: {"in": 0, "out": 0, "cache_read": 0, "cache_write": 0})
     skipped: str | None = None
     calls: int = 0
+    sources: list = field(default_factory=list)       # web_search: [{"url", "title"}] the searches returned
+    searches: int = 0
 
     @property
     def ok(self) -> bool:
@@ -394,11 +405,46 @@ def _system(system: str, cache_prefix) -> object:
     return [{"type": "text", "text": system, "cache_control": cc}]
 
 
+SEARCH_USD = 0.01                                   # $10 per 1,000 web searches
+SEARCH_RESULT_TOKENS = 12_000                       # worst-case allowance: input tokens one search's result pages add
+# the dynamic-filtering web search version; other models get the basic one
+SEARCH_NEW = ("claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-5",
+              "claude-sonnet-4-6", "claude-fable", "claude-mythos")
+
+
+def search_tool(model: str, max_uses: int) -> dict:
+    kind = "web_search_20260209" if model.startswith(SEARCH_NEW) else "web_search_20250305"
+    return {"type": kind, "name": "web_search", "max_uses": max(1, int(max_uses))}
+
+
+def _answer_text(blocks: list) -> str:
+    """The answer after the last search: text blocks joined (citations split one answer into several blocks)."""
+    last = max((n for n, b in enumerate(blocks) if getattr(b, "type", "") in ("web_search_tool_result",
+                                                                             "server_tool_use")), default=-1)
+    return "".join(getattr(b, "text", "") for b in blocks[last + 1:] if getattr(b, "type", "") == "text").strip()
+
+
+def _sources(blocks: list) -> list:
+    out, seen = [], set()
+    for b in blocks:
+        if getattr(b, "type", "") != "web_search_tool_result" or not isinstance(getattr(b, "content", None), list):
+            continue                                    # an error comes back as an object, not a list
+        for r in b.content:
+            u = getattr(r, "url", None)
+            if u and u not in seen:
+                seen.add(u)
+                out.append({"url": u, "title": getattr(r, "title", "") or ""})
+    return out
+
+
 def request(agent: str, call: str, system: str, user: str, schema: dict | None = None, *,
             model: str | None = None, max_tokens: int = 3000, effort: str | None = "low",
             cache_prefix=None, essential: bool = True, stream: bool = False,
-            timeout: float | None = None, max_retries: int | None = None) -> Reply:
+            timeout: float | None = None, max_retries: int | None = None, web_search: int = 0) -> Reply:
     rep = Reply()
+    if web_search and schema:
+        rep.error = "web_search answers are text: no schema"
+        return rep
     c = client()
     if c is None:
         rep.error = "no ANTHROPIC_API_KEY"
@@ -416,7 +462,7 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
         if m >= cap * DROP_AT and use.startswith("claude-opus"):   # 2026-11-28: Sonnet, not Haiku
             _decide(agent, call, f"{use} -> {SONNET}", m, cap)
             note, use = f"cap: {use} -> sonnet", SONNET
-    why, to = _budget_check(agent, call, essential, use, system, user, max_tokens)
+    why, to = _budget_check(agent, call, essential, use, system, user, max_tokens, web_search)
     if why:
         _decide(agent, call, "skipped (" + why + ")", spent(agent), cap or 0)
         rep.skipped = rep.error = why
@@ -436,31 +482,57 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
         oc["format"] = {"type": "json_schema", "schema": schema}
     if oc:
         kw["output_config"] = oc
+    if web_search:
+        kw["tools"] = [search_tool(use, web_search)]
     if use.startswith("claude-opus"):
         kw.update(betas=[FALLBACK_BETA], fallbacks="default")
     tries = 2 if use == HAIKU else 1                    # Haiku: once more on Haiku, then skip
     for attempt in range(tries):
         try:
-            if stream:
-                with cl.beta.messages.stream(**kw) as st:
-                    r = st.get_final_message()
-            else:
-                r = cl.beta.messages.create(**kw)
-            rep.calls += 1
-            u = r.usage
-            tk = {"in": u.input_tokens or 0, "out": u.output_tokens or 0,
-                  "cache_read": getattr(u, "cache_read_input_tokens", 0) or 0,
-                  "cache_write": getattr(u, "cache_creation_input_tokens", 0) or 0}
-            for k2, v in tk.items():
-                rep.tokens[k2] += v
-            rep.model, rep.stop = r.model, r.stop_reason
-            rep.usd += log_usage(agent, call, r.model, tk["in"], tk["out"], tk["cache_read"], tk["cache_write"],
-                                 note=note, retry=attempt > 0)
+            blocks: list = []
+            if web_search:
+                kw["tools"] = [search_tool(use, web_search)]
+            for turn in range(4 if web_search else 1):  # web search: a paused turn is resumed, at most 3 times
+                if turn:
+                    left = web_search - rep.searches    # the call's search limit holds across resumes (F2, 4 Dec)
+                    if left <= 0:
+                        break
+                    kw["tools"] = [search_tool(use, left)]
+                    kw["messages"] = [{"role": "user", "content": user}, {"role": "assistant", "content": blocks}]
+                if stream:
+                    with cl.beta.messages.stream(**kw) as st:
+                        r = st.get_final_message()
+                else:
+                    r = cl.beta.messages.create(**kw)
+                rep.calls += 1
+                u = r.usage
+                tk = {"in": u.input_tokens or 0, "out": u.output_tokens or 0,
+                      "cache_read": getattr(u, "cache_read_input_tokens", 0) or 0,
+                      "cache_write": getattr(u, "cache_creation_input_tokens", 0) or 0}
+                for k2, v in tk.items():
+                    rep.tokens[k2] += v
+                rep.model, rep.stop = r.model, r.stop_reason
+                stu = getattr(u, "server_tool_use", None)
+                n_s = int(getattr(stu, "web_search_requests", 0) or 0) if stu is not None else 0
+                rep.searches += n_s
+                usd = cost(r.model, tk["in"], tk["out"], tk["cache_read"], tk["cache_write"]) + n_s * SEARCH_USD
+                rep.usd += log_usage(agent, call, r.model, tk["in"], tk["out"], tk["cache_read"], tk["cache_write"],
+                                     usd=usd, note=note, retry=attempt > 0, searches=n_s)
+                blocks = blocks + list(r.content)
+                if r.stop_reason != "pause_turn":
+                    break
+            kw["messages"] = [{"role": "user", "content": user}]
+            if r.stop_reason == "pause_turn":
+                raise ValueError("search still paused after 3 resumes")
             if r.stop_reason == "refusal":
                 raise ValueError(f"refused: {getattr(r, 'stop_details', None)}")
             if r.stop_reason == "max_tokens":
                 raise ValueError("answer cut at max_tokens")
-            text = [b.text for b in r.content if b.type == "text"]
+            if web_search:
+                rep.sources = _sources(blocks)
+                text = [_answer_text(blocks)] if _answer_text(blocks) else []
+            else:
+                text = [b.text for b in r.content if b.type == "text"]
             if not text:
                 raise ValueError("no text in answer")
             rep.data = json.loads(text[-1]) if schema else text[-1]
@@ -478,6 +550,8 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
         except ValueError as e:
             rep.error = str(e)[:200]
         log.warning("claude (%s %s, %s): %s", agent, call, use, rep.error)
+        if web_search and rep.searches:             # never search again for an attempt that already searched (F2)
+            break
     if rep.usd > 0:                                     # paid for, and no answer came back
         _flow_tick("empty", agent, call)
     return rep

@@ -163,6 +163,9 @@ def build(now: datetime | None = None, fetch=fetch_state) -> dict:
             "last_ping": {"ts": last["ts"], "kind": last["kind"], "title": last["title"]} if last else None,
             "needs_you": n,
         })
+    learned = _learned_rank(needs, now)        # on unless [learn] rank = false (owner yes 3 Dec; default on 4 Dec)
+    if learned:
+        needs = learned["needs"]
     lv = [e for e in shown if e.get("origin", "live") == "live"]
     running = sum(1 for a in agents if a["online"])
     try:
@@ -180,7 +183,7 @@ def build(now: datetime | None = None, fetch=fetch_state) -> dict:
         cost = _costs.summary(now, ht, hm, fx)
     except Exception:  # noqa: BLE001
         cost = None
-    return {
+    out = {
         "version": 1, "generated_at": now.isoformat(timespec="seconds"), "day": day,
         "orchestrator": {"num": 0, "name": "Orchestrator", "port": PORT, "status": "Watching",
                          "running": running, "of": len(agents)},
@@ -194,6 +197,69 @@ def build(now: datetime | None = None, fetch=fetch_state) -> dict:
         "costs": cost,           # Claude spend today / this month per agent, cost per handled ping (added 2026-11-20)
         "home": _home_safe(states, now, fx[0]),   # homepage boxes beside the dial (added 2026-11-22)
     }
+    if learned:                  # with the setting off (or no history) the overview is exactly as before
+        moved_mail = _learned_mail(out["home"], learned["model"], now, states.get("guardian"))
+        out["learned_rank"] = {"on": True, "history": learned["history"], "moved": learned["moved"],
+                               "moved_mail": moved_mail}
+    return out
+
+
+def _learned_rank(needs: list[dict], now: datetime):
+    """The "needs you" list in the learned order (_shared/learn/rank.py), each item with a `learned` field
+    ({score, move, note, must_see, was, now}). None when the setting is off, when there is no history yet, or on
+    any error: the list then stays exactly as it is today. Deadline, money, safety, urgent and system items keep
+    their slot; nothing is removed."""
+    try:
+        import sys
+        from . import SHARED
+        if str(SHARED) not in sys.path:
+            sys.path.insert(0, str(SHARED))
+        from learn import rank as _rank
+        if not _rank.enabled(ROOT / "config.toml"):
+            return None
+        model = _rank.build(None, now)
+        if not model["n"]:
+            return None
+        ranked = _rank.rank(needs, model, now)
+        return {"needs": ranked, "history": model["n"], "moved": sum(1 for x in ranked if x["learned"]["move"]),
+                "model": model}
+    except Exception:  # noqa: BLE001  the overview must never fail on a side field
+        return None
+
+
+def _learned_mail(home: dict, model: dict, now: datetime, guardian: dict | None = None) -> int:
+    """The homepage's Important mail box in the learned order (2026-12-04, the owner's yes of 3 Dec: "you can
+    reorder them"). Each mail row is scored as the Guardian's ledger line for it ("Important email from <org>",
+    ref mail:<id>), so his earlier answers to mail from the same organisation, to that mail and to mail alerts in
+    general count. P1 mail never moves (rule rank.must_see). Rows that move get `learned_note` (one plain line);
+    nothing is added or removed. Returns how many rows moved; on any error the box stays as it is (0)."""
+    try:
+        from learn import rank as _rank
+        rows = home.get("mail") if isinstance(home, dict) else None
+        if not rows or len(rows) < 2:
+            return 0
+        org = {}                                    # ref -> the organisation the ledger line names (never shown)
+        for m in ((guardian or {}).get("mail") or []) + ((guardian or {}).get("pinned") or []):
+            if isinstance(m, dict) and m.get("ref"):
+                o = m.get("org") or m.get("sender_org") or ""
+                if isinstance(o, str) and o.strip():
+                    org.setdefault(m["ref"], o.strip())
+        items = [{"agent": "guardian", "kind": "mail", "ref": m.get("ref") or "", "priority": m.get("priority") or "",
+                  "title": f"Important email from {org[m.get('ref')]}" if org.get(m.get("ref")) else "Important email",
+                  "_i": i} for i, m in enumerate(rows)]
+        ranked = _rank.rank(items, model, now)
+        out, moved = [], 0
+        for x in ranked:
+            m = dict(rows[x["_i"]])
+            ln = x["learned"]
+            if ln["move"] and ln["note"]:
+                m["learned_note"] = ln["note"]
+                moved += 1
+            out.append(m)
+        home["mail"] = out
+        return moved
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 # ---------------------------------------------------------------- home boxes (added 2026-11-22)

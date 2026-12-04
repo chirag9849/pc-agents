@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sui Agents</title>
-<meta name="description" content="Two AI agents that watch my mail, tasks and stocks, and ping me when something needs me.">
+<meta name="description" content="AI agents that watch my mail, tasks and stocks, and ping me when something needs me.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23040509'/><path d='M4 12 8 4 12 12Z' fill='%231e6cff'/></svg>">
 <link rel="stylesheet" href="/_shared/sui/sui.css">
 <style>
@@ -74,6 +74,7 @@
   .it .w { font: 12px var(--sui-mono); color: var(--sui-dim); white-space: nowrap; text-align: right; }
   .it .w.warn { color: var(--sui-warn); }
   .it .sub { grid-column: 1 / -1; font-size: 12.5px; color: var(--sui-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -2px; }
+  .it .sub.why { font-style: italic; }
   .it .pr { font: 10.5px var(--sui-mono); color: var(--sui-dim); margin-right: 6px; }
   .it .pr.p1 { color: var(--sui-warn); }
   .it.done .tt { color: var(--sui-dim); }
@@ -125,6 +126,23 @@
   .ag .n b { display: block; font-weight: 300; font-size: 26px; }
   .ag .n span { font-size: 12px; color: var(--sui-dim); }
   .ag .open { margin-top: auto; font-size: 13px; color: var(--sui-text); }
+  a.ag:focus-visible, a.projects:focus-visible, .intro-go:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 2px; }
+  /* app cards (Relay, Relay Memory; site only): same card, a plain status word instead of the live dot, no counts */
+  .ag .st.note { color: var(--sui-dim); }
+
+  /* Projects (site only, 2026-12-04): the way into /repos/, wider and brighter than an agent card */
+  .intro-go { display: inline-block; margin-top: 16px; text-decoration: none; }
+  .projects { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; align-items: center;
+    padding: 0; overflow: hidden; text-decoration: none; color: inherit; border-color: var(--sui-blue); }
+  a.projects:hover { background: linear-gradient(90deg, rgba(30, 108, 255, .10), transparent 70%); }
+  .projects .pj-text { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 28px 0 28px 28px; }
+  .projects .pj-band { grid-column: 1 / -1; height: 4px; margin-bottom: -28px; }
+  .projects h3 { margin: 0; font-weight: 300; font-size: 30px; line-height: 1.15; letter-spacing: -.01em; }
+  .projects p { margin: 0; color: var(--sui-dim); font-size: 15px; line-height: 1.5; max-width: 520px; }
+  .projects .sui-btn { margin-top: 4px; padding: 9px 14px; font-size: 12px; }
+  .projects .pj-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 28px 28px 28px 0; }
+  .projects .pj-shots img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover;
+    border: 1px solid var(--sui-line); border-radius: var(--sui-radius); background: var(--sui-black); }
 
   /* Week (2026-11-22: Up next moved beside the dial, into Tasks) */
   .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; align-items: end; height: 190px; padding: 18px; }
@@ -158,6 +176,12 @@
     .week { gap: 4px; padding: 14px 10px; }
     .wk .col { width: 18px; }
     .agents { gap: 12px; }
+    .projects { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .projects .pj-text { padding: 22px 18px 16px; }
+    .projects .pj-band { margin-bottom: 0; }
+    .projects h3 { font-size: 24px; }
+    .projects .pj-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 18px 20px; gap: 10px; }
+    .projects .pj-shots picture:nth-child(3) { display: none; }
   }
   @media (max-width: 1180px) and (min-width: 901px) { .agents { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
@@ -174,7 +198,7 @@
 
   <section class="intro">
     <h1>My AI agents</h1>
-    <p>Two assistants watch my mail, tasks and stocks, and ping me when something needs me.</p>
+    <p>My assistants watch my mail, tasks and stocks, and ping me when something needs me.</p>
   </section>
 
   <section class="sui-panel now" id="now" aria-live="polite">

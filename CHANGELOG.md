@@ -1,5 +1,13 @@
 ﻿# Changelog
 
+## v0.4.0 - 2026-12-04
+- Orchestrator: the "needs you" list on the homepage is ordered by what you act on and what you ignore (`_shared/learn/rank.py`), with a one-line reason per item. On by default; `[learn] rank = false` in the Orchestrator's `config.toml` turns it off.
+- Equity: an optional quieter mode behind one setting, `"rule45"` in `config.json` (off by default, so nothing changes unless you turn it on): news pings only when the news changes a stock's thesis, and per-stock digests instead. The research read's answer length is a setting (default 4500).
+- Equity: web searches are capped per call, never retried, and counted in the budget.
+- Guardian: `python tests/lean_report.py` ends with a verdict line (switch on, keep shadow, or too early) for the shorter mail prompt.
+- Flow watchdog: the empty-paid-call alarm ends once the call works twice in a row again.
+- README: the test list names `_shared/flow`.
+
 ## v0.3.0 - 2026-12-04
 - Flow watchdog (`_shared/flow`): agents count each stage of their work (mail read, mail judged, headline judged...), and the Orchestrator opens one health incident when a flow stops while the service still answers. Counts only, never a subject, sender or ticker. On by default; `_shared/flow/data/config.json` with `{"enabled": false}` turns it off. `python _shared/flow/trial.py` reviews the alarms.
 - Guardian: a shorter task list per mail call (`[claude] lean_prompt`). The default "shadow" only measures, for free, how often the short list would have held the right task, and still sends the full list; `python tests/lean_report.py` prints the numbers. "on" sends the short list, "off" turns it off.

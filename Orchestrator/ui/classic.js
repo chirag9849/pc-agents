@@ -176,6 +176,16 @@
     if (!CLOUD) { const o = ov(id); return o.online ? (o.url_local || `http://127.0.0.1:${(ABOUT[id] || o).port}/`) : null; }
     return pages && pages[id] ? pages[id] : null;
   }
+  // App cards after the agents (2026-12-04, owner: show Relay and Relay Memory "as an agent only"). The site's build.py
+  // writes them as JSON into #app-cards (name, text, status, href, color); the PC homepage has no such slot, so none show.
+  const APPS = (() => {
+    try { const j = JSON.parse((document.getElementById("app-cards") || {}).textContent || "[]"); return Array.isArray(j) ? j : []; }
+    catch (_) { return []; }
+  })();
+  const appCard = (a) => h(a.href ? "a" : "div", { class: "sui-panel ag app", href: a.href || null, style: `--c:${a.color || "var(--sui-grey)"}` },
+    h("div", { class: "row" }, h("h3", {}, String(a.name || "")), a.status ? h("span", { class: "st note" }, String(a.status)) : null),
+    h("p", {}, String(a.text || "")),
+    a.href ? h("span", { class: "open" }, "Open ›") : null);
   function renderAgents() {
     const evs = (T && T.events) || [];
     $("#agents").replaceChildren(...ids().map((id) => {
@@ -192,7 +202,7 @@
           h("div", {}, h("b", {}, c.handled), h("span", {}, "Handled")),
           h("div", {}, h("b", { class: c.open ? "open" : "" }, c.open), h("span", {}, "Open"))),
         link ? h("span", { class: "open" }, "Open ›") : null);
-    }));
+    }), ...APPS.map(appCard));
   }
 
   // ---- health + costs: two slim lines under the agent cards
@@ -212,10 +222,16 @@
     if (!CLOUD) return;
     try { siteHealth = await getJSON("/api/health"); renderSys(); } catch (_) { /* keep the PC's view */ }
   }
+  // the other apps on the PC today (2026-12-04): one count per app, never what was said or read. The PC and the signed-in
+  // owner get the PC's fixed words after the name ("heard 12 voice commands"); a visitor's copy holds only the name and a count bucket ("10+")
+  const appsToday = () => {
+    const ap = O && O.apps_today;
+    return ap && Array.isArray(ap.apps) ? ap.apps.filter((a) => a && typeof a.name === "string" && (typeof a.label === "string" || typeof a.bucket === "string")) : [];
+  };
   function renderSys() {
-    const hl = O && O.health, co = O && O.costs;
+    const hl = O && O.health, co = O && O.costs, apps = appsToday();
     let box = document.getElementById("sys");
-    if (!hl && !co) { if (box) box.hidden = true; return; }
+    if (!hl && !co && !apps.length) { if (box) box.hidden = true; return; }
     if (!box) {                      // an older cached index.html has no slot: make one under the cards
       box = h("div", { id: "sys", class: "sui-sys" });
       $("#agents").after(box);
@@ -247,6 +263,11 @@
         h("span", {}, `today ${money(co.today_usd, co.today_inr)}`), h("span", {}, `this month ${money(co.month_usd, co.month_inr)}`),
         ...paid.map((a) => h("span", { class: "dim" }, `${meta(a.id).short || a.short} ${money(a.today_usd, a.today_inr)} / ${money(a.month_usd, a.month_inr)}`)),
         h("span", {}, per)));
+    }
+    if (apps.length) {
+      rows.push(h("div", { class: "row", id: "sys-apps" }, h("b", {}, "Apps"),
+        ...apps.map((a) => h("span", {}, `${a.name} ${typeof a.label === "string" ? a.label : a.bucket}`)),
+        h("span", { class: "dim" }, "today")));
     }
     box.replaceChildren(...rows);
   }
@@ -351,7 +372,9 @@
       h("span", { class: "tt" }, m.important ? h("i", { class: "imp", title: "Important" }) : null, m.pinned ? h("span", { class: "pin", title: "Pinned in Outlook" }, "📌") : null,
         m.sender ? h("span", { class: "from" }, m.sender) : null, m.subject),
       h("span", { class: "w" }, hm(m.received)),
-      m.preview ? h("span", { class: "sub" }, m.preview) : null], (m.handled ? " done" : "") + (low ? " low" : ""));
+      m.preview ? h("span", { class: "sub" }, m.preview) : null,
+      // the learned order (owner's yes, 3 Dec: "you can reorder them"): one plain line saying why this mail moved
+      m.learned_note ? h("span", { class: "sub why" }, m.learned_note) : null], (m.handled ? " done" : "") + (low ? " low" : ""));
     return addChoices(el, m, MAIL_CHOICES(m).filter((c) => !(m.handled && c.a === "done") && !(low && c.a === "notimportant")),
       "Choices for this email");
   }
@@ -367,7 +390,8 @@
       const n = (O && O.needs_you) || [];
       head("tasks", n.length || "", "guardian"); head("mail", "", "guardian"); head("acad", "", "academic"); head("stocks", "", "equity");
       $("#tasks").replaceChildren(...(n.length ? n.map((x) => row(linkTo(x.agent), [h("span", { class: "tt" }, x.title),
-        h("span", { class: "w" + (x.level === "warn" ? " warn" : "") }, x.when || "")])) : [empty(O ? "Nothing waiting." : "Connecting…")]));
+        h("span", { class: "w" + (x.level === "warn" ? " warn" : "") }, x.when || ""),
+        x.learned && x.learned.note ? h("span", { class: "sub why" }, x.learned.note) : null])) : [empty(O ? "Nothing waiting." : "Connecting…")]));
       ["#mail", "#acad", "#stocks"].forEach((s) => $(s).replaceChildren(empty(O ? "–" : "Connecting…")));
       return;
     }

@@ -59,24 +59,13 @@ for agent, folder in PUBLISH:
                 t = t[:i] + "\n" + BACK + t[i:]
             page.write_text(t, encoding="utf-8")
         pages[agent] = f"/{agent}/"
-# Relay (2026-11-28): the owner's model router, shown on its own page /relay/ and as its own card under the agents,
-# marked as separate from the sub-agents. Not in pages.json (that lists agents). Counts only: see relay_stats.py.
-# Only the owner's own site has the Relay and Suite pages (the folders are not in the public copy): a friend's site has none.
+# Relay (2026-11-28): the owner's model router, its own page /relay/ (counts only: see relay_stats.py). Only the owner's own
+# site has the Relay and Suite pages (the folders are not in the public copy): a friend's site has none.
 HAS_RELAY = (HERE / "relay_page").exists()
 if HAS_RELAY:
     shutil.copytree(HERE / "relay_page", PUB / "relay")
-RELAY_CARD = ('\n<a href="/relay/" class="sui-panel" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;'
-              'margin-top:16px;padding:14px 18px;text-decoration:none;color:inherit;border-top:3px solid var(--sui-grey)">'
-              '<span class="sui-label" style="background:#f0f3fa;color:#080a10;padding:2px 8px;font-size:11px">Not a sub-agent</span>'
-              '<b style="font-weight:400;font-size:19px">Relay</b>'
-              '<span style="color:var(--sui-dim);flex:1 1 320px">Picks the right Claude model for each of my messages to save my usage. '
-              'Friends using it, and how much it saves compared with default Claude.</span>'
-              '<span style="color:var(--sui-dim)">Open ›</span></a>')
 _home = PUB / "index.html"
-_t = _home.read_text(encoding="utf-8")
 _slot = '<div class="agents" id="agents"></div>'
-if HAS_RELAY and _slot in _t and "/relay/" not in _t:
-    _home.write_text(_t.replace(_slot, _slot + RELAY_CARD, 1), encoding="utf-8")
 # Suite invites (2026-12-02): the owner's admin page /suite/ (owner-only, like the Relay one). Copied BEFORE the sign-in
 # loop below so it gets the shared Sign in button. Its files hold no names or PINs; those come from /api/suite/*.
 if (HERE / "suite_invites").exists():
@@ -99,37 +88,65 @@ for page in PUB.rglob("*.html"):
 # own sign-in form (no owner.js). Its files hold no names or PINs; those come from /api/relay/* with the owner cookie.
 if (HERE / "relay_invites").exists():
     shutil.copytree(HERE / "relay_invites", PUB / "relay" / "invites")
-# All Public Repositories (2026-12-02): the owner's portfolio page /repos/ (cards with a screenshot, a short description and a
-# GitHub link) and a card for it on the homepage, under the agents. Copied after the sign-in loop: it has no sign-in button
-# (nothing on it needs one). Owner's site only: the folder is not in the public copy, so a friend's site has no such page.
+# Relay and Relay Memory as cards among the agents (2026-12-04, owner: "show Relay and this Relay memory thing also as an
+# agent only, so it's simpler to understand"). ONE place for their names, lines and links. Relay Memory is Chat Search being
+# merged into Relay; until the merge lands its card opens the chat map page (made-up words for visitors; his own map stays
+# owner-only). When the merge lands, change "name" / "href" / "text" here only. classic.js draws them after the agents.
+# A card whose page is not in this build has no link (the chat map is built only with SUI_CHAT_MAP on).
+APP_CARDS = [
+    {"name": "Relay", "status": "In use", "href": "/relay/", "needs": HAS_RELAY, "color": "var(--sui-grey)",
+     "text": "Picks the cheapest Claude model that can do each of my messages well, so my usage lasts longer."},
+    {"name": "Relay Memory", "status": "Being built", "href": "/chat-search/", "needs": HAS_RELAY, "linked": HAS_CHATMAP,
+     "color": "var(--sui-grey)",
+     "text": ("Searches all my past Claude chats to find an old answer. The map here shows how, with made-up words."
+              if HAS_CHATMAP else "Searches all my past Claude chats to find an old answer.")},
+]
+_apps = [{k: c[k] for k in ("name", "status", "text", "color")} | ({"href": c["href"]} if c.get("linked", True) else {})
+         for c in APP_CARDS if c["needs"]]
+_t = _home.read_text(encoding="utf-8")
+if _apps and _slot in _t and 'id="app-cards"' not in _t:
+    _json = json.dumps(_apps, ensure_ascii=False).replace("<", "\\u003c")
+    _t = _t.replace(_slot, _slot + f'\n<script type="application/json" id="app-cards">{_json}</script>', 1)
+    _home.write_text(_t, encoding="utf-8")
+# Projects (2026-12-02 as "All Public Repositories"; renamed and made prominent 2026-12-04, owner: "a bigger button ...
+# Maybe write it as 'Portfolio' or something"). Not "Portfolio": on this site that reads as a stock portfolio (Equity, the
+# strategy's "My portfolio"). The page stays at /repos/ (cards with a picture, a short description and a GitHub link).
+# On the homepage: a "See my projects" button under the intro and a wide Projects panel after the agents, with three of
+# the page's own pictures. Copied after the sign-in loop: no sign-in button (nothing on it needs one). Owner's site only:
+# the folder is not in the public copy, so a friend's site has no such page.
+PROJECTS_PICS = ["jarvis-voice", "relay-public", "latest-first-public"]       # slugs of /repos/img pictures on the panel
 if (HERE / "repos_page").exists():
     shutil.copytree(HERE / "repos_page", PUB / "repos")
+    import re as _re
+    _repos = (HERE / "repos_page" / "index.html").read_text(encoding="utf-8")
+    _count = len(_re.findall(r'<article class="sui-panel repo">', _repos))
+    _pics = []
+    for _slug in PROJECTS_PICS:
+        _av = _re.search(rf'/repos/img/({_re.escape(_slug)}-480\.[0-9a-f]{{8}}\.avif)', _repos)
+        _wb = _re.search(rf'/repos/img/({_re.escape(_slug)}-480\.[0-9a-f]{{8}}\.webp)', _repos)
+        if _av and _wb:
+            _pics.append(f'<picture><source type="image/avif" srcset="/repos/img/{_av.group(1)}">'
+                         f'<img src="/repos/img/{_wb.group(1)}" alt="" width="480" height="300" loading="lazy" decoding="async"></picture>')
+    _panel = ('\n<h2>Projects</h2>\n<a href="/repos/" class="sui-panel projects" id="projects">'
+              '<div class="pj-band sui-stepped-blue" aria-hidden="true"></div>'
+              '<div class="pj-text">'
+              f'<span class="sui-chip blue">On GitHub · {_count} apps</span>'
+              '<h3>Apps I have built and shared</h3>'
+              '<p>A voice assistant, browser extensions, Android apps and these agents. Each has a picture, a short '
+              'description and a link to its code.</p>'
+              '<span class="sui-btn primary">See all projects \u203a</span></div>'
+              + (f'<div class="pj-shots" aria-hidden="true">{"".join(_pics)}</div>' if _pics else '') + '</a>')
     _t = _home.read_text(encoding="utf-8")
-    _card = ('\n<a href="/repos/" class="sui-panel" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;'
-             'margin-top:16px;padding:14px 18px;text-decoration:none;color:inherit;border-top:3px solid var(--sui-blue)">'
-             '<b style="font-weight:400;font-size:19px">All Public Repositories</b>'
-             '<span style="color:var(--sui-dim);flex:1 1 320px">The tools I have shared on GitHub, with a short description '
-             'and a screenshot of each.</span>'
-             '<span style="color:var(--sui-dim)">Open \u203a</span></a>')
-    if "/repos/" not in _t:
-        _after = _t.index(RELAY_CARD) + len(RELAY_CARD) if RELAY_CARD in _t else (_t.index(_slot) + len(_slot) if _slot in _t else -1)
-        if _after >= 0:
-            _home.write_text(_t[:_after] + _card + _t[_after:], encoding="utf-8")
-# The chat search map's card on the homepage, after the repositories card (else after Relay's, else after the agents).
-if HAS_CHATMAP:
-    _t = _home.read_text(encoding="utf-8")
-    _card = ('\n<a href="/chat-search/" class="sui-panel" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;'
-             'margin-top:16px;padding:14px 18px;text-decoration:none;color:inherit;border-top:3px solid var(--sui-blue)">'
-             '<b style="font-weight:400;font-size:19px">Chat Search Map</b>'
-             '<span style="color:var(--sui-dim);flex:1 1 320px">The words of my Claude chats as a 3D map, and how a search '
-             'finds a chat.</span>'
-             '<span style="color:var(--sui-dim)">Open \u203a</span></a>')
-    if 'href="/chat-search/"' not in _t:
-        _r = _t.find('<a href="/repos/"')
-        _after = (_t.index("</a>", _r) + 4 if _r >= 0 else _t.index(RELAY_CARD) + len(RELAY_CARD) if RELAY_CARD in _t
-                  else _t.index(_slot) + len(_slot) if _slot in _t else -1)
-        if _after >= 0:
-            _home.write_text(_t[:_after] + _card + _t[_after:], encoding="utf-8")
+    if 'id="projects"' not in _t and _slot in _t:
+        _end = _t.index(_slot) + len(_slot)
+        _j = _t.find('<script type="application/json" id="app-cards">', _end)
+        if _j == _end + 1:                                   # keep the app cards' data right after the grid
+            _end = _t.index("</script>", _j) + len("</script>")
+        _t = _t[:_end] + _panel + _t[_end:]
+        _intro = "when something needs me.</p>"
+        if _intro in _t:
+            _t = _t.replace(_intro, _intro + '\n    <a class="sui-btn intro-go" href="/repos/">See my projects \u203a</a>', 1)
+        _home.write_text(_t, encoding="utf-8")
 # Cache-busting: every deploy tags local scripts and styles with a version, so browsers never
 # mix a new page with an old cached app.js.
 import re, time

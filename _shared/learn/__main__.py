@@ -92,6 +92,7 @@ def main(argv=None) -> int:
         x = sub.add_parser(v)
         x.add_argument("id")
     sub.add_parser("weekly", help="propose, and ping once if there is anything new")
+    sub.add_parser("rank", help="read-only: what the learned ranking would show lower or higher, and why")
     a = ap.parse_args(argv)
     if a.cmd == "stats":
         st = S.compute(None, None, a.days)
@@ -111,6 +112,10 @@ def main(argv=None) -> int:
         r = A.decide(a.id, "approved" if a.cmd == "approve" else "rejected")
         _out(r.get("message") or r.get("error"))
         return 0 if r["ok"] else 1
+    if a.cmd == "rank":
+        from . import rank as R
+        _out(R.explain())
+        return 0
     if a.cmd == "weekly":
         return cmd_weekly()
     return 2

@@ -36,6 +36,17 @@ def timeline_on() -> bool:
     except Exception:
         return False
 
+def apps_today(site: bool) -> dict | None:
+    """Today's count per other app on this PC, from the timeline's appfeed: numbers and fixed words only, never
+    what was said or read. `site=True` is the copy for /api/state?apps=1, which the publisher mirrors to the website
+    ([apps] site = false keeps it on this PC). None when the timeline is off, missing or has counted nothing."""
+    try:
+        got = tl_web.apps_today(site=site)
+        return got if isinstance(got, dict) and got.get("apps") else None
+    except Exception:                               # the homepage must never fail on a side field
+        return None
+
+
 log = logging.getLogger("orchestrator")
 UI = ROOT / "ui"
 SUI = SHARED / "sui"
@@ -103,8 +114,16 @@ class H(BaseHTTPRequestHandler):
         try:
             if p in ("/api/overview", "/api/state"):
                 ov = dict(CACHE.get(), owner_act=True)                # the PC homepage can act (POST below)
-                if p == "/api/overview" and timeline_on():            # not /api/state: the publisher mirrors that one
-                    ov["timeline"] = "/timeline/"
+                if timeline_on():
+                    if p == "/api/overview":                          # not /api/state: the publisher mirrors that one
+                        ov["timeline"] = "/timeline/"
+                    # counts only; the one timeline field the site gets. /api/state gives it only when asked with
+                    # ?apps=1: a publisher that does not know the block (and so has no visitor rule for it) never
+                    # receives it, whichever of the two services is restarted first
+                    apps = apps_today(site=False) if p == "/api/overview" else \
+                        apps_today(site=True) if q.get("apps") == "1" else None
+                    if apps:
+                        ov["apps_today"] = apps
                 return self.js(ov)
             if p.startswith("/api/timeline/"):
                 if not timeline_on():

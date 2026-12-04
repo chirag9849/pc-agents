@@ -1,0 +1,8 @@
+# Copy to config.toml to change a setting.
+
+[learn]
+# Order the homepage's lists by how you treated earlier items like each one (the shared ledger only; no AI call):
+# the "needs you" list (Jarvis reads its first three) and the Important mail box. Each moved item says why in one
+# line. Deadline, money, safety, urgent, P1 and system items never move; nothing is hidden. See _shared/learn/rank.py.
+# ON by default since 2026-12-04 (owner's yes of 3 Dec: "you can reorder them"). false = today's fixed order.
+rank = true

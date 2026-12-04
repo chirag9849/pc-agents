@@ -202,7 +202,43 @@ def _home_leaf(path, v):
     return mask(v)
 
 
+# The other apps on his PC (overview `apps_today`, 2026-12-04; the timeline's appfeed): the PC sends one count
+# per app for the day. Visitors get the app's fixed name and a count bucket, nothing else. The public block is
+# rebuilt from this whitelist, so a field added on the PC later can never reach a visitor; an id that is not
+# listed here is dropped; the name comes from this table, never from the state.
+APP_NAMES = {}
+APP_BUCKETS = (100, 50, 20, 10, 5, 1)
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def app_bucket(n) -> str | None:
+    """12 -> "10+". None for anything that is not a whole number of 1 or more."""
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        return None
+    return next(f"{b}+" for b in APP_BUCKETS if n >= b)
+
+
+def public_apps(block) -> dict | None:
+    if not isinstance(block, dict) or not isinstance(block.get("apps"), list):
+        return None
+    apps, seen = [], set()
+    for a in block["apps"]:
+        aid = a.get("id") if isinstance(a, dict) else None
+        bucket = app_bucket(a.get("n")) if isinstance(a, dict) else None
+        if not isinstance(aid, str) or aid not in APP_NAMES or aid in seen or bucket is None:
+            continue
+        seen.add(aid)
+        apps.append({"id": aid, "name": APP_NAMES[aid], "bucket": bucket})
+    if not apps:
+        return None
+    day = block.get("day")
+    return {"day": day if isinstance(day, str) and _DAY.match(day) else None, "apps": apps}
+
+
 def _orchestrator(st: dict) -> dict:
+    apps = public_apps(st.get("apps_today"))
+    st = {k: v for k, v in st.items() if k != "apps_today"}      # never walked: only the rebuilt block goes out
+
     def leaf(path, v):
         if path[:1] == ("home",):
             return _home_leaf(path, v)
@@ -217,6 +253,8 @@ def _orchestrator(st: dict) -> dict:
         lp = a.get("last_ping") if isinstance(a, dict) else None
         if isinstance(lp, dict) and "title" in lp:
             lp["title"] = _headline(lp["title"]) if a.get("id") == "equity" else mask(lp["title"])
+    if apps:
+        out["apps_today"] = apps
     return out
 
 
@@ -423,11 +461,16 @@ def public_state(agent: str, st):
     rest can carry words are hashed, and data used as a key name is replaced (Equity keeps its tickers)."""
     if not isinstance(st, dict):
         return st
+    apps = public_apps(st.get("apps_today"))             # whichever state carries it: rebuilt, never walked
+    if "apps_today" in st:
+        st = {k: v for k, v in st.items() if k != "apps_today"}
     fn = RULES.get(agent)
     out = fn(st) if fn else _unknown(st)
     out = _refs_and_keys(out, keys=agent != "equity", open_kinds=OPEN_REFS if fn else frozenset())
     if "notes" in st:
         out["notes"] = public_notes(st["notes"])
+    if apps:
+        out["apps_today"] = apps
     return out
 
 
