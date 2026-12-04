@@ -246,11 +246,11 @@
         arr.forEach((x) => box.append(bind(x, secs.notes)));
       }
     }
-    if (!boxes.t.children.length) boxes.t.append(h(`<div class="empty">No open tasks.<small>New ones from Google Tasks and email land here.</small></div>`));
+    if (!boxes.t.children.length) boxes.t.append(h(`<div class="empty">No open tasks.</div>`));
     if (!boxes.m.children.length) {
       const ol = (S.connections || []).find((c) => c.id === "outlook");
-      const why = ol && ol.status !== "ok" ? (ol.detail || "Outlook isn't connected.") : "Important mail lands here within 30 minutes.";
-      boxes.m.append(h(`<div class="empty">No email needs you.<small>${tx(why)}</small></div>`));
+      const why = ol && ol.status !== "ok" ? (ol.detail || "Outlook isn't connected.") : "";
+      boxes.m.append(h(`<div class="empty">No email needs you.${why ? `<small>${tx(why)}</small>` : ""}</div>`));
     }
     $("#n-tasks").textContent = n.t ? `${n.t} open` : ""; $("#n-mail").textContent = [secs.needN ? `${secs.needN} need you` : "", secs.pinN ? `${secs.pinN} pinned` : ""].filter(Boolean).join(" · ");
     boxes.t.scrollTop = keep.t; boxes.m.scrollTop = keep.m;
@@ -324,8 +324,8 @@
     }
     if (ro) return wrap;                                  // visitors: read-only, no note box
     const nt = h(`<div class="note"><label for="note-in">Note</label>
-      <textarea id="note-in" rows="1" placeholder="Add a note. Enter saves, Shift+Enter for a new line"></textarea>
-      <div class="hint">The agents read this. "Done", "ignore" or a date like "28 Nov" act on it.</div></div>`);
+      <textarea id="note-in" rows="1" placeholder="Add a note"></textarea>
+      <div class="hint">The agents read this.</div></div>`);
     const ta = nt.querySelector("textarea"); ta.value = notes[x.ref] || "";
     ta.onkeydown = (e) => {
       if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveNote(x, ta.value); ta.blur(); }
@@ -556,7 +556,7 @@
       settleMoves(S); settlePins(S);
       render();
     } catch (_) {
-      if (!S) { $("#list").replaceChildren(h(`<div class="empty">Can't reach Guardian right now.<small>It tries again in a minute.</small></div>`)); $("#sum").textContent = ""; }
+      if (!S) { $("#list").replaceChildren(h(`<div class="empty">Can't reach Guardian right now.</div>`)); $("#sum").textContent = ""; }
     }
   }
   load();

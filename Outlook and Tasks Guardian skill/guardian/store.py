@@ -25,7 +25,24 @@ CREATE TABLE IF NOT EXISTS mail(
 CREATE TABLE IF NOT EXISTS activity(t TEXT, kind TEXT, text TEXT);
 CREATE TABLE IF NOT EXISTS sent(key TEXT PRIMARY KEY, t TEXT);
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS outbox(id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT, job TEXT, t TEXT);
 """
+
+BUSY_MS = 30000          # how long a second process (e.g. `connect google`) waits for the service's write
+
+
+def open_db(path, timeout_s: float = BUSY_MS / 1000) -> sqlite3.Connection:
+    """The one way every Guardian process opens guardian.db: a 30 s busy wait (the default 5 s lost to a burst of
+    per-row commits, 2026-12-04: "database is locked" in `connect google`) and WAL, so a reader and the writer do
+    not block each other. WAL is set once (it stays in the file); a read-only or odd path just keeps the old mode."""
+    db = sqlite3.connect(path, timeout=timeout_s, check_same_thread=False)
+    try:
+        db.execute(f"PRAGMA busy_timeout={int(timeout_s * 1000)}")
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA synchronous=NORMAL")
+    except sqlite3.Error:
+        pass
+    return db
 
 
 def conv_of(mid: str) -> str:
@@ -44,7 +61,7 @@ def fingerprint(title: str) -> str:
 class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db = open_db(path)
         self.db.row_factory = sqlite3.Row
         # One connection shared by the service's threads (poll loop, HTTP handlers, hub calls).
         # Every statement, reads included, runs under this lock and fetches its rows inside it:
@@ -205,3 +222,29 @@ class Store:
         with self.lock:
             self.db.execute("INSERT OR IGNORE INTO sent VALUES(?,?)", (key, now.isoformat(timespec="seconds")))
             self.db.commit()
+
+    # ---- outbox: accepted pings not yet delivered (survives a stop or a crash) ----
+    def outbox_add(self, key: str, job: dict, now: datetime) -> int:
+        with self.lock:
+            cur = self.db.execute("INSERT INTO outbox(key, job, t) VALUES(?,?,?)",
+                                  (key, json.dumps(job, default=str), now.isoformat(timespec="seconds")))
+            self.db.commit()
+            return cur.lastrowid
+
+    def outbox_pending(self) -> list[tuple[int, dict]]:
+        out = []
+        for r in self._all("SELECT id, job FROM outbox ORDER BY id"):
+            try:
+                out.append((r["id"], json.loads(r["job"])))
+            except ValueError:
+                self.outbox_done(r["id"])
+        return out
+
+    def outbox_done(self, oid: int):
+        with self.lock:
+            self.db.execute("DELETE FROM outbox WHERE id=?", (oid,))
+            self.db.commit()
+
+    def close(self):
+        with self.lock:
+            self.db.close()

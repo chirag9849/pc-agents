@@ -77,6 +77,11 @@
 .stks { padding: 0 14px; }
 .stk { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 22px; padding: 14px 0; border-bottom: 1px solid var(--sui-hair); cursor: pointer; }
 .stk:last-child { border-bottom: 0; }
+/* wide screens: two stocks side by side, so the right half is not empty */
+@media (min-width: 1500px) {
+  .stks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
+  .stk:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+}
 .stk:hover .sym, .stk:focus .sym { text-decoration: underline; text-underline-offset: 3px; }
 .stk:focus { outline: 1px solid rgba(127, 214, 160, .4); outline-offset: 2px; }
 .stk .id { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }

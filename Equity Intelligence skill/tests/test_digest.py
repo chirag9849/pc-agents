@@ -251,6 +251,7 @@ class RunDigests(unittest.TestCase):
         self.assertTrue(a[2].startswith("ITC:"))
         self.assertEqual(a[3], "FMCG margin up to 10%\nSupports the cash-flow thesis")
         self.assertEqual(a[6:8], (None, "digest"))
+        self.assertEqual(a[4], "https://your-site.example/equity/#digest-ITC")   # the tap opens that stock's digest
         d = core.load(core.DIGESTS, {})["ITC"][0]
         self.assertEqual(d["points"][0]["url"], "https://example.in/itc")         # ref label mapped back to the link
         self.assertEqual(d["stance"], "")                                         # no review asked: no stance

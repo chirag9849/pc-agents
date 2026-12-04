@@ -106,6 +106,8 @@ a.eqnews:hover .nt2 { text-decoration: underline; text-decoration-color: var(--s
 .eqfold summary .sc { font: 10.5px var(--sui-mono); color: var(--sui-grey); }
 .eqfold summary:hover .st { color: var(--sui-text); }
 .eqfold summary:focus-visible { outline: 1px solid var(--sui-blue); outline-offset: 2px; }
+.eqfold.hit { animation: eq-hit 2.4s ease-out; }          /* a ping's target: the kit's own blue wash (.pg.hl), fading out */
+@keyframes eq-hit { from { background: rgba(30, 108, 255, .12); } to { background: transparent; } }
 .eqfold .fb { padding: 0 0 14px 20px; }
 .eqfold .fb h4 { margin-top: 14px; }
 .eqfold .own-by { margin: 0 0 10px; }

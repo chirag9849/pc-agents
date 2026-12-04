@@ -145,7 +145,7 @@
         h("div", { class: "t" }, h("span", { class: "tk" }, s.symbol), " ", h("span", { class: "nm" }, s.name || "")),
         note ? h("div", { class: "pv nt" }, "Note: ", note)
           : latest ? h("div", { class: "pv" }, latest.title)
-          : h("div", { class: "pv" }, s.pending ? "The agent is fetching its price and news." : "No headlines in the last few days."),
+          : h("div", { class: "pv" }, s.pending ? "Fetching price and news." : "No headlines."),
         tags.length ? h("div", { class: "m" }, ...tags) : null),
       h("div", { class: "eqr" },
         owner() ? h("span", { class: "hov" },
@@ -161,8 +161,8 @@
     const box = $("#list"), keep = box.scrollTop;
     box.replaceChildren();
     if (!$("#legend")) box.before(h("p", { class: "eqlegend", id: "legend" }));   // an old cached index.html has none
-    $("#legend").replaceChildren(h("b", {}, "1D"), " latest session vs the previous close · ", h("b", {}, "7D"), " vs 7 days ago · ",
-      h("b", {}, "1M"), " vs 1 month ago · ", h("span", { class: "mv up" }, "green"), " up, ", h("span", { class: "mv dn" }, "red"), " down");
+    $("#legend").replaceChildren(h("b", {}, "1D"), " today vs previous close · ", h("b", {}, "7D"), " vs 7 days ago · ",
+      h("b", {}, "1M"), " vs 1 month ago");
     for (const { key, m, stocks } of D.mk) {
       if (!stocks.length) continue;
       const ao = groupAsOf(stocks);                       // the column heads say what each number is
@@ -173,7 +173,7 @@
           h("span", { title: T1D }, "1D"), h("span", { title: T7D }, "7D"), h("span", { title: T1M, class: "c1m" }, "1M"))));
       stocks.forEach((st) => box.append(bind({ st, m, key, ref: st.ref })));
     }
-    if (!box.children.length) box.append(h("div", { class: "empty" }, "No holdings yet.", h("small", {}, "Stocks listed in the agent's config show here with today's price.")));
+    if (!box.children.length) box.append(h("div", { class: "empty" }, "No holdings yet."));
     $("#n-hold").textContent = D.all.length ? `${D.all.length} ${D.all.length === 1 ? "stock" : "stocks"}` : "";
     box.scrollTop = keep;
     box.onscroll = () => { spyBox = "list"; spy(box); };
@@ -211,7 +211,7 @@
       g.lastChild.onclick = () => { body.hidden = !body.hidden; g.lastChild.textContent = body.hidden ? `Show ${D.old.length}` : "Hide"; };
       box.append(g, body);
     }
-    if (!box.children.length) box.append(h("div", { class: "empty" }, "No briefs or headlines yet.", h("small", {}, "Headlines land here every 15 minutes; a brief after each market's close.")));
+    if (!box.children.length) box.append(h("div", { class: "empty" }, "No briefs or headlines yet."));
     $("#n-news").textContent = D.newsN ? `${D.newsN} in the last 3 days` : "";
     box.scrollTop = keep;
     box.onscroll = () => { spyBox = "nlist"; spy(box); };
@@ -275,7 +275,7 @@
      all"), Why I own it (closed). Fold states are kept across re-renders and stocks (the page re-reads every 30 s). */
   const folds = { digest: true, research: true, news: true, own: false }, showAll = {};
   function fold(key, title, count, ...body) {
-    const d = h("details", { class: "eqfold", open: folds[key] ? "" : null },
+    const d = h("details", { class: "eqfold", "data-fold": key, open: folds[key] ? "" : null },
       h("summary", {}, h("span", { class: "st" }, title), count ? h("span", { class: "sc" }, String(count)) : null),
       h("div", { class: "fb" }, ...body));
     d.addEventListener("toggle", () => { folds[key] = d.open; });
@@ -303,10 +303,10 @@
     if (V && V.stance) return { stance: V.stance, why: V.why, shaky: arr(V.shaky != null ? V.shaky : T.shaky), er, updated: V.updated, derived: false };
     const sh = arr(T.shaky), n = sh.length, none = !T.status || (T.status === "none" && !arr(T.why_own).length);
     let stance, why;
-    if (none) { stance = "No view yet"; why = "No thesis recorded yet, so there is nothing to test the news against."; }
-    else if (T.intact === false) { stance = "Review"; why = "The latest evidence no longer supports the thesis; re-check the reasons I own it."; }
-    else if (!n) { stance = "Hold"; why = "The thesis still holds and nothing has turned shaky."; }
-    else { stance = "Review"; why = `The thesis still holds, but ${n} point${n > 1 ? "s have" : " has"} turned shaky; check them against why I own it.`; }
+    if (none) { stance = "No view yet"; why = "No thesis recorded yet."; }
+    else if (T.intact === false) { stance = "Review"; why = "The latest evidence no longer supports the thesis."; }
+    else if (!n) { stance = "Hold"; why = "The thesis still holds."; }
+    else { stance = "Review"; why = `The thesis still holds, but ${n} point${n > 1 ? "s have" : " has"} turned shaky.`; }
     if (!own && !none) { stance = "⁣Xxxxx"; why = "⁣" + why.replace(/\S/g, "x"); }   // visitors: blurred like the thesis
     return { stance, why, shaky: sh, er, derived: true };
   }
@@ -338,7 +338,7 @@
     at_risk: "Thesis at risk", broken: "Thesis broken", no_thesis: "No thesis on record" };
   function digestBox(s) {
     const D = s.digest && typeof s.digest === "object" ? s.digest : null;
-    if (!D) return [h("p", { class: "dim" }, s.digest_time ? `No digest yet. This stock's digest comes around ${s.digest_time} when there is something to say, and at least every few days.` : "No digest yet.")];
+    if (!D) return [h("p", { class: "dim" }, s.digest_time ? `No digest yet. Next around ${s.digest_time}.` : "No digest yet.")];
     const st = DSTAT[D.status];
     return [
       h("div", { class: "dgh" }, st ? h("span", { class: "dgs" + (/weak|risk|broken/.test(D.status) ? " warn" : "") }, st) : null,
@@ -404,7 +404,7 @@
         h("p", { class: "rv" }, s.review.view),
         h("p", { class: "cite" }, s.review.from === "digest" ? `From the stock digest, ${when(s.review.at)}` : `From the ${m.name} brief, ${when(s.review.at)}`)));
     } else if (s.review_requested && own) {
-      blk.append(h("p", { class: "why" }, h("b", {}, "Review asked"), "A digest for this stock with a long-term view of this position comes within about 15 minutes."));
+      blk.append(h("p", { class: "why" }, h("b", {}, "Review asked"), "A digest comes within 15 minutes."));
     }
     const sh = v.shaky.slice().sort(byDate);
     blk.append(h("div", { class: "vsec" }, h("h4", {}, "What's become shaky", sh.length ? h("span", { class: "n" }, String(sh.length)) : null),
@@ -430,10 +430,9 @@
       ed.onclick = () => openAdd({ ref: s.ref, stock: s.symbol, market: x.key, name: s.name });
       acts.append(ed);
       wrap.append(acts);
-      if (s.muted) wrap.append(h("p", { class: "hint2" }, "No news pings for this stock. It stays on this page."));
       const nt = h("div", { class: "note" }, h("label", { for: "note-in" }, "Note"),
-        h("textarea", { id: "note-in", rows: "1", placeholder: "Add a note. Enter saves, Shift+Enter for a new line" }),
-        h("div", { class: "hint" }, "The agent reads this before it judges news or writes a brief. \"Ignore\" mutes this stock's news."));
+        h("textarea", { id: "note-in", rows: "1", placeholder: "Add a note" }),
+        h("div", { class: "hint" }, "The agent reads this."));
       const ta = $("textarea", nt); ta.value = noteOf(s.ref);
       ta.onkeydown = (e) => {
         if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); saveNote(x, ta.value); ta.blur(); }
@@ -466,7 +465,7 @@
           h(url ? "a" : "span", { class: "link", href: url, target: url ? "_blank" : null, rel: url ? "noopener" : null }, y.title),
           h("div", { class: "cite" }, [y.source, when(y.at)].filter(Boolean).join(" · ")),
           y.material && y.why ? h("div", { class: "v" }, y.why) : null);
-      })) : [h("p", { class: "dim" }, "No headlines in the last few days.")])));
+      })) : [h("p", { class: "dim" }, "No headlines.")])));
 
     /* f: why I own it (closed by default) */
     if (T) {
@@ -475,14 +474,13 @@
       const lbl = T.label && !L(T.label) ? T.label : "My thesis";
       wrap.append(fold("own", "Why I own it", null,
         h("p", { class: "cite own-by" }, lbl, auth ? [" · ", auth] : null),
-        noThesis ? h("p", { class: "dim" }, own ? "No thesis yet. Use Edit my position and thesis to add yours." : "No thesis yet.") : pts(T.why_own),
+        noThesis ? h("p", { class: "dim" }, own ? "No thesis yet." : "No thesis yet.") : pts(T.why_own),
         T.liked_since ? [h("h4", {}, "When I liked it"), h("p", { class: "tx" }, T.liked_since)] : null,
         noThesis && !arr(T.holds).length ? null : [h("h4", {}, "What still holds"), pts(T.holds)],
         T.sell_if ? [h("h4", {}, "What would make me sell"), h("p", { class: "tx" }, T.sell_if)] : null,
         T.my_note ? [h("h4", {}, "My note"), h("p", { class: "tx" }, T.my_note)] : null,
         T.last_change && T.last_change.note ? h("p", { class: "cite" }, `Updated ${when(T.last_change.at)}: `, T.last_change.note) : null));
     }
-    wrap.append(h("p", { class: "src" }, "Prices from Yahoo Finance · news from Google News · targets and views from the sources named"));
     return wrap;
   }
 
@@ -544,7 +542,7 @@
     const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
     const f = h("form", { class: "eqform", novalidate: "", autocomplete: "off" },
       h("h2", { class: "d-h", id: "addh" }, "Add a stock"),
-      h("p", { class: "d-sub", id: "addsub" }, "The agent finds the listing, adds it to your holdings and watches its news. Only the stock is needed; fill in whatever else you like."),
+      h("p", { class: "d-sub", id: "addsub" }, "Only the stock is needed."),
       field("Stock", h("input", { name: "stock", type: "text", maxlength: "80", required: "", placeholder: "Company or ticker: Zomato, ETERNAL, AAPL", spellcheck: "false" })),
       h("div", { class: "f" }, h("span", { class: "fl" }, "Market"),
         h("div", { class: "seg", role: "radiogroup", "aria-label": "Market" },
@@ -561,7 +559,7 @@
         h("button", { type: "submit", class: "btn primary", id: "addgo" }, "Add", h("kbd", {}, "Enter")),
         h("button", { type: "button", class: "btn", id: "addx" }, "Close", h("kbd", {}, "Esc"))),
       h("p", { class: "addmsg", id: "addmsg", role: "status", "aria-live": "polite" }),
-      h("p", { class: "cite" }, "Your prices, quantity and thesis stay private: visitors to the site see them blurred. Decision support, not advice."));
+    );
     f.onsubmit = (e) => { e.preventDefault(); submitAdd(); };
     f.querySelector("#addx").onclick = () => { closeAdd(); render(); };
     f.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); closeAdd(); render(); } };
@@ -589,8 +587,8 @@
     if (edit || F.dataset.mode === "edit") { F.reset(); msg(""); }
     F.dataset.mode = edit ? "edit" : "new";
     $("#addh", F).textContent = edit ? `Edit ${adding.stock}` : "Add a stock";
-    $("#addsub", F).textContent = edit ? `${adding.name || adding.stock}: fill only what you want to change. Empty boxes leave what is there.`
-      : "The agent finds the listing, adds it to your holdings and watches its news. Only the stock is needed; fill in whatever else you like.";
+    $("#addsub", F).textContent = edit ? `${adding.name || adding.stock}: fill only what you want to change.`
+      : "Only the stock is needed.";
     const st = F.querySelector("input[name=stock]");
     st.value = edit ? adding.stock : st.value; st.readOnly = edit;
     F.querySelectorAll("input[name=market]").forEach((r) => { r.disabled = edit; if (edit) r.checked = r.value === adding.market; });
@@ -735,14 +733,40 @@
         const s = stocks.find((y) => y.ref === ref);
         if (!s || Date.now() - o.at > 120000 || Object.entries(o.fx).every(([k, v]) => !!s[k] === v)) over.delete(ref);
       }
-      S = st; render(); checkWait();
+      S = st; render(); checkWait(); fromHash();
     } catch (_) {
       if (!S) {
         $("#sum").textContent = CLOUD ? "Waiting for the first price check from the PC." : "Can't reach the Equity agent right now.";
-        $("#list").replaceChildren(h("div", { class: "empty" }, "No prices yet.", h("small", {}, "They show here as soon as the agent answers.")));
+        $("#list").replaceChildren(h("div", { class: "empty" }, "No prices yet."));
       }
     }
   }
+  /* A phone ping opens /equity/#digest-<TICKER> (the stock's analyst digest) or #stock-<TICKER> (the stock). Once the
+     data is in: select the stock, open the digest fold, scroll it into view, a short highlight. Unknown stock or
+     digest: the page shows as usual, no error. A visitor who is not signed in gets the same blurred page. */
+  let hashDone = "";
+  function hashTarget() {
+    const m = /^#(digest|stock)-(.+)$/.exec(location.hash || "");
+    if (!m) return null;
+    try { return { part: m[1], sym: decodeURIComponent(m[2]) }; } catch (_) { return null; }
+  }
+  function fromHash() {
+    const t = hashTarget();
+    if (!t || hashDone === location.hash || !items.length) return;
+    const it = items.find((x) => x.st && x.st.symbol === t.sym);
+    if (!it) return;
+    hashDone = location.hash;
+    if (t.part === "digest") folds.digest = true;
+    select(it, true);
+    if (t.part !== "digest") return;
+    const f = document.querySelector('.eqfold[data-fold="digest"]');
+    if (!f) return;
+    f.open = true;
+    f.scrollIntoView({ block: "start", behavior: "smooth" });
+    f.classList.add("hit");
+    setTimeout(() => f.classList.remove("hit"), 2600);
+  }
+  addEventListener("hashchange", fromHash);
   let wasNarrow = narrow();
   addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); render(); } });
   P.live({ onEvents: () => dial && dial.refresh(), onState: (a) => { if (!a || a === AGENT) load(); } });

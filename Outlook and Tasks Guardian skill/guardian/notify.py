@@ -11,6 +11,7 @@ import logging
 import secrets
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
@@ -21,6 +22,16 @@ from . import ROOT, SHARED
 from .config import ranges
 
 log = logging.getLogger("guardian.notify")
+
+NTFY_TIMEOUT = (3, 5)         # connect, read: a push is sent from the delivery thread, never from a request
+NTFY_TRIES = 2                # one retry
+NTFY_RETRY_PAUSE_S = 1.0
+_tl = threading.local()
+
+
+def last_ntfy_error() -> str:
+    """Why the last ntfy() on this thread did not go: "" = it went, "not configured", else the reason."""
+    return getattr(_tl, "error", "")
 
 # Phone buttons that act. A tap goes to the public site (never to the PC):
 # POST <ACT_BASE>/api/act?t=<token>. The Worker checks the token and queues it; the PC publisher
@@ -123,9 +134,11 @@ def popup(n: dict, cfg: dict) -> bool:
         return False
 
 
-def ntfy(n: dict, cfg: dict) -> bool:
+def ntfy(n: dict, cfg: dict, sleep=time.sleep) -> bool:
     c = cfg["notify"]
+    _tl.error = ""
     if not c["ntfy_topic"]:
+        _tl.error = "not configured"
         return False
     try:
         actions, click = phone_buttons(n)      # via the public Worker; the PC is never opened up
@@ -136,12 +149,24 @@ def ntfy(n: dict, cfg: dict) -> bool:
             "tags": ["small_blue_diamond"], "priority": 4 if n.get("urgent") else 3, "actions": actions[:3]}
     if click:
         body["click"] = click
-    try:
-        r = requests.post(c["ntfy_server"].rstrip("/") + "/", data=json.dumps(body).encode(), timeout=15)
-        return r.status_code < 300
-    except requests.RequestException:
-        log.warning("ntfy failed", exc_info=True)
-        return False
+    data = json.dumps(body).encode()
+    for attempt in range(NTFY_TRIES):
+        try:
+            r = requests.post(c["ntfy_server"].rstrip("/") + "/", data=data, timeout=NTFY_TIMEOUT)
+            if r.status_code < 300:
+                _tl.error = ""
+                return True
+            _tl.error = f"ntfy answered HTTP {r.status_code}"
+            if r.status_code < 500 and r.status_code != 429:
+                break                                  # a refusal will not change on a retry
+        except requests.RequestException as e:
+            _tl.error = f"{type(e).__name__}"
+            log.warning("ntfy failed (try %d)", attempt + 1, exc_info=True)
+            if isinstance(e, requests.ReadTimeout):
+                break                                  # it may have arrived: a retry could buzz twice
+        if attempt + 1 < NTFY_TRIES:
+            sleep(NTFY_RETRY_PAUSE_S)
+    return False
 
 
 # ---- the email digest (email-safe tables, Sui colours inline) ----

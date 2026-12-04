@@ -693,6 +693,14 @@ def _two_lines(v: dict, i: dict) -> str:
 PAGE = "https://your-site.example/equity/"   # public page: opens on the phone and on campus Wi-Fi
 
 
+def page_link(sym: str, part: str = "stock") -> str:
+    """What a phone tap opens (design note: a ping opens the exact thing it is about, never just the site):
+    PAGE#digest-<TICKER> = that stock's analyst digest, PAGE#stock-<TICKER> = the stock. The ticker only, percent
+    encoded; nothing private is in the address (eq.js reads it after the data loads)."""
+    from urllib.parse import quote
+    return f"{PAGE}#{'digest' if part == 'digest' else 'stock'}-{quote(str(sym), safe='')}"
+
+
 # ------------------------------------------------------------------ hub
 def notify(key: str, tag: str, title: str, body: str, link: str, urgent: bool, priority: str | None = None,
            kind: str = "ping", ref: str | None = None) -> dict:
@@ -759,7 +767,7 @@ def release_held(st: dict, t: datetime, live_pings: bool) -> list:
                 v = cache.get(nid) or {"why": p.get("why") or ""}
                 held.append({"key": f"news:{nid}-again-{t:%m%d%H%M}", "ref": r, "symbol": p["symbol"],
                              "title": f"{p['symbol']} · {p.get('impact') or 'news'}", "headline": p.get("title") or "",
-                             "body": _two_lines(v, {"title": p.get("title") or ""}), "link": p.get("url") or PAGE,
+                             "body": _two_lines(v, {"title": p.get("title") or ""}), "link": p.get("url") or page_link(p["symbol"]),
                              "why": p.get("why") or "", "at": iso(t), "until": s.get("until")})
                 break
     st["resnoozed"] = {k: v for k, v in seen.items() if any(k.endswith(":" + (p.get("id") or hid(p.get("url") or "", p.get("title") or "")))
@@ -1269,7 +1277,7 @@ def move_alerts(key: str, mk: dict, m: dict, items: list[dict], verdicts: dict, 
         a = {"key": f"move:{sym}:{session_day}", "ref": news_ref(sym, mid), "symbol": sym,
              "title": title, "headline": headline or f"{sym} moved {pct:+.1f}% today",
              "body": (headline[:90] or "No company headline found yet.") + "\n" + line2,
-             "link": (h or {}).get("url") or PAGE, "why": f"Price moved {pct:+.1f}% in one session", "at": iso(t)}
+             "link": (h or {}).get("url") or page_link(sym), "why": f"Price moved {pct:+.1f}% in one session", "at": iso(t)}
         moved[mkey] = iso(t)
         got = gate_alert(a, t, held)                  # a design rule: muted / done / snoozed
         if got != "sent":
@@ -1508,7 +1516,7 @@ def research_alert(r: dict, t: datetime) -> dict:
     when = datetime.fromisoformat(r["at"]).astimezone(IST).strftime("%d %b")
     body = (r.get("view") or title)[:90] + f"\n{r['source']}, {when}. Decision support, not advice."
     return {"key": f"research:{r['news_id']}", "ref": news_ref(r["symbol"], r["news_id"]), "symbol": r["symbol"],
-            "title": title, "headline": title, "body": body, "link": r.get("url") or PAGE,
+            "title": title, "headline": title, "body": body, "link": r.get("url") or page_link(r["symbol"]),
             "why": f"{r['broker']} {r['kind'].replace('_', ' ')}", "at": iso(t)}
 
 
@@ -1585,7 +1593,7 @@ def refresh(live_pings: bool = True, briefs: bool = True) -> dict:
                     a = {"key": f"news:{i['id']}", "ref": news_ref(i["symbol"], i["id"]), "symbol": i["symbol"],
                          "title": f"{i['symbol']} · changes the thesis ({v['impact']})" if v.get("thesis_break")
                          else f"{i['symbol']} · {v['impact']}", "headline": i["title"], "body": _two_lines(v, i),
-                         "link": i["url"] or PAGE, "why": v["why"], "at": iso(t)}
+                         "link": i["url"] or page_link(i["symbol"]), "why": v["why"], "at": iso(t)}
                     got = gate_alert(a, t, held)      # a design rule: muted / done / snoozed stocks and pings
                     if got != "sent":
                         continue
@@ -2029,7 +2037,7 @@ def run_digests(key: str, mk: dict, m: dict, items: list[dict], verdicts: dict, 
             agentlive.record_muted("equity", d["title"], "Stock digest", ref, ts=t, log=log)
             continue
         r = notify(f"digest:{sym}:{d['date']}{':review' if review else ''}", "Stock digest", d["title"],
-                   d["push"] or d["take"][:280], PAGE, False, None, "digest", ref=ref)
+                   d["push"] or d["take"][:280], page_link(sym, "digest"), False, None, "digest", ref=ref)
         if not r.get("ok"):
             ledger.record("equity", "digest", d["title"], d["push"] or d["take"][:300], channels=["phone"], ref=ref)
     if changed:

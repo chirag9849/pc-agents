@@ -100,8 +100,10 @@ class TestShadow(unittest.TestCase):
 
     def test_no_tasks_records_nothing_and_unittest_never_writes_the_real_file(self):
         self.assertEqual(self.run_one(lean_set.MAILS[1], [], {"important": True})[2], [])
+        before = lean.SHADOW.read_bytes() if lean.SHADOW.exists() else None   # the live Guardian keeps this file
         lean.shadow_record({}, [{"id": "a"}], [], {}, 1, 1, 0)         # the real path under unittest: skipped
-        self.assertFalse(lean.SHADOW.exists())
+        after = lean.SHADOW.read_bytes() if lean.SHADOW.exists() else None
+        self.assertEqual(before, after)
 
 
 class TestReport(unittest.TestCase):

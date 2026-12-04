@@ -44,6 +44,9 @@ data/
 /.claude/hooks/state/
 *.log
 *.db
+*.db-wal
+*.db-shm
+*.db-journal
 *.sqlite*
 owa-profile/
 reports/

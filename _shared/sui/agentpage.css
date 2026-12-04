@@ -1,6 +1,8 @@
 /* Shared frame for every agent page (design note: practical, plain, no big hero).
    Slim header -> one stats line -> its day (dial + grouped list, always here) -> the agent's own sections. */
-.ap { max-width: 1240px; margin: 0 auto; padding: 14px 20px 48px; }
+.ap { max-width: 1840px; margin: 0 auto; padding: 14px 40px 48px; }   /* full width like the homepage and .v2: 80 px at 1920 (a design rule, 2026-12-04) */
+@media (max-width: 1400px) { .ap { padding-left: 24px; padding-right: 24px; } }
+@media (max-width: 560px) { .ap { padding-left: 16px; padding-right: 16px; } }
 .ap-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--sui-hair); }
 .ap-top .back { color: var(--sui-dim); text-decoration: none; font-size: 13px; }
 .ap-top .back:hover { color: var(--sui-text); }
@@ -42,6 +44,11 @@ details.bucket summary::-webkit-details-marker { display: none; }
 .day { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
 .day .dialbox { position: relative; padding: 16px; }
 .day .dialbox .sui-dial { max-width: 490px; }
+@media (min-width: 1500px) {
+  .day { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .day .dialbox .sui-dial { max-width: 560px; }
+  .day .pings { max-height: 640px; }
+}
 .day .keys { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 10px; font-size: 12.5px; color: var(--sui-dim); }
 .day .pings { padding: 4px 16px; max-height: 560px; overflow: auto; }
 .pg { display: grid; grid-template-columns: 44px 1fr; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--sui-hair); }
@@ -118,3 +125,9 @@ details.bucket summary::-webkit-details-marker { display: none; }
 .up { color: #4fd18b; } .down { color: #ff6b6b; }
 .spark { width: 120px; height: 28px; display: block; }
 @media (max-width: 700px) { .rows .row { grid-template-columns: minmax(0, 1fr) 80px 64px; } .rows .row > :nth-child(2), .rows .row > :nth-child(5) { display: none; } }
+
+/* wide screens: long single lists of short rows run in two columns instead of one 1760 px strip */
+@media (min-width: 1500px) {
+  .ap #updates, .ap #mail { columns: 2; column-gap: 48px; }
+  .ap #updates > *, .ap #mail > * { break-inside: avoid; }
+}

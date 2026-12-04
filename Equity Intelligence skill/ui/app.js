@@ -97,7 +97,7 @@
     const hl = arr(n.highlights);
     const now = sec("now", "Now",
       h("div", { class: "cite" }, n.highlights_at ? `Updated ${day(n.highlights_at)} ${hm(n.highlights_at)}` : ""),
-      hl.length ? h("ul", {}, ...hl.map((x) => h("li", {}, x))) : h("div", { class: "empty" }, "Highlights arrive with the next update while the market is open."));
+      hl.length ? h("ul", {}, ...hl.map((x) => h("li", {}, x))) : h("div", { class: "empty" }, "No highlights yet."));
 
     // Price
     const box = h("div", {});
@@ -146,7 +146,7 @@
       h("div", { class: "t" }, x.title),
       h("div", { class: "m" }, x.material ? h("span", { class: x.impact === "negative" ? "hot" : "ok" }, `Moves the stock · ${x.impact || ""}`) : null,
         h("span", {}, x.source || ""), h("span", {}, x.at ? `${day(x.at)} ${hm(x.at)}` : "")),
-      x.why ? h("div", { class: "m" }, x.why) : null)) : [h("div", { class: "empty" }, "No news in the last few days.")]));
+      x.why ? h("div", { class: "m" }, x.why) : null)) : [h("div", { class: "empty" }, "No news yet.")]));
 
     drawer(h("div", { class: "co" }, `${m.name} · ${s.sector || ""} · ${s.symbol}`), h("h3", {}, s.name),
       h("div", { class: "px" }, h("span", { class: "big" }, num(priceOf(s), m.currency)), pct(moveOf(s)), frTag(n.freshness),
@@ -155,7 +155,7 @@
         h("dt", {}, "Return"), h("dd", {}, pct(s.position.return_pct, 1)), h("dt", {}, "My target"), h("dd", {}, num(s.position.target, m.currency, 0), " ", h("span", { class: "cite" }, s.position.to_target_pct != null ? [s.position.to_target_pct, hidden(s.position.to_target_pct) ? " to go" : "% to go"] : "")),
         h("dt", {}, "Bought"), h("dd", {}, s.position.buy_date || s.position.buy_date_note || "date not given")) : null,
       nav, now, price, thesis, research, news,
-      h("div", { class: "src" }, "Prices from Yahoo Finance · news from Google News · targets and notes from the sources named · decision support, not advice"));
+      h("div", { class: "src" }, "Decision support, not advice"));
     const d = document.querySelector("aside.drawer");
     if (d) d.classList.add("eqd");
   }
@@ -213,7 +213,7 @@
           posLine(s, m) || h("div", { class: "pos" }, h("span", {}, "To average target "), er && er.upside_pct != null ? pct(er.upside_pct, 1) : h("span", { class: "fr" }, "unavailable"))),
         h("div", { class: "r" },
           h("div", { class: "lb" }, "Now", s.now && s.now.highlights_at ? h("span", {}, ` ${hm(s.now.highlights_at)}`) : null),
-          hl.length ? h("ul", {}, ...hl.slice(0, 3).map((x) => h("li", {}, x))) : h("div", { class: "empty" }, "Next update while the market is open."),
+          hl.length ? h("ul", {}, ...hl.slice(0, 3).map((x) => h("li", {}, x))) : h("div", { class: "empty" }, "No highlights yet."),
           micro[s.symbol] ? h("div", { class: "lb" }, "Brief", h("span", {}, br.at ? ` ${day(br.at)}` : "")) : null,
           micro[s.symbol] ? h("ul", {}, ...points(micro[s.symbol]).map((x) => h("li", {}, x))) : null));
       // the owner's "⋯" menu: Mute news for this stock, Review my position, Note...
@@ -226,7 +226,7 @@
       h("h2", {}, m.name, h("span", { class: "n" }, m.open ? "Market open" : "Market closed"), h("span", { class: "right" }, `Brief ${m.report_time || ""}`)),
       h("div", { class: "sui-panel mnews" },
         h("div", { class: "lb" }, "Market news", h("span", {}, br.at ? ` ${day(br.at)} ${hm(br.at)}` : "")),
-        macro.length ? h("ul", {}, ...macro.map((x) => h("li", {}, x))) : h("div", { class: "empty" }, "The first brief arrives after the next close.")),
+        macro.length ? h("ul", {}, ...macro.map((x) => h("li", {}, x))) : h("div", { class: "empty" }, "No brief yet.")),
       h("div", { class: "sui-panel stks" }, ...cards),
     ];
   }

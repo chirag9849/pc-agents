@@ -242,16 +242,31 @@ def main(argv=None):
 
     if cmd == "run":
         from . import server, state
+        from .outbox import Sender
+        sender = Sender(g).start()                  # pings leave from this thread; a request never waits for ntfy
         srv = server.serve(g, cfg["server"]["host"], cfg["server"]["port"], g.store.get("api_key"))
         logging.getLogger("guardian").info("dashboard on %s:%s", cfg["server"]["host"], cfg["server"]["port"])
-        while True:
-            t0 = time.time()
-            g.cycle()
-            try:
-                (DATA / "state.json").write_text(json.dumps(state.build(g, g.now_fn()), default=str), encoding="utf-8")
-            except Exception:
-                logging.getLogger("guardian").warning("state.json", exc_info=True)
-            time.sleep(max(15, cfg["general"]["poll_seconds"] - (time.time() - t0)))
+        import signal
+
+        def _stop(*_):
+            raise SystemExit(0)
+        for name in ("SIGTERM", "SIGBREAK"):        # a stop from Task Scheduler / the console: drain the outbox first
+            if hasattr(signal, name):
+                try:
+                    signal.signal(getattr(signal, name), _stop)
+                except ValueError:
+                    pass
+        try:
+            while True:
+                t0 = time.time()
+                g.cycle()
+                try:
+                    (DATA / "state.json").write_text(json.dumps(state.build(g, g.now_fn()), default=str), encoding="utf-8")
+                except Exception:
+                    logging.getLogger("guardian").warning("state.json", exc_info=True)
+                time.sleep(max(15, cfg["general"]["poll_seconds"] - (time.time() - t0)))
+        finally:
+            sender.stop()                           # whatever is not sent stays in the outbox for the next start
     print(__doc__)
 
 

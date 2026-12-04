@@ -390,7 +390,7 @@
     if (def.input === "note") {
       const had = noteOf(o.agent, o.ref);
       title = had ? "Edit note" : "Note";
-      input = el("textarea", { id, rows: "4", maxlength: String(NOTE_MAX), placeholder: "Only you see it. The agent reads it and follows it." });
+      input = el("textarea", { id, rows: "4", maxlength: String(NOTE_MAX), placeholder: "Only you see it. The agent reads it." });
       input.value = had;
       const left = el("div", { class: "cnt" });
       const count = () => { left.textContent = `${input.value.length} / ${NOTE_MAX}`; };

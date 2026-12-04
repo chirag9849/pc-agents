@@ -95,11 +95,17 @@ if (HERE / "relay_invites").exists():
 # A card whose page is not in this build has no link (the chat map is built only with SUI_CHAT_MAP on).
 APP_CARDS = [
     {"name": "Relay", "status": "In use", "href": "/relay/", "needs": HAS_RELAY, "color": "var(--sui-grey)",
-     "text": "Picks the cheapest Claude model that can do each of my messages well, so my usage lasts longer."},
+     "text": "Picks the cheapest Claude model that can do each of my messages."},
     {"name": "Relay Memory", "status": "Being built", "href": "/chat-search/", "needs": HAS_RELAY, "linked": HAS_CHATMAP,
      "color": "var(--sui-grey)",
-     "text": ("Searches all my past Claude chats to find an old answer. The map here shows how, with made-up words."
-              if HAS_CHATMAP else "Searches all my past Claude chats to find an old answer.")},
+     "text": ("Searches my past Claude chats. The map shows made-up words."
+              if HAS_CHATMAP else "Searches my past Claude chats.")},
+    # Friend Suite (2026-12-04, owner: "why is it not on my website? ... similar to how relay I can send from my own
+    # website, through pins"). The page /suite/ was built and deployed on 2 Dec but nothing linked to it. Visitors see
+    # one line there; the invite tools show only to the signed-in owner. Change "status" here when the first pack is out.
+    {"name": "Friend Suite", "status": "Not released yet", "href": "/suite/", "needs": (HERE / "suite_invites").exists(),
+     "color": "var(--sui-grey)",
+     "text": "One invite for a friend to install Jarvis, Second Brain and the agents. I send the PIN from here."},
 ]
 _apps = [{k: c[k] for k in ("name", "status", "text", "color")} | ({"href": c["href"]} if c.get("linked", True) else {})
          for c in APP_CARDS if c["needs"]]
@@ -132,8 +138,6 @@ if (HERE / "repos_page").exists():
               '<div class="pj-text">'
               f'<span class="sui-chip blue">On GitHub · {_count} apps</span>'
               '<h3>Apps I have built and shared</h3>'
-              '<p>A voice assistant, browser extensions, Android apps and these agents. Each has a picture, a short '
-              'description and a link to its code.</p>'
               '<span class="sui-btn primary">See all projects \u203a</span></div>'
               + (f'<div class="pj-shots" aria-hidden="true">{"".join(_pics)}</div>' if _pics else '') + '</a>')
     _t = _home.read_text(encoding="utf-8")
@@ -143,7 +147,7 @@ if (HERE / "repos_page").exists():
         if _j == _end + 1:                                   # keep the app cards' data right after the grid
             _end = _t.index("</script>", _j) + len("</script>")
         _t = _t[:_end] + _panel + _t[_end:]
-        _intro = "when something needs me.</p>"
+        _intro = "classes and stocks.</p>"
         if _intro in _t:
             _t = _t.replace(_intro, _intro + '\n    <a class="sui-btn intro-go" href="/repos/">See my projects \u203a</a>', 1)
         _home.write_text(_t, encoding="utf-8")

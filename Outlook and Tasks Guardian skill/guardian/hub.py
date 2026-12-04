@@ -78,7 +78,10 @@ def agent_notify(g, p: dict) -> dict:
          "ask": "decode" if p.get("ask") == "decode" else None,     # a design rule: Decode / Skip buttons
          "due_at": p.get("due_at") or None,          # caught up after the PC was off: log at its real time
          "deliver": p.get("deliver") if p.get("deliver") in ("phone", "pc", "both") else "both"}
-    with g.lock:
+    # Only the small notify lock: a ping never waits for a cycle (which held `g.lock` for minutes). The decision
+    # (duplicate, mute, snooze, quiet hours) is a few store reads; the pop-up, ntfy and ledger line are sent by
+    # the outbox thread, so this returns at once with queued: true.
+    with g.notify_lock:
         now = g.now_fn()
         full_key = f"agent:{agent}:{key}"
         if g.store.was_sent(full_key):
@@ -97,39 +100,40 @@ def agent_notify(g, p: dict) -> dict:
                 g.store.put("held_notices", held[-50:])
             return {"ok": True, "sent": False, "reason": "quiet hours: held until morning"}
         g._notify(now, full_key, n, force=True)
-    return {"ok": True, "sent": True}
+    return {"ok": True, "sent": True, "queued": g.sender is not None}
 
 
 def flush_held(g, now):
-    held = g.store.get("held_notices", [])
-    if not held or notify.quiet(now, g.cfg):
-        return
-    g.store.put("held_notices", [])
-    by: dict[str, list] = {}
-    for h in held:
-        if g.silenced(h["n"].get("ref") or h["key"], h["key"], now)[0]:   # muted / snoozed since
-            g._notify(now, h["key"], h["n"], force=True)
-            continue
-        if h["n"].get("ask"):                  # a design rule: a Decode / Skip question keeps its own buttons
-            g._notify(now, h["key"], h["n"], force=True)
-            continue
-        by.setdefault(h["n"].get("agent") or "", []).append(h)
-    for agent, hs in by.items():
-        if len(hs) <= 2:
-            for h in hs:
+    with g.notify_lock:
+        held = g.store.get("held_notices", [])
+        if not held or notify.quiet(now, g.cfg):
+            return
+        g.store.put("held_notices", [])
+        by: dict[str, list] = {}
+        for h in held:
+            if g.silenced(h["n"].get("ref") or h["key"], h["key"], now)[0]:   # muted / snoozed since
                 g._notify(now, h["key"], h["n"], force=True)
-            continue
-        # several held overnight: one notification, two lines, instead of a burst
-        for h in hs:
-            g.store.mark_sent(h["key"], now)
-        first = hs[-1]["n"]
-        lines = [(h["n"].get("title") or "")[:70] for h in hs[-2:]]
-        key = f"held:{agent}:{now:%Y%m%d%H%M}"
-        title = f"{AGENT_NAMES.get(agent, agent)}: {len(hs)} updates overnight"
-        private = any(h["n"].get("private") for h in hs)     # mail: subjects go to his devices only
-        g._notify(now, key, dict(
-            first, title=title, body="\n".join(lines), urgent=False, ref=key, priority=first.get("priority"),
-            ask=None, private=private, public_title=f"{len(hs)} updates overnight" if private else None), force=True)
+                continue
+            if h["n"].get("ask"):                  # a design rule: a Decode / Skip question keeps its own buttons
+                g._notify(now, h["key"], h["n"], force=True)
+                continue
+            by.setdefault(h["n"].get("agent") or "", []).append(h)
+        for agent, hs in by.items():
+            if len(hs) <= 2:
+                for h in hs:
+                    g._notify(now, h["key"], h["n"], force=True)
+                continue
+            # several held overnight: one notification, two lines, instead of a burst
+            for h in hs:
+                g.store.mark_sent(h["key"], now)
+            first = hs[-1]["n"]
+            lines = [(h["n"].get("title") or "")[:70] for h in hs[-2:]]
+            key = f"held:{agent}:{now:%Y%m%d%H%M}"
+            title = f"{AGENT_NAMES.get(agent, agent)}: {len(hs)} updates overnight"
+            private = any(h["n"].get("private") for h in hs)     # mail: subjects go to his devices only
+            g._notify(now, key, dict(
+                first, title=title, body="\n".join(lines), urgent=False, ref=key, priority=first.get("priority"),
+                ask=None, private=private, public_title=f"{len(hs)} updates overnight" if private else None), force=True)
 
 
 def busy(g, p: dict) -> dict:

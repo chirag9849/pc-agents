@@ -43,7 +43,7 @@
     if (t.est_min) meta.push(h("span", {}, `${t.est_min} min`));
     if (t.priority === "P1") meta.push(h("span", { class: "hot" }, "Important"));
     // calendar mode "Urgent + when I tap": only P1 tasks due within 48 h book themselves
-    if (!t.slot && t.booking === "tap") meta.push(h("span", {}, "Not booked", h("span", { class: "sui-owneronly" }, "; tap Book time")));
+    if (!t.slot && t.booking === "tap") meta.push(h("span", {}, "Not booked"));
     else if (t.booking === "never" || t.nobook === true) meta.push(h("span", {}, "Never booked"));
     else if (t.booking === "tapped") meta.push(h("span", { class: "ok" }, "Booked on your request"));
     const acts = !CLOUD && t.status !== "done" ? h("div", { class: "acts" },
@@ -80,7 +80,7 @@
       h("div", { class: k.overdue ? "warn" : "" }, h("b", {}, k.overdue), h("span", {}, "Overdue")),
       h("div", {}, h("b", {}, b.today.length), h("span", {}, "For today")),
       h("div", {}, h("b", {}, focus), h("span", {}, `Booked in ${k.blocks} blocks`)),
-      k.next_nudge_at ? h("div", {}, h("b", {}, hm(k.next_nudge_at)), h("span", {}, `Next reminder · ${k.next_nudge_what || ""}`)) : null);
+      ...(k.next_nudge_at ? [h("div", {}, h("b", {}, hm(k.next_nudge_at)), h("span", {}, `Next reminder · ${k.next_nudge_what || ""}`))] : []));
     $("#open-n").textContent = `${k.open} open`;
     $("#board").replaceChildren(
       bucket("Today", "#ff5a5a", b.today, "booked or due today"),
@@ -91,7 +91,7 @@
     const hid = (Array.isArray(S.hidden_tasks) ? S.hidden_tasks : []).map((x) => Object.assign({}, x, { hidden: true }));
     const hidBox = hid.length ? bucket("Hidden", "#5a6a90", hid, "not in my lists, no pings", "details") : null;
     if (hidBox) hidBox.classList.add("sui-owneronly");
-    $("#board2").replaceChildren(bucket("Stale", "#8a93a8", b.stale, "over a week late: do it or drop it", "details"), hidBox);
+    $("#board2").replaceChildren(...[bucket("Stale", "#8a93a8", b.stale, "over a week late: do it or drop it", "details"), hidBox].filter(Boolean));  // replaceChildren(null) writes the word "null"
     const outlook = (S.connections || []).find((c) => c.id === "outlook");
     // On the public site mail items carry no subject or sender: headline only.
     $("#mail").replaceChildren(...(S.mail.length ? S.mail.slice(0, 12).map(mailRow)

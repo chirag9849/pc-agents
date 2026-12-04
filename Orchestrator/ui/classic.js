@@ -28,8 +28,8 @@
   const CLOUD = !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) || new URLSearchParams(location.search).has("live");
 
   const ABOUT = {
-    guardian: { text: "Watches Outlook and Google Tasks, and books time in my calendar to get things done.", page: "/guardian/", port: 8781 },
-    equity: { text: "Watches my India and US stocks and pings me when news changes how one is valued.", page: "/equity/", port: 8784 },
+    guardian: { text: "Watches Outlook and Google Tasks and books time in my calendar.", page: "/guardian/", port: 8781 },
+    equity: { text: "Watches my India and US stocks and their news.", page: "/equity/", port: 8784 },
   };
 
   let O = null, pages = null, T = null, L = null, dialObj = null;
@@ -345,7 +345,7 @@
   function homeToast(text, undo) {
     let t = document.getElementById("htoast");
     if (!t) { t = h("div", { id: "htoast", class: "htoast", role: "status", "aria-live": "polite" }); document.body.append(t); }
-    t.replaceChildren(text, undo ? h("button", { type: "button", onclick: undo }, "Undo") : null);
+    t.replaceChildren(text, ...(undo ? [h("button", { type: "button", onclick: undo }, "Undo")] : []));
     t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), undo ? 5000 : 2400);
   }
   async function sendAct(body) {

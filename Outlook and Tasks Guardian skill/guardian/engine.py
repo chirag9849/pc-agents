@@ -51,6 +51,10 @@ class Guardian:
         self.demo_events: collections.deque = collections.deque(maxlen=1000)
         self._demo_n = 0
         self.lock = threading.RLock()
+        # Small lock for the ping bookkeeping (sent keys, held and snoozed lists). A ping request takes only this,
+        # never `lock`, so it does not wait for a cycle (2026-12-04). Holders of it never take `lock`.
+        self.notify_lock = threading.RLock()
+        self.sender = None                      # outbox.Sender once the service runs; None = deliver inline (tests, demo)
         self.busy_cache: list[dict] = []
         self.errors: dict[str, str] = {}
         self.sent_log: list[dict] = []          # what fired (dry runs keep it for the demo)
@@ -401,13 +405,14 @@ class Guardian:
         """Mail pings: held over quiet hours and sent when they end (like other agents' notices),
         unless urgent with a deadline under 12 h. Before 2026-11-21 a mail ping in quiet hours was
         marked sent and never delivered."""
-        if notify.quiet(now, self.cfg) and not soon and not self.store.was_sent(key):
-            held = self.store.get("held_notices", []) or []
-            if key not in [h["key"] for h in held]:
-                held.append({"key": key, "n": dict(n, agent=n.get("agent") or "guardian")})
-                self.store.put("held_notices", held[-50:])
-            return
-        self._notify(now, key, n, force=soon)
+        with self.notify_lock:
+            if notify.quiet(now, self.cfg) and not soon and not self.store.was_sent(key):
+                held = self.store.get("held_notices", []) or []
+                if key not in [h["key"] for h in held]:
+                    held.append({"key": key, "n": dict(n, agent=n.get("agent") or "guardian")})
+                    self.store.put("held_notices", held[-50:])
+                return
+            self._notify(now, key, n, force=soon)
 
     def _mirror(self, row, now):
         if not (self.cfg["google"]["mirror_mail_tasks"] and self._on(self.gtasks)):
@@ -534,26 +539,27 @@ class Guardian:
 
     def _release_snoozed(self, now):
         """Pings held by a snooze go out once, after it ends (quiet hours still hold them)."""
-        held = self.store.get("snoozed_notices", []) or []
-        if not held:
-            return
-        keep = []
-        for h in held:
-            ref = h["n"].get("ref") or h["key"]
-            state, _ = self.silenced(ref, h["key"], now)
-            if state == "snoozed":
-                keep.append(h)
-        self.store.put("snoozed_notices", keep)
-        for h in held:
-            if h in keep or self.store.was_sent(h["key"]):
-                continue
-            if notify.quiet(now, self.cfg):
-                q = self.store.get("held_notices", []) or []
-                if h["key"] not in [x["key"] for x in q]:
-                    q.append({"key": h["key"], "n": h["n"]})
-                    self.store.put("held_notices", q[-50:])
-            else:
-                self._notify(now, h["key"], h["n"], force=True)
+        with self.notify_lock:
+            held = self.store.get("snoozed_notices", []) or []
+            if not held:
+                return
+            keep = []
+            for h in held:
+                ref = h["n"].get("ref") or h["key"]
+                state, _ = self.silenced(ref, h["key"], now)
+                if state == "snoozed":
+                    keep.append(h)
+            self.store.put("snoozed_notices", keep)
+            for h in held:
+                if h in keep or self.store.was_sent(h["key"]):
+                    continue
+                if notify.quiet(now, self.cfg):
+                    q = self.store.get("held_notices", []) or []
+                    if h["key"] not in [x["key"] for x in q]:
+                        q.append({"key": h["key"], "n": h["n"]})
+                        self.store.put("held_notices", q[-50:])
+                else:
+                    self._notify(now, h["key"], h["n"], force=True)
 
     def apply_notes(self, now):
         """Deterministic note rules (OWNER_ACTIONS.md §5) for tasks: a note starting "done" closes the task,
@@ -887,9 +893,21 @@ class Guardian:
 
     # ------------------------------------------------------------------ notifications
     def _notify(self, now, key, n, force=False):
-        """force: the caller already decided about quiet hours (hub notices)."""
-        if self.store.was_sent(key):
+        """force: the caller already decided about quiet hours (hub notices). Decides under the small lock, then
+        hands the sending to the outbox thread (or sends inline when none runs: tests, demo)."""
+        with self.notify_lock:
+            job = self._notify_decide(now, key, n, force)
+        if job is None:
             return
+        if self.sender is not None and self.sender.submit(job):
+            return
+        if self.sender is not None:                   # stopping: stays in the outbox, goes out at the next start
+            return
+        self.deliver(job)
+
+    def _notify_decide(self, now, key, n, force=False) -> dict | None:
+        if self.store.was_sent(key):
+            return None
         # every ping carries a ref (ACK CONTRACT): the ledger line and the phone buttons share it
         ref = n.get("ref") or (f"task:{n['task_id']}" if n.get("task_id") else key)
         # the owner's mutes and snoozes from the website (OWNER_ACTIONS.md §3)
@@ -899,40 +917,62 @@ class Guardian:
             if key not in [h["key"] for h in held]:
                 held.append({"key": key, "n": dict(n, ref=ref), "until": until})
                 self.store.put("snoozed_notices", held[-100:])
-            return
-        self.store.mark_sent(key, now)
+            return None
+        self.store.mark_sent(key, now)                # the dedupe: a caller's retry now reads "duplicate"
         if state == "muted":                          # not sent; one quiet ledger line
             pub = n.get("public_title") if n.get("private") else None
             self.store.log(now, "muted", f"Not sent (muted): {pub or n['title'][:60]}")
             self._ev(now, n.get("kind") or "ping", pub or n["title"][:90], "Not sent: you muted this",
                      channels=[], outcome="muted", ref=ref, agent=n.get("agent") or "guardian")
-            return
+            return None
         n = dict(n, at=now.isoformat(timespec="seconds"), ref=ref)
         self.sent_log.append(n)
         if self.dry:                                  # demo: show the ping on the demo dial, send nothing
             pub = n.get("public_title") if n.get("private") else None
             self._ev(now, n.get("kind") or "ping", pub or n["title"][:90], n.get("body", "")[:200],
                      channels=["popup"], ref=ref, agent=n.get("agent") or "guardian")
-            return
+            return None
         if notify.quiet(now, self.cfg) and not force:
-            return
+            return None
+        return {"key": key, "n": n, "at": now.isoformat(timespec="seconds")}
+
+    def deliver(self, job: dict, late: bool = False):
+        """The slow half of a ping: pop-up, ntfy (3 s connect, 5 s read, one retry), activity line, ledger line.
+        Runs on the outbox thread. The ledger line says when the phone push failed."""
+        n = job["n"]
+        now = datetime.fromisoformat(job["at"]) if isinstance(job.get("at"), str) else self.now_fn()
+        ref = n["ref"]
         dv = n.get("deliver") or "both"      # stock news: phone only; placement, academic, mail: both
-        ch = (["popup"] if dv != "phone" and notify.popup(n, self.cfg) else []) + \
-             (["phone"] if dv != "pc" and notify.ntfy(n, self.cfg) else [])
+        ch = ["popup"] if dv != "phone" and notify.popup(n, self.cfg) else []
+        failed = ""
+        if dv != "pc":
+            if notify.ntfy(n, self.cfg):
+                ch.append("phone")
+            else:
+                why = notify.last_ntfy_error()
+                if why and why != "not configured":
+                    failed = why
         # mail: the activity log and ledger are public, so they get only the headline
         pub = n.get("public_title") if n.get("private") else None
         self.store.log(now, "notify", pub or f"{n['tag']}: {n['title'][:60]}")
-        at, late = now, ""
+        if failed:
+            self.store.log(now, "notify", f"Phone push failed ({failed}): {pub or n['title'][:50]}")
+            log.warning("phone push failed for %s: %s", job.get("key"), failed)
+        at, tail = now, ""
         try:                                          # missed while the PC was off: log at its real time
             due = datetime.fromisoformat(n["due_at"]) if n.get("due_at") else None
             if due and due.tzinfo is None:
                 due = due.replace(tzinfo=now.tzinfo)
             if due and due < now - timedelta(minutes=5):
-                at, late = due, f" · Sent late at {now:%d %b %H:%M} (the PC was off)"
+                at, tail = due, f" · Sent late at {self.now_fn():%d %b %H:%M} (the PC was off)"
+            elif late and self.now_fn() - now > timedelta(minutes=5):
+                tail = f" · Sent late at {self.now_fn():%d %b %H:%M} (the service was stopped)"
         except (TypeError, ValueError):
             pass
+        if failed:
+            tail += f" · Phone push failed: {failed}"
         detail = "" if pub else f"{n['tag']}" + (f" · {n['body']}" if n.get("body") else "")
-        self._ev(at, n.get("kind") or "ping", pub or n["title"][:90], detail + late,
+        self._ev(at, n.get("kind") or "ping", pub or n["title"][:90], detail + tail,
                  channels=ch, ref=ref, agent=n.get("agent") or "guardian", priority=n.get("priority"))
 
     def notifications(self, now):
