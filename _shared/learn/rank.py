@@ -200,14 +200,18 @@ def cached_events(path: Path | None = None) -> list[dict]:
     """S.load_events, read again only when the ledger's size or modification time changed (4 Dec: the homepage
     asks for /api/overview often and the whole ledger was parsed on every request). A fresh list each call."""
     p = Path(path or S.EVENTS)
+    reader = S.load_events
     try:
         st = p.stat()
-        sig = (str(p), st.st_size, st.st_mtime_ns, id(S.load_events))   # a patched reader (tests) never hits
+        sig = (str(p), st.st_size, st.st_mtime_ns)
     except OSError:
-        return S.load_events(p)
-    if _EVENTS_CACHE.get("sig") != sig:
-        _EVENTS_CACHE["evs"] = S.load_events(p)
+        return reader(p)
+    # The reader itself is kept and compared with "is", never by id(): a replaced reader (tests patch it) that was
+    # freed could leave its id to the next one and hand back its old rows (13 Dec, J217 on the PC).
+    if _EVENTS_CACHE.get("sig") != sig or _EVENTS_CACHE.get("reader") is not reader:
+        _EVENTS_CACHE["evs"] = reader(p)
         _EVENTS_CACHE["sig"] = sig
+        _EVENTS_CACHE["reader"] = reader
     return list(_EVENTS_CACHE["evs"])
 
 

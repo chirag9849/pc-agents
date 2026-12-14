@@ -75,7 +75,9 @@
     old.sort((a, b) => String(b.n.at || "").localeCompare(String(a.n.at || "")));
     const briefs = mk.filter((x) => x.m.brief && x.m.brief.headline).map((x) => ({ key: x.key, m: x.m, b: x.m.brief }))
       .sort((a, b) => String(b.b.at || "").localeCompare(String(a.b.at || "")));
-    return { mk, all, fresh, old, briefs, newsN: fresh.reduce((n, g) => n + g.ns.length, 0) };
+    const A = (s.assets && typeof s.assets === "object") ? s.assets : null;
+    const assets = A ? arr(A.items).filter((a) => a && a.symbol) : [];
+    return { mk, all, fresh, old, briefs, A, assets, newsN: fresh.reduce((n, g) => n + g.ns.length, 0) };
   }
 
   /* ---------------- header + jump bar ---------------- */
@@ -96,6 +98,7 @@
     sum.innerHTML = bits.join(" · ") || "Waiting for the first price check";
     const nav = $("#splits"); nav.replaceChildren();
     const secs = [...D.mk.map((x) => [x.key, x.m.name || x.key, x.stocks.length, x.stocks.some(big)]),
+      ["assets", "Assets", D.assets.length, D.assets.some(sigOn)],
       ["briefs", "Briefs", D.briefs.length, false], ["news", "News", D.newsN, false]];
     secs.forEach(([key, label, n, hot]) => {
       if (!n) return;
@@ -133,6 +136,7 @@
     const note = owner() ? noteOf(s.ref) : "";
     const tags = [];
     if (s.pending) tags.push(h("span", { class: "plan" }, "Just added"));
+    if (owner() && waitingFor(s.ref)) tags.push(h("span", { class: "plan" }, "Waiting for the PC"));
     if (big(s)) tags.push(h("span", { class: "pri p1" }, "Big move"));
     if (s.muted) tags.push(h("span", { class: "pri" }, "News muted"));
     if (s.review && s.review.view) tags.push(h("span", { class: "plan" }, "Review ready"));
@@ -185,6 +189,115 @@
     if (sel && sel.ref === x.ref) r.classList.add("sel");
     return r;
   }
+
+  /* ---------------- Assets box (2026-12-13): India's gold, silver, REITs and indices; buy signals from price rules ---------------- */
+  const sigOn = (a) => !!(a.signal && a.signal.on);
+  const ST = { on: "on", off: "off", na: "na" };
+  function assetRow(x) {
+    const a = x.st, tags = [];
+    if (a.pending) tags.push(h("span", { class: "plan" }, "Waiting for prices"));
+    else if (a.stale) tags.push(h("span", { class: "pri" }, "Old price"));
+    if (sigOn(a)) tags.push(h("span", { class: "plan" }, "Buy signal on"));
+    else if (a.signal && a.signal.rules_on) tags.push(h("span", { class: "dimtag" }, `${a.signal.rules_on} of ${a.signal.need} rules`));
+    const r = h("div", { class: "row eqrow", tabindex: "-1", "data-ref": a.ref },
+      h("div", {}, h("div", { class: "t" }, h("span", { class: "tk" }, a.symbol), " ", h("span", { class: "nm" }, a.name || "")),
+        tags.length ? h("div", { class: "m" }, ...tags) : null),
+      h("div", { class: "eqr" }, h("span", { class: "nums" },
+        h("span", { class: "px", title: a.price_date ? `Close ${a.price_date}` : "" }, money(a.price, "INR")),
+        tip(move(a.chg_pct, 1), T1D), tip(move(a.chg_1m_pct, 1), T1M, "c1m"), tip(move(a.chg_1y_pct, 1), "1Y: vs the close 1 year ago"))));
+    items.push(x);
+    r.onclick = () => select(x);
+    if (sel && sel.ref === x.ref) r.classList.add("sel");
+    return r;
+  }
+  function assetsBox(D) {
+    const box = $("#alist"), keep = box.scrollTop;
+    box.replaceChildren();
+    const A = D.A;
+    $("#alegend").replaceChildren(A ? `A buy signal is on when ${A.need_rules} of an asset's price rules are on. Pick an asset for its chart and rules.` : "");
+    let last = null;
+    D.assets.forEach((a, i) => {
+      if (a.group !== last) {
+        last = a.group;
+        box.append(h("div", { class: "grp eqgrp", id: i === 0 ? "g-assets" : null },
+          h("span", { class: "gl" }, a.group || "Assets"),
+          i === 0 ? h("span", { class: "cols" }, h("span", {}, "Price ₹"), h("span", { title: T1D }, "1D"), h("span", { title: T1M, class: "c1m" }, "1M"), h("span", {}, "1Y")) : null));
+      }
+      box.append(assetRow({ st: a, m: { currency: "INR" }, key: "assets", ref: a.ref, asset: true }));
+    });
+    if (!D.assets.length) box.append(h("div", { class: "empty" }, "No assets yet."));
+    const n = D.assets.filter(sigOn).length;
+    $("#n-assets").textContent = D.assets.length ? (n ? `${n} buy ${n === 1 ? "signal" : "signals"} on` : `${D.assets.length} watched`) : "";
+    box.scrollTop = keep;
+    box.onscroll = () => { spyBox = "alist"; spy(box); };
+  }
+  /* the year's closes (line) with the 200-day average (dashed); numbers only, so it blurs nothing */
+  function assetChart(a) {
+    const ys = arr(a.closes).filter(isNum), ma = arr(a.ma_series);
+    if (ys.length < 5) return null;
+    const NS = "http://www.w3.org/2000/svg", W = 600, H = 170, P = 6;
+    const vals = ys.concat(ma.filter(isNum));
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+    const X = (i) => (P + (i / (ys.length - 1)) * (W - 2 * P)).toFixed(1), Y = (v) => (H - P - ((v - lo) / span) * (H - 2 * P)).toFixed(1);
+    const el = (n, at) => { const e = document.createElementNS(NS, n); for (const k in at) e.setAttribute(k, at[k]); return e; };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "achart", preserveAspectRatio: "none", role: "img",
+      "aria-label": `${a.name}: closing price for a year with its ${(a.rules.find((r) => r.id === "trend") || {}).label || "200-day average"}` });
+    svg.append(el("polyline", { points: ys.map((v, i) => `${X(i)},${Y(v)}`).join(" "), class: "pl", fill: "none", "vector-effect": "non-scaling-stroke" }));
+    let seg = [];
+    const flush = () => { if (seg.length > 1) svg.append(el("polyline", { points: seg.join(" "), class: "ml", fill: "none", "vector-effect": "non-scaling-stroke" })); seg = []; };
+    ma.forEach((v, i) => (isNum(v) ? seg.push(`${X(i)},${Y(v)}`) : flush()));
+    flush();
+    return h("figure", { class: "afig" }, svg,
+      h("figcaption", { class: "cite" }, h("span", {}, `${fmtDay(String(a.from).slice(0, 10))} to ${fmtDay(String(a.to).slice(0, 10))}`),
+        h("span", {}, "solid: close · dashed: ", String((a.rules.find((r) => r.id === "trend") || {}).label || "").replace(/^Under the /, "")),
+        h("span", {}, `${money(lo, "INR")} to ${money(hi, "INR")}`)));
+  }
+  function researchBlock(a) {
+    const R = a.research;
+    if (!sigOn(a)) return null;
+    const sec = h("div", { class: "vsec" }, h("h4", {}, "What trusted research says"));
+    if (!R) { sec.append(h("p", { class: "dim" }, "Not read yet. It is read once when the signal turns on.")); return sec; }
+    if (R.skipped) { sec.append(h("p", { class: "dim" }, `Research skipped: ${R.skipped}.`)); return sec; }
+    if (!R.summary) { sec.append(h("p", { class: "dim" }, R.note || "No trusted source found.")); return sec; }
+    const word = { agree: "Agrees with the signal", disagree: "Disagrees with the signal", mixed: "Mixed" }[R.verdict] || R.verdict;
+    sec.append(h("div", { class: "vs" }, h("span", { class: "stance " + (R.verdict === "disagree" ? "warn" : R.verdict === "agree" ? "add" : "") }, word),
+        h("span", { class: "cite" }, "read ", when(R.at))),
+      h("p", { class: "tx" }, R.summary),
+      R.reasoning ? h("p", { class: "tx dim" }, "Reasoning: ", R.reasoning) : null,
+      arr(R.drivers).length ? h("ul", { class: "pts" }, ...arr(R.drivers).map((q) => h("li", {}, h("b", {}, q.name + ": "), q.reading + " ", ext(q.url, "›")))) : null,
+      arr(R.news).length ? h("ul", { class: "pts" }, ...arr(R.news).map((q) => h("li", {}, q.date ? h("span", { class: "cite" }, dayOf(q.date) + " ") : null, ext(q.url, q.headline + " ›")))) : null,
+      h("ul", { class: "pts" }, ...arr(R.sources).map((q) => h("li", {}, ext(q.url, (q.name || "Source") + " ›"),
+        q.date ? h("span", { class: "cite" }, ", ", dayOf(q.date)) : null))));
+    return sec;
+  }
+  function assetDetail(x) {
+    const a = x.st, wrap = h("div", { class: "eqd" }, h("h2", { class: "d-h" }, a.name || a.symbol),
+      h("p", { class: "d-sub" }, [a.symbol, a.group, "NSE"].filter(Boolean).join(" · "), a.price_date ? ` · close ${dayOf(a.price_date)}` : ""));
+    if (a.pending) return (wrap.append(h("p", { class: "dim" }, "Waiting for the first price check.")), wrap);
+    wrap.append(h("div", { class: "eqpx" }, h("span", { class: "big" }, money(a.price, "INR")),
+      h("span", { class: "chg", title: T1D }, h("i", {}, "1D"), move(a.chg_pct)),
+      h("span", { class: "chg", title: T1M }, h("i", {}, "1M"), move(a.chg_1m_pct)),
+      h("span", { class: "chg" }, h("i", {}, "1Y"), move(a.chg_1y_pct)),
+      a.stale ? h("span", { class: "pri" }, "Old price") : null));
+    const ch = assetChart(a);
+    if (ch) wrap.append(ch);
+    const sg = a.signal || {};
+    const blk = h("section", { class: "eqview", "aria-label": "Buy signal" },
+      h("div", { class: "vh" }, h("h3", {}, "Buy signal"), h("span", { class: "nb" }, "Decision support, not advice")),
+      h("div", { class: "vs" }, h("span", { class: "stance " + (sg.on ? "add" : "") }, sg.on ? "On" : "Off"),
+        h("span", { class: "cite" }, sg.on ? `${sg.rules_on} of ${sg.of} rules${sg.since ? ", since " + when(sg.since) : ""}${sg.held ? ", rules slipping" : ""}`
+          : `${sg.rules_on || 0} of ${sg.of || 0} rules on, ${sg.need} needed`)),
+      h("ul", { class: "arules" }, ...arr(a.rules).map((r) => h("li", { class: "ar " + (ST[r.state] || "na") },
+        h("span", { class: "dot", title: r.state === "on" ? "On" : r.state === "off" ? "Off" : "Not available" }),
+        h("span", { class: "rl" }, h("b", {}, r.label), h("span", { class: "tx" }, r.reason))))));
+    const rb = researchBlock(a);
+    if (rb) blk.append(rb);
+    wrap.append(blk);
+    if (a.kind === "reit" && D_A && D_A.bond_note) wrap.append(h("p", { class: "cite" }, D_A.bond_note));
+    wrap.append(h("div", { class: "r52row" }, h("i", {}, "52 weeks"), h("span", { class: "rng" }, ...range52({ range52: { low: a.low52, high: a.high52 }, now: { price: a.price } }, "INR"))));
+    return wrap;
+  }
+  let D_A = null;
 
   /* ---------------- News and briefs box ---------------- */
   function newsBox(D) {
@@ -365,6 +478,7 @@
         h("div", { class: "cite" }, ext(x.url, (x.title || "Source") + " ›")))))];
   }
   function detail(x) {
+    if (x.asset) return assetDetail(x);
     const s = fx(x.st), m = x.m, c = m.currency, T = s.thesis || null, own = owner();
     const brief = m.brief || {}, micro = arr(brief.micro).find((y) => y && y.symbol === s.symbol);
     const ao = asOf(s);
@@ -429,7 +543,14 @@
       const ed = h("button", { type: "button", class: "btn", title: "Change your price, quantity, target or thesis for this stock" }, "Edit my position and thesis");
       ed.onclick = () => openAdd({ ref: s.ref, stock: s.symbol, market: x.key, name: s.name });
       acts.append(ed);
+      for (const [k, label, tt] of [["buy", "Buy more", "Record shares you bought: the quantity goes up and your average price is worked out"],
+        ["sell", "Sell some", "Record shares you sold: the quantity goes down, your average price stays"],
+        ["remove", "Remove", "Take this stock off your list (its thesis is kept under Removed)"]])
+        acts.append(h("button", { type: "button", class: "btn" + (k === "remove" ? " warnbtn" : ""), "data-ctl": k, title: tt,
+          "aria-expanded": String(!!ctl && ctl.ref === s.ref && ctl.kind === k) }, label));
+      acts.querySelectorAll("[data-ctl]").forEach((b) => b.onclick = () => openCtl(x, b.dataset.ctl));
       wrap.append(acts);
+      wrap.append(ctlPanel(x));
       const nt = h("div", { class: "note" }, h("label", { for: "note-in" }, "Note"),
         h("textarea", { id: "note-in", rows: "1", placeholder: "Add a note" }),
         h("div", { class: "hint" }, "The agent reads this."));
@@ -680,6 +801,169 @@
   }
   $("#addbtn").onclick = () => (adding && adding.ref === "stock:new" ? (closeAdd(), render()) : openAdd());
 
+  /* ---------------- stock controls (owner only, OWNER_ACTIONS.md section 12, 2026-12-13) ----------------
+     Buy more / Sell some (action position) and Remove (removestock) on a stock's panel; "Add back" (restorestock) in the
+     folded Removed list. These edit his tracking records only: no money moves anywhere. On the site the PC applies the
+     change a few seconds later: the page says "Waiting for the PC" and reads the answer from the next state (`results`,
+     matched by a one-off `req`). Three reads at most, plus the live push. The remove form is the one confirm. */
+  let ctl = null;                                         // the open form: {ref, kind: buy|sell|remove, step, vals}
+  const waits = new Map();                                // req -> {ref, action, at, late}
+  let stkMsg = null, stkT = [];                           // the last answer: {ref, text, kind: ok|err|wait}
+  const waitingFor = (ref) => [...waits.values()].some((w) => w.ref === ref);
+  const istToday = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  const heldOf = (s) => (s.position && isNum(s.position.qty) ? s.position.qty : null);
+  const fmtQty = (n) => Number(n).toLocaleString("en-IN", { maximumFractionDigits: 4 });
+  function openCtl(x, kind) {
+    const same = ctl && ctl.ref === x.st.ref && ctl.kind === kind;
+    ctl = same ? null : { ref: x.st.ref, kind, step: "form", vals: { date: istToday() } };
+    if (stkMsg && stkMsg.ref === x.st.ref && stkMsg.kind !== "wait") stkMsg = null;
+    render();
+    const f = document.querySelector(".eqctl input"); if (f && ctl) f.focus({ preventScroll: true });
+  }
+  function ctlPanel(x) {
+    const s = x.st, box = h("div", { class: "eqctl", "data-ref": s.ref });
+    const w = [...waits.values()].find((y) => y.ref === s.ref);
+    if (w) { box.append(h("p", { class: "addmsg wait", role: "status" }, w.late ? "Still waiting for the PC. It is queued and applies once the PC picks it up." : "Waiting for the PC. It applies in a few seconds.")); return box; }
+    if (stkMsg && stkMsg.ref === s.ref) box.append(h("p", { class: "addmsg " + stkMsg.kind, role: "status" }, stkMsg.text));
+    if (!ctl || ctl.ref !== s.ref) return box;
+    box.append(ctlForm(x));
+    return box;
+  }
+  function ctlForm(x) {
+    const s = x.st, c = x.m.currency, k = ctl.kind, held = heldOf(s), v = ctl.vals;
+    const inp = (name, label, ph, type = "number") => field(label, h("input", { name, type, value: v[name] || "", placeholder: ph || "",
+      ...(type === "number" ? { inputmode: "decimal", min: "0", step: "any" } : { max: istToday() }),
+      oninput: (e) => { v[name] = e.target.value; } }));
+    const err = h("p", { class: "addmsg err", role: "alert", id: "ctlerr" });
+    const f = h("form", { class: "eqform ctlform", novalidate: "", autocomplete: "off" });
+    const cancel = h("button", { type: "button", class: "btn", "data-x": "1" }, "Cancel");
+    cancel.onclick = () => { ctl = null; render(); };
+    if (k === "remove") {
+      f.append(h("h3", { class: "ctlh" }, `Remove ${s.symbol} from your list?`),
+        h("p", { class: "d-sub" }, "No more pings or digests, and it leaves this page. Its thesis is kept under Removed, so you can add it back. Nothing is sold or ordered."),
+        h("div", { class: "fgrid" }, inp("sell_price", "Sold at (optional)", "price per share"), inp("sell_date", "Sold on (optional)", "", "date")),
+        err, h("div", { class: "acts" }, h("button", { type: "submit", class: "btn primary warnbtn", "data-go": "1" }, "Remove"), cancel));
+      f.onsubmit = (e) => { e.preventDefault(); submitCtl(x, null); };
+      return f;
+    }
+    if (k === "sell" && held == null) {
+      f.append(h("h3", { class: "ctlh" }, "Sell some"), h("p", { class: "addmsg err" }, `No quantity is recorded for ${s.symbol}, so I can't sell some of it. Use "Edit my position and thesis" to enter how many you hold first.`), h("div", { class: "acts" }, cancel));
+      return f;
+    }
+    if (ctl.step === "decide") {
+      const keep = h("button", { type: "button", class: "btn primary", "data-keep": "1" }, "Keep it as a watch"),
+        drop = h("button", { type: "button", class: "btn warnbtn", "data-drop": "1" }, "Remove it too"),
+        back = h("button", { type: "button", class: "btn", "data-back": "1" }, "Back");
+      keep.onclick = () => submitCtl(x, false); drop.onclick = () => submitCtl(x, true);
+      back.onclick = () => { ctl.step = "form"; render(); };
+      f.append(h("h3", { class: "ctlh" }, `That is all of your ${s.symbol}`),
+        h("p", { class: "d-sub" }, "Keep it on your list as a watch with no quantity, or remove it from your list too (its thesis is kept under Removed)?"),
+        h("div", { class: "acts" }, keep, drop, back));
+      return f;
+    }
+    f.append(h("h3", { class: "ctlh" }, k === "buy" ? `Buy more ${s.symbol}` : `Sell some ${s.symbol}`),
+      h("p", { class: "d-sub" }, k === "buy"
+        ? "Record shares you bought. The quantity goes up and your average buy price is worked out from both."
+        : `Record shares you sold. The quantity goes down; your average buy price stays.${held != null ? ` You hold ${fmtQty(held)}.` : ""}`),
+      h("div", { class: "fgrid" }, inp("qty", "Quantity", "shares"), inp("price", `${k === "buy" ? "Bought" : "Sold"} at (${cur(c) || "price"})`, "price per share"),
+        inp("date", k === "buy" ? "Bought on" : "Sold on", "", "date")),
+      err, h("div", { class: "acts" }, h("button", { type: "submit", class: "btn primary", "data-go": "1" }, k === "buy" ? "Add to my position" : "Record the sale"), cancel));
+    f.onsubmit = (e) => { e.preventDefault(); submitCtl(x, null); };
+    return f;
+  }
+  function ctlArgs(x) {
+    const k = ctl.kind, v = ctl.vals, bad = [], a = {};
+    const num = (n, label, need) => {
+      const t = String(v[n] || "").trim();
+      if (!t) { if (need) bad.push(`${label} is needed`); return; }
+      const y = Number(t.replace(/,/g, ""));
+      if (!Number.isFinite(y) || y <= 0 || y >= 1e9) bad.push(`${label} must be a positive number`); else a[n] = y;
+    };
+    const day = (n, label, need) => {
+      const d = String(v[n] || "").trim();
+      if (!d) { if (need) bad.push(`${label} is needed`); return; }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d + "T12:00:00Z")) && d >= "1950-01-01" && d <= new Date(Date.now() + 5.5 * 3600e3 + 864e5).toISOString().slice(0, 10)) a[n] = d;
+      else bad.push(`${label} must be a real date, not in the future`);
+    };
+    if (k === "remove") { num("sell_price", "Sold at", false); day("sell_date", "Sold on", false); }
+    else { a.op = k; num("qty", "Quantity", true); num("price", k === "buy" ? "Bought at" : "Sold at", true); day("date", k === "buy" ? "Bought on" : "Sold on", true); }
+    return bad.length ? bad.join(". ") + "." : a;
+  }
+  function submitCtl(x, remove) {
+    if (!ctl) return;
+    const a = ctlArgs(x), e = document.querySelector("#ctlerr");
+    if (typeof a === "string") { if (e) e.textContent = a; return; }
+    const held = heldOf(x.st);
+    if (ctl.kind === "sell") {
+      if (held != null && a.qty > held + 1e-9) { if (e) e.textContent = `You hold ${fmtQty(held)}; you can't sell ${fmtQty(a.qty)}.`; return; }
+      if (held != null && Math.abs(a.qty - held) < 1e-9) {
+        if (remove == null) { ctl.step = "decide"; render(); return; }          // asks once: keep as a watch or remove it too
+        if (remove) a.remove = true;
+      }
+    }
+    sendStk(x.st.ref, ctl.kind === "remove" ? "removestock" : "position", a, x.st.name || x.st.symbol);
+  }
+  async function sendStk(ref, action, args, name) {
+    const req = rnd();
+    const body = { agent: AGENT, ref, action, args: Object.assign({}, args, { req, title: String(name).slice(0, 160) }) };
+    stkMsg = { ref, text: "Sending…", kind: "wait" };
+    document.querySelectorAll(".eqctl button, .eqremoved button").forEach((b) => { b.disabled = true; });
+    let r = null, j = {};
+    try {
+      r = await fetch("/api/owner/act", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin",
+        cache: "no-store", body: JSON.stringify(body) });
+      j = await r.json().catch(() => ({}));
+    } catch (_) { /* offline */ }
+    if (!r) { stkMsg = { ref, text: "Couldn't reach the agent. Check the connection and try again.", kind: "err" }; return render(); }
+    if (CLOUD && r.ok && j.queued) {                      // the site: the PC applies it, the answer comes with the next state
+      waits.set(req, { ref, action, at: Date.now(), late: false });
+      stkMsg = null; ctl = null;
+      stkT.forEach(clearTimeout);
+      stkT = [8000, 20000, 45000].map((ms) => setTimeout(load, ms));
+      stkT.push(setTimeout(() => { const w = waits.get(req); if (w) { w.late = true; render(); } }, 180000));
+      return render();
+    }
+    if (r.status === 401) stkMsg = { ref, text: "Sign in again, then try again.", kind: "err" };
+    else if (r.status === 429) stkMsg = { ref, text: "Too many changes this hour; wait a bit.", kind: "err" };
+    else return finishStk(ref, r.ok && j.ok !== false, j.detail || j.error);
+    render();
+  }
+  function finishStk(ref, ok, detail) {
+    stkMsg = { ref, text: detail || (ok ? "Done." : "Couldn't do that. Try again."), kind: ok ? "ok" : "err" };
+    if (ok) { ctl = null; toast(stkMsg.text, false); setTimeout(load, CLOUD ? 0 : 400); }
+    render();
+  }
+  function checkStk() {                                   // the site: answers of queued changes arrive in `results`
+    if (!waits.size || !S) return;
+    for (const [req, w] of [...waits]) {
+      const got = arr(S.results).find((y) => y && y.req === req);
+      if (!got) continue;
+      waits.delete(req);
+      finishStk(w.ref, !!got.ok, got.detail);
+    }
+    if (!waits.size) { stkT.forEach(clearTimeout); stkT = []; }
+  }
+  function removedBox() {                                 // the folded "Removed" list: owner only, never for a visitor
+    const box = $("#removedbox"), list = owner() ? arr(S.removed).filter((r) => r && r.symbol) : [];
+    box.hidden = !list.length && !waits.size;
+    if (box.hidden) return box.replaceChildren();
+    const open = box.open;
+    box.replaceChildren(h("summary", { class: "boxh" }, `Removed `, h("span", {}, list.length ? String(list.length) : "")),
+      h("p", { class: "eqlegend" }, "Off your list: no pings, no digest. Add back keeps the thesis you had."),
+      h("div", { class: "list" }, ...list.map((r) => {
+        const w = [...waits.values()].find((y) => y.ref === r.ref);
+        const add = h("button", { type: "button", class: "btn", "data-restore": r.symbol, disabled: w ? "" : null }, "Add back");
+        add.onclick = () => sendStk(r.ref, "restorestock", {}, r.name || r.symbol).then(() => {});
+        return h("div", { class: "row eqrow remrow" },
+          h("div", {}, h("div", { class: "t" }, h("span", { class: "tk" }, r.symbol), " ", h("span", { class: "nm" }, r.name || "")),
+            h("div", { class: "pv" }, [r.market === "us" ? "US" : r.market === "india" ? "India" : "", r.removed ? `removed ${fmtDay(r.removed)}` : ""].filter(Boolean).join(" · ")),
+            w ? h("p", { class: "addmsg wait" }, w.late ? "Still waiting for the PC. It is queued." : "Waiting for the PC")
+              : stkMsg && stkMsg.ref === r.ref ? h("p", { class: "addmsg " + stkMsg.kind }, stkMsg.text) : null),
+          h("div", { class: "eqr" }, add));
+      })));
+    box.open = open;
+  }
+
   /* ---------------- keyboard ---------------- */
   document.addEventListener("keydown", (e) => {
     if (e.target.closest("textarea, input, select") || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -707,12 +991,14 @@
   let stale = false;                                      // a state arrived while he was typing a note: draw it after
   function render() {
     if (!S) return;
-    if (document.activeElement && document.activeElement.id === "note-in") { stale = true; return; }
+    if (document.activeElement && (document.activeElement.id === "note-in" || (document.activeElement.closest && document.activeElement.closest(".eqctl")))
+      && document.activeElement.matches("textarea, input")) { stale = true; return; }
     stale = false;
     document.documentElement.classList.toggle("eq-owner", owner());
     const D = model(S);
     items = [];
-    header(D); holdings(D); newsBox(D);
+    D_A = D.A;
+    header(D); holdings(D); removedBox(); assetsBox(D); newsBox(D);
     const box = document.getElementById(spyBox); if (box) spy(box);
     $("#addbtn").hidden = !owner();
     if (adding && !owner()) closeAdd();
@@ -733,7 +1019,7 @@
         const s = stocks.find((y) => y.ref === ref);
         if (!s || Date.now() - o.at > 120000 || Object.entries(o.fx).every(([k, v]) => !!s[k] === v)) over.delete(ref);
       }
-      S = st; render(); checkWait(); fromHash();
+      S = st; render(); checkWait(); checkStk(); fromHash();
     } catch (_) {
       if (!S) {
         $("#sum").textContent = CLOUD ? "Waiting for the first price check from the PC." : "Can't reach the Equity agent right now.";
@@ -746,14 +1032,14 @@
      digest: the page shows as usual, no error. A visitor who is not signed in gets the same blurred page. */
   let hashDone = "";
   function hashTarget() {
-    const m = /^#(digest|stock)-(.+)$/.exec(location.hash || "");
+    const m = /^#(digest|stock|asset)-(.+)$/.exec(location.hash || "");
     if (!m) return null;
     try { return { part: m[1], sym: decodeURIComponent(m[2]) }; } catch (_) { return null; }
   }
   function fromHash() {
     const t = hashTarget();
     if (!t || hashDone === location.hash || !items.length) return;
-    const it = items.find((x) => x.st && x.st.symbol === t.sym);
+    const it = items.find((x) => x.st && x.st.symbol === t.sym && (t.part === "asset") === !!x.asset);
     if (!it) return;
     hashDone = location.hash;
     if (t.part === "digest") folds.digest = true;

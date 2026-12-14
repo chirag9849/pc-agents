@@ -78,6 +78,15 @@ restated price move (`NEWS_RULE` in core.py).
   `thesis` value). No analyst consensus is fetched (Yahoo's quoteSummary needs a crumb): "what research says" fills
   from headlines that name a broker, as for every stock.
 
+## Remove a stock, buy more, sell some (2026-12-13, owner: "why is there no delete button ... add and subtract positions and stocks entirely")
+- Actions `removestock`, `restorestock` and `position` {op: buy|sell, qty, price, date, remove?} on `stock:<TICKER>`
+  (contract: `_shared/OWNER_ACTIONS.md` section 12; code `core.stock_act`, tests `tests/test_stock_controls.py`). Tracking
+  records only: no money moves. A removed stock is archived (config.json `removed`, with its thesis), not deleted, and
+  can be added back from the page's folded "Removed" list. Buy = weighted average; sell = quantity down, average
+  unchanged, sales kept in `position.sales`; selling all keeps a watch (qty 0) unless he also removes it; selling more
+  than held, or with no quantity recorded, is refused. /api/state gains `removed` and `results` (owner only: the site
+  drops both for visitors).
+
 ## Big news and big moves (2026-11-23, owner: "Jensen Huang returned, stock went up 30%. I didn't get a news for that.")
 - Cause: the free "same story" copy (`same_story`, word overlap) matched "Nvidia reinstates Jensen Huang as CEO" to an
   old "NVIDIA Stock Falls 3.3% Following Analyst Downgrade" through a chain of look-alikes that shared only "nvidia",
@@ -148,3 +157,14 @@ with one config key.
   against today's price (line). Visitors see all of it blurred (a design rule; `test_digest.Visitors`).
 - Tests: `tests/test_digest.py` (slots, reasons, pings, research links, the web-search pause/resume and cost,
   review, mutes, redaction). Not run live: no paid call was made.
+
+
+## Assets section (2026-12-13, owner: "commodities or assets ... the right time to buy gold, these REITs ... alternate ideas")
+India only; code `equity/assets.py`, state `state["assets"]` (file `data/assets.json`), page box "Assets" (`#asset-<SYMBOL>` from a ping).
+- **Assets** (config.json "assets" `list`, he can edit): GOLDBEES, SILVERBEES, REITs EMBASSY, MINDSPACE, BIRET, NXST, Nifty 50 (^NSEI), Nifty 200 Momentum 30 (MOM30IETF.NS, MOMENTUM.NS if it has no series). Prices: `core.chart(sym, "2y", events=True)`, at most hourly.
+- **Rules** (each on / off / not available, one line with its numbers): under the 200-day average; fall from the 52-week closing high (gold 10, silver 15, REITs 8, indices 8, momentum 10 %); gold-silver ratio (COMEX GC=F / SI=F; silver at 80 or more, gold at 65 or less); REIT yield (12 months of distributions from Yahoo / price) minus the 10-year government bond yield, on at -0.5 points or more (3+ payouts needed). Signal ON = 2 rules on (`need_rules`); OFF only after 3 days short (`off_days`).
+- **10-year yield**: Trading Economics' public India page (a sentence with the yield and date; last good reading kept 7 days). No fresh reading: the REIT yield shows alone and its rule is off, said on the card. Not usable: DBnomics OECD (ends 2024), Stooq, FRED, CCIL, Investing.
+- **Ping**: one when a signal turns on (hub, a design rule mutes honoured, link `#asset-<SYMBOL>`); none while it stays on; first run pings nothing.
+- **Research** (paid, 2026-12-13): when a signal turns on, once per asset per 7 days, ONE `claudekit.request(web_search=3 + 2 per extra asset, at most 8)` as agent `equity_assets`, Haiku 5.5, for every asset that needs a read in that run. It asks for the fundamental case (drivers per kind, latest dated news, a short chain of reasoning, a view), not the chart. The search is limited to the trusted sites (`allowed_domains`). Cap US$2 a month (`caps.json` or config `research.cap_usd`, whichever is smaller, plus a US$0.08 estimate for one asset and half of that more for each extra, checked before the call). Answer per asset: agree / disagree / mixed / unclear, summary, reasoning, drivers, news, sources. Only pages the searches returned on that kind's trusted list (`assets.TRUSTED_BY_KIND`, editable per kind in config `research.trusted`) are kept; a driver or news item with no such page is dropped. Over the cap: "research skipped: monthly cap".
+- **Site**: visitors see prices, rules, verdicts and source links; the research summary is blurred (`redact._asset_leaf`).
+- Tests: `tests/test_assets.py` (fake prices, clock, Claude, hub). Not run live.

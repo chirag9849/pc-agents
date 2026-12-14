@@ -6,7 +6,9 @@ GET /api/health           {ok, uptime_s, last_cycle, last_error, feeds: {yahoo, 
 POST /api/trigger         run a refresh now
 POST /api/owner/act       {ref, action, args}: mutestock / unmutestock / review on stock:<TICKER>, plus done / snooze /
                           mute / unmute / note on stock and ping refs (a design rule, _shared/OWNER_ACTIONS.md);
-                          addstock on stock:new (or stock:<TICKER>): the owner's "+ Add stock" form (core.add_stock)"""
+                          addstock on stock:new (or stock:<TICKER>): the owner's "+ Add stock" form (core.add_stock);
+                          removestock / restorestock / position on stock:<TICKER>: remove a stock (kept in an archive),
+                          add it back, buy more / sell some (core.stock_act)"""
 from __future__ import annotations
 
 import json
@@ -173,7 +175,7 @@ class H(BaseHTTPRequestHandler):
 
 # ---- owner actions (a design rule, _shared/OWNER_ACTIONS.md §4) ----------------------------------------------------
 # Marks only: nothing here trades, orders or messages anyone. Decision support, not advice.
-PING_FAMILIES = ("stock-news:", "agent:equity:", "equity:")
+PING_FAMILIES = ("stock-news:", "agent:equity:", "equity:", "asset:")
 
 
 def _stocks() -> dict:
@@ -194,9 +196,24 @@ def add_stock(ref: str, args: dict, from_page: bool = False) -> tuple[int, dict]
     return code, out
 
 
+def stock_act(ref: str, action: str, args: dict, from_page: bool = False) -> tuple[int, dict]:
+    """removestock / restorestock / position (the owner's stock controls): core.stock_act edits config.json and
+    theses.json under the refresh lock. A restored stock gets a refresh so its prices fill in. Like addstock, the PC
+    page writes the one ledger ack line itself; on the website path the publisher writes it from this answer."""
+    code, out = core.stock_act(action, ref, args, core.now())
+    if code == 200 and out.get("outcome") == "restored":
+        threading.Thread(target=_safe_refresh, daemon=True, name="addstock-refresh").start()
+    if code == 200 and from_page:
+        ledger.record("equity", "ack", out.get("title") or ref, "From the Equity page; " + out.get("detail", ""),
+                      channels=(), outcome=out.get("outcome"), ref=ref)
+    return code, out
+
+
 def owner_act(ref: str, action: str, args: dict, from_page: bool = False) -> tuple[int, dict] | None:
     agentlive = core.agentlive
     t = core.now()
+    if action in core.STOCK_ACT_KEYS:
+        return stock_act(ref, action, args, from_page)
     if action == "addstock" and (ref == "stock:new" or ref.startswith("stock:")):
         return add_stock(ref, args, from_page)
     stocks = _stocks()

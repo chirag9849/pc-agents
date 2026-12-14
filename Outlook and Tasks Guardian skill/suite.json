@@ -38,7 +38,7 @@
     }
   ],
   "at_sign_in": true,
-  "default_on": true,
+  "default_on": false,
   "needs": [],
   "platforms": [
     "windows"

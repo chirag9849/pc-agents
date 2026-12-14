@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import sys
 import threading
 from dataclasses import dataclass, field
@@ -56,7 +57,8 @@ PRICE = {
     "claude-sonnet-5": (2.0, 10.0, 0.20, 2.5),
 }
 HAIKU_LONG = (0.50, 2.50, 0.05, 0.625)             # Haiku 5.5 prompts over 100K tokens
-DEFAULT_CAPS = {"equity": 2.5, "guardian": 2.0, "placement": 0.5, "academic": 0.5}
+DEFAULT_CAPS = {"equity": 2.5, "guardian": 2.0, "placement": 0.5, "academic": 0.5,
+                "equity_assets": 2.0}      # 2026-12-13: the Assets research reads (Equity), a hard US$2 a month of their own
 DROP_AT, SKIP_AT = 0.8, 1.0
 # A design rule (2026-11-28): one monthly limit in rupees for ALL agents together ("_budget_inr" in caps.json).
 # warn: one heads-up ping and Opus runs on Sonnet; optional: non-essential calls stop; routine: every call
@@ -412,9 +414,28 @@ SEARCH_NEW = ("claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opu
               "claude-sonnet-4-6", "claude-fable", "claude-mythos")
 
 
-def search_tool(model: str, max_uses: int) -> dict:
+_UNREACHABLE: set[str] = set()   # sites the search API said it cannot read (a 400 names them); dropped from later calls
+
+
+def refused_domains(message: str) -> list[str]:
+    """The sites a 400 names as 'not accessible to our user agent: [...]' (13 Dec 2026), else []."""
+    import ast
+    m = re.search(r"not accessible to our user agent:\s*(\[[^\]]*\])", message or "")
+    if not m:
+        return []
+    try:
+        got = ast.literal_eval(m.group(1))
+    except (ValueError, SyntaxError):
+        return []
+    return [str(d).strip().lower() for d in got if str(d).strip()]
+
+
+def search_tool(model: str, max_uses: int, allowed_domains=None) -> dict:
     kind = "web_search_20260209" if model.startswith(SEARCH_NEW) else "web_search_20250305"
-    return {"type": kind, "name": "web_search", "max_uses": max(1, int(max_uses))}
+    tool = {"type": kind, "name": "web_search", "max_uses": max(1, int(max_uses))}
+    if allowed_domains:                                 # 2026-12-13: the search only returns pages from these sites
+        tool["allowed_domains"] = list(allowed_domains)
+    return tool
 
 
 def _answer_text(blocks: list) -> str:
@@ -440,7 +461,8 @@ def _sources(blocks: list) -> list:
 def request(agent: str, call: str, system: str, user: str, schema: dict | None = None, *,
             model: str | None = None, max_tokens: int = 3000, effort: str | None = "low",
             cache_prefix=None, essential: bool = True, stream: bool = False,
-            timeout: float | None = None, max_retries: int | None = None, web_search: int = 0) -> Reply:
+            timeout: float | None = None, max_retries: int | None = None, web_search: int = 0,
+            allowed_domains=None) -> Reply:
     rep = Reply()
     if web_search and schema:
         rep.error = "web_search answers are text: no schema"
@@ -483,21 +505,28 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
     if oc:
         kw["output_config"] = oc
     if web_search:
-        kw["tools"] = [search_tool(use, web_search)]
+        kw["tools"] = [search_tool(use, web_search, allowed_domains)]
     if use.startswith("claude-opus"):
         kw.update(betas=[FALLBACK_BETA], fallbacks="default")
     tries = 2 if use == HAIKU else 1                    # Haiku: once more on Haiku, then skip
-    for attempt in range(tries):
+    if allowed_domains:
+        allowed_domains = [d for d in allowed_domains if d.lower() not in _UNREACHABLE]
+        if not allowed_domains:                         # never fall back to the open web
+            rep.error = "no reachable trusted site"
+            log.warning("claude (%s %s): %s", agent, call, rep.error)
+            return rep
+    attempt, domain_retry = 0, False
+    while attempt < tries:
         try:
             blocks: list = []
             if web_search:
-                kw["tools"] = [search_tool(use, web_search)]
+                kw["tools"] = [search_tool(use, web_search, allowed_domains)]
             for turn in range(4 if web_search else 1):  # web search: a paused turn is resumed, at most 3 times
                 if turn:
                     left = web_search - rep.searches    # the call's search limit holds across resumes (F2, 4 Dec)
                     if left <= 0:
                         break
-                    kw["tools"] = [search_tool(use, left)]
+                    kw["tools"] = [search_tool(use, left, allowed_domains)]
                     kw["messages"] = [{"role": "user", "content": user}, {"role": "assistant", "content": blocks}]
                 if stream:
                     with cl.beta.messages.stream(**kw) as st:
@@ -543,6 +572,16 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
             rep.error = "rate limited"
         except anthropic.APIStatusError as e:
             rep.error = f"API {e.status_code}: {str(e)[:160]}"
+            gone = refused_domains(str(e)) if (allowed_domains and e.status_code == 400) else []
+            if gone and not domain_retry and not rep.searches:   # a 400 costs nothing: drop those sites, try once more
+                _UNREACHABLE.update(gone)
+                allowed_domains = [d for d in allowed_domains if d.lower() not in _UNREACHABLE]
+                log.warning("claude (%s %s): the search cannot read %d site(s), left out: %s",
+                            agent, call, len(gone), ", ".join(sorted(gone)))
+                if allowed_domains:
+                    domain_retry = True
+                    continue
+                rep.error = "no reachable trusted site"
         except anthropic.APIConnectionError:
             rep.error = "no connection"
         except (json.JSONDecodeError, IndexError):
@@ -552,6 +591,7 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
         log.warning("claude (%s %s, %s): %s", agent, call, use, rep.error)
         if web_search and rep.searches:             # never search again for an attempt that already searched (F2)
             break
+        attempt += 1
     if rep.usd > 0:                                     # paid for, and no answer came back
         _flow_tick("empty", agent, call)
     return rep

@@ -25,3 +25,18 @@ def present_agents() -> dict:
         except (OSError, ValueError):
             continue
     return {aid: m for aid, m in ledger.AGENTS.items() if m.get("num") in nums}
+
+
+# Agents taken off the homepage and the site (design note: "remove Placement Intelligence completely from my
+# website, but keep the skill"). They still run and the supervisor still watches them; they are only not shown.
+HIDDEN = frozenset({"placement"})
+
+# Agents the owner switched off on purpose (2026-11-27; design note: "Placement and Academic stay off";
+# 2026-12-13: "old academic down alert should be hidden"). No "is down" alert is opened for them, an old one is
+# left out of the Health line, and their chip reads "paused", never red "down".
+OFF = frozenset({"placement", "academic"})
+
+
+def shown_agents() -> dict:
+    """present_agents() without HIDDEN: what the homepage, its health line and the site list."""
+    return {aid: m for aid, m in present_agents().items() if aid not in HIDDEN}

@@ -9,18 +9,29 @@ Refs: task:<id>, mail:<12-hex short id> (what /api/state and the mail pings carr
 works too), and Guardian ping refs (due:<task>:..., start:<task>:..., held:guardian:..., owa-signin-<day>).
 Buttons only mark things in this system: nothing here sends, replies to, deletes or moves mail.
 Two owner-requested exceptions (2026-11-22): "move" reorders a task (in Google Tasks too, for Google tasks), and
-"pin" / "unpin" pin a conversation in his Outlook (the ONE mailbox change allowed; guardian/owamail.py)."""
+"pin" / "unpin" pin a conversation in his Outlook (the ONE mailbox change allowed; guardian/owamail.py).
+Task controls on his page (design note, OWNER_ACTIONS.md section 11): "addtask" (ref task:new), "edittask",
+"donetask" {done: true|false} and "movetask" {list}. Nothing deletes a task: marking it done is the way back.
+Each is checked here as well as in the site's Worker (the PC page posts straight to this service)."""
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+import re
+from datetime import date as _date, datetime, timedelta
 
 from . import order, planner
 from .engine import _short, note_date
 from .owamail import pinned_view, public_title, sender_org
-from .store import conv_of
+from .store import conv_of, fingerprint
 
-TASK_ACTIONS = {"done", "snooze", "due", "book", "nobook", "hide", "unhide", "mute", "unmute", "note", "move"}
+TASK_ACTIONS = {"done", "snooze", "due", "book", "nobook", "hide", "unhide", "mute", "unmute", "note", "move",
+                "edittask", "donetask", "movetask"}
+CONTROL_ACTIONS = {"addtask", "edittask", "donetask", "movetask"}   # the page's task controls (section 11)
+SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,120}$")
+REQ_ID = re.compile(r"^[a-z]{6,16}$")
+TIME_RX = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+MAX_TITLE, MAX_NOTES = 160, 1000
+IST = "+05:30"
 MAIL_ACTIONS = {"notimportant", "maketask", "ignoresender", "done", "snooze", "mute", "unmute", "note", "pin", "unpin"}
 PING_ACTIONS = {"done", "snooze", "mute", "unmute", "note"}
 
@@ -38,16 +49,25 @@ def act(g, ref: str, action: str, args: dict | None = None) -> tuple[int, dict]:
     try:
         with g.lock:
             now = g.now_fn()
-            kind, item = resolve(g, ref)
-            if kind == "task":
-                out = _task(g, item, action, args, now)
-            elif kind == "mail":
-                out = _mail(g, item, ref, action, args, now)
+            if action == "addtask":
+                out = _add_task(g, ref, args, now)
             else:
-                out = _ping(g, ref, action, args, now)
+                kind, item = resolve(g, ref)
+                if kind == "task":
+                    out = _task(g, item, action, args, now)
+                elif kind == "mail":
+                    out = _mail(g, item, ref, action, args, now)
+                else:
+                    out = _ping(g, ref, action, args, now)
+            if action in CONTROL_ACTIONS:
+                _remember(g, action, args, True, out, now)
             g.version += 1
         return 200, dict({"ok": True}, **out)
     except Refused as e:
+        if action in CONTROL_ACTIONS:
+            with g.lock:
+                _remember(g, action, args, False, {"error": str(e)}, g.now_fn())
+                g.version += 1
         return e.code, {"error": str(e)}
 
 
@@ -124,6 +144,12 @@ def _task(g, t: dict, action: str, args: dict, now: datetime) -> dict:
     base = {"title": title}
     if action in ("mute", "unmute", "note"):
         return dict(base, **_common(g, f"task:{tid}", action, args, now, task=t))
+    if action == "edittask":
+        return _edit_task(g, t, args, now)
+    if action == "donetask":
+        return _done_task(g, t, args, now)
+    if action == "movetask":
+        return _move_task(g, t, args, now)
     if action == "move":                              # design note: his own order (guardian/order.py)
         if "after" not in args:
             raise Refused(400, "move needs args.after: the ref of the task it goes after, or \"\" for the top")
@@ -202,6 +228,241 @@ def _task(g, t: dict, action: str, args: dict, now: datetime) -> dict:
         g.replan_quiet(now)
         return dict(base, outcome="unhidden", detail="Back on your lists")
     raise Refused(404, f"unknown action: {action}")          # pragma: no cover
+
+
+# ---------------------------------------------------------------------------------------------- task controls
+#
+def _only(args: dict, name: str, allowed: set):
+    for k in args:
+        if k not in allowed:
+            raise Refused(400, f"{name} does not take {k}")
+
+
+def _text(v, name: str, limit: int, multiline: bool = False, required: bool = False) -> str:
+    if v is None:
+        v = ""
+    if not isinstance(v, str):
+        raise Refused(400, f"{name} must be text")
+    v = v.strip() if not multiline else v.replace("\r\n", "\n").strip()
+    bad = r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]" if multiline else r"[\x00-\x1f\x7f]"
+    if re.search(bad, v):
+        raise Refused(400, f"{name} has characters that can't be saved")
+    if len(v) > limit:
+        raise Refused(400, f"{name} must be at most {limit} characters")
+    if required and not v:
+        raise Refused(400, f"{name} is required")
+    return v
+
+
+def _day(v, name: str = "date") -> str:
+    """"" (none) or a real YYYY-MM-DD."""
+    if v is None or v == "":
+        return ""
+    if not (isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v)):
+        raise Refused(400, f"{name} must be YYYY-MM-DD")
+    try:
+        d = _date.fromisoformat(v)
+    except ValueError:
+        raise Refused(400, f"{name} must be a real date (YYYY-MM-DD)")
+    if not 2000 <= d.year <= 2100:
+        raise Refused(400, f"{name} must be a year between 2000 and 2100")
+    return v
+
+
+def _clock(v) -> str:
+    if v is None or v == "":
+        return ""
+    if not (isinstance(v, str) and TIME_RX.match(v)):
+        raise Refused(400, "time must be HH:MM (24 hours)")
+    return v
+
+
+def _due(day: str, clock: str) -> str | None:
+    """The stored due: the date alone, or date and time in IST. Google Tasks keeps the date only; the time lives
+    here (the sync keeps it while Google's date is the same)."""
+    if not day:
+        return None
+    return f"{day}T{clock}:00{IST}" if clock else day
+
+
+def _safe(v, name: str) -> str:
+    if v is None or v == "":
+        return ""
+    if not (isinstance(v, str) and SAFE_ID.match(v)):
+        raise Refused(400, f"{name} must be an id")
+    return v
+
+
+def _lists(g) -> dict:
+    """{id: title} of the Google Tasks lists the page can choose (those Guardian watches)."""
+    return {x["id"]: x.get("title") or "" for x in (g.store.get("gtasks_list_info") or []) if isinstance(x, dict) and x.get("id")}
+
+
+def _remember(g, action: str, args: dict, ok: bool, out: dict, now: datetime) -> None:
+    """What became of a page request, by its one-off req id (like Equity's `added`): the page waits for it in
+    /api/state `results`. Kept: the last 40."""
+    req = args.get("req") if isinstance(args, dict) else None
+    if not (isinstance(req, str) and REQ_ID.match(req)):
+        return
+    rows = [r for r in (g.store.get("task_results", []) or []) if r.get("req") != req][-39:]
+    rows.append({"req": req, "at": now.isoformat(timespec="seconds"), "action": action, "ok": ok,
+                 "outcome": str(out.get("outcome") or ("refused" if not ok else ""))[:40],
+                 "detail": str(out.get("detail") or out.get("error") or "")[:200], "ref": out.get("task_ref") or ""})
+    g.store.put("task_results", rows)
+
+
+def _add_task(g, ref: str, args: dict, now: datetime) -> dict:
+    from . import hub
+    if ref != "task:new":
+        raise Refused(400, "addtask needs ref task:new")
+    _only(args, "addtask", {"task", "date", "time", "notes", "list", "parent", "req", "title"})
+    title = _text(args.get("task"), "task", MAX_TITLE, required=True)
+    day, clock = _day(args.get("date")), _clock(args.get("time"))
+    if clock and not day:
+        raise Refused(400, "a time needs a date")
+    notes = _text(args.get("notes"), "notes", MAX_NOTES, multiline=True)
+    lst, parent = _safe(args.get("list"), "list"), _safe(args.get("parent"), "parent")
+    google = g._on(g.gtasks)
+    p = {"title": title, "notes": notes, "due": _due(day, clock), "via": "site"}
+    where = "a task here only (Google Tasks isn't signed in)"
+    if (lst or parent) and not google:
+        raise Refused(409, "Google Tasks isn't signed in, so a list or a parent task can't be used")
+    if parent:
+        row = g.store.task(parent)
+        gid = order.google_id(row) if row else None
+        if not row:
+            raise Refused(404, "the task to put it under isn't there any more")
+        if not gid or not row.get("list_id"):
+            raise Refused(409, "Only a task in Google Tasks can have subtasks")
+        if row["status"] == "done":
+            raise Refused(409, "That task is done; mark it not done first")
+        if row.get("parent"):
+            raise Refused(409, "Google Tasks has one level of subtasks; pick the task above it")
+        if lst and lst != row["list_id"]:
+            raise Refused(400, "A subtask stays in its parent's list")
+        p.update(list_id=row["list_id"], parent=gid)
+        where = f"a subtask of “{row['title'][:50]}” in Google Tasks"
+    elif lst:
+        names = _lists(g)
+        if lst not in names:
+            raise Refused(400, "that isn't one of the Google Tasks lists Guardian watches")
+        p["list_id"] = lst
+        where = f"Google Tasks, list “{names[lst][:50]}”"
+    elif google:
+        where = "Google Tasks, your default list"
+    r = hub.new_task(g, p)
+    if not r.get("ok"):
+        raise Refused(400, str(r.get("error") or "couldn't add it"))
+    due = f" due {day}{' ' + clock if clock else ''}" if day else ""
+    return {"outcome": "task added", "title": r["title"], "detail": f"Added in {where}{due}", "task_ref": f"task:{r['task_id']}"}
+
+
+def _edit_task(g, t: dict, args: dict, now: datetime) -> dict:
+    _only(args, "edittask", {"task", "date", "time", "notes", "req", "title"})
+    if not ({"task", "date", "time", "notes"} & set(args)):
+        raise Refused(400, "edittask needs at least one of task, date, time, notes")
+    tid, ch = t["id"], {}
+    if "task" in args:
+        title = _text(args["task"], "task", MAX_TITLE, required=True)
+        if title != t["title"]:
+            ch["title"] = title
+    if "notes" in args:
+        notes = _text(args["notes"], "notes", MAX_NOTES, multiline=True)
+        if notes != (t.get("notes") or ""):
+            ch["notes"] = notes
+    cur = t.get("due") or ""
+    cday, cclock = cur[:10], (cur[11:16] if len(cur) > 10 else "")
+    day = _day(args["date"]) if "date" in args else cday
+    clock = _clock(args["time"]) if "time" in args else cclock
+    if not day:
+        if clock and "time" in args:
+            raise Refused(400, "a time needs a date")
+        clock = ""
+    due = _due(day, clock)
+    if due != (cur or None):
+        ch["due"] = due
+    base = {"title": ch.get("title") or t["title"]}
+    if not ch:
+        return dict(base, outcome="no change", detail="Nothing was different")
+    fields = dict(ch)
+    if "title" in ch:
+        fields["fingerprint"] = fingerprint(ch["title"])
+    g.store.update_task(tid, now, **fields)
+    if "due" in ch:                                    # a reminder he asked for keeps the old time otherwise
+        req = g.store.get("requested_reminders", {}) or {}
+        if str(tid) in req:
+            if ch["due"]:
+                req[str(tid)] = ch["due"]
+            else:
+                req.pop(str(tid), None)
+            g.store.put("requested_reminders", req)
+    said = ", ".join(k for k in ("title", "notes", "due") if k in ch)
+    gch = {k: v for k, v in ch.items() if k != "due"}
+    if "due" in ch and (ch["due"] or "")[:10] != cday:  # Google Tasks keeps the date only
+        gch["due"] = (ch["due"] or "")[:10] or None
+    went = g.gtask_change(t, "edit", now, **gch) if gch else None
+    tail = (" (also in Google Tasks)" if went else " (Google Tasks didn't take it yet; Guardian retries until it does)"
+            if went is False else "")
+    g.store.log(now, "edit", f"Edited {said} (website): {base['title'][:60]}")
+    g._ev(now, "replan", base["title"], f"Edited by you: {said}", ref=f"task:{tid}", agent=t["agent"] or "guardian")
+    g.replan_quiet(now)
+    return dict(base, outcome="edited", detail=f"Changed {said}{tail}")
+
+
+def _done_task(g, t: dict, args: dict, now: datetime) -> dict:
+    _only(args, "donetask", {"done", "req", "title"})
+    want = args.get("done")
+    if not isinstance(want, bool):
+        raise Refused(400, "donetask needs done: true or false")
+    if want:
+        return _task(g, t, "done", {}, now)
+    tid, base = t["id"], {"title": t["title"]}
+    if t["status"] != "done":
+        return dict(base, outcome="not done", detail="It was already open")
+    g.store.update_task(tid, now, status="open", done_at=None)
+    went = g.gtask_change(t, "reopen", now)
+    g.store.log(now, "reopen", f"Marked not done (website): {t['title'][:60]}")
+    g._ev(now, "replan", t["title"], "Marked not done by you", ref=f"task:{tid}", agent=t["agent"] or "guardian")
+    g.replan_quiet(now)
+    return dict(base, outcome="not done", detail="Back on your list" + (" (also in Google Tasks)" if went else
+                " here; Google Tasks didn't take it yet, Guardian retries until it does" if went is False else ""))
+
+
+def _move_task(g, t: dict, args: dict, now: datetime) -> dict:
+    """To another Google Tasks list. Never deletes or copies: Google's own move, or a refusal."""
+    _only(args, "movetask", {"list", "req", "title"})
+    dst = _safe(args.get("list"), "list")
+    if not dst:
+        raise Refused(400, "movetask needs list")
+    base = {"title": t["title"]}
+    names = _lists(g)
+    if dst not in names:
+        raise Refused(400, "that isn't one of the Google Tasks lists Guardian watches")
+    if t["source"] != "gtasks" or not t.get("list_id"):
+        raise Refused(409, "Only a task that lives in Google Tasks can change list here")
+    if t["status"] == "done":
+        raise Refused(409, "It is done; mark it not done first")
+    if t["list_id"] == dst:
+        return dict(base, outcome="moved", detail=f"Already in “{names[dst][:50]}”")
+    if not g._on(g.gtasks):
+        raise Refused(409, "Google Tasks isn't signed in")
+    gid = t["source_id"]
+    if any((r.get("parent") or "") == gid for r in g.store.tasks("status != 'done'")):
+        raise Refused(409, "It has subtasks, and Google Tasks would leave them behind; finish or move them first")
+    try:
+        new = g.gtasks.move_to_list(t["list_id"], gid, dst, copy_fallback=False)
+    except Exception as e:  # noqa: BLE001
+        msg = str(e)
+        raise Refused(409 if any(f": {c} " in msg for c in ("400", "403", "404", "409")) else 503,
+                      f"Google Tasks didn't take the move: {msg[:160]}")
+    f = dict(list_id=dst, parent=None, position=None)
+    if new and new != gid:
+        f["source_id"] = new
+    g.store.update_task(t["id"], now, **f)
+    g.store.put("gtasks_full_at", None)                # the next sync reads every task again (new place)
+    g.store.log(now, "move", f"Moved to list “{names[dst][:50]}” (website): {t['title'][:60]}")
+    g._ev(now, "replan", t["title"], f"Moved to “{names[dst][:50]}” by you", ref=f"task:{t['id']}", agent=t["agent"] or "guardian")
+    return dict(base, outcome="moved", detail=f"Moved to “{names[dst][:50]}” (also in Google Tasks)")
 
 
 # ---------------------------------------------------------------------------------------------- mail

@@ -36,10 +36,16 @@
 // path of the invite service (another account) with the Worker secret RELAY_MANAGE_KEY (503 without it). Nothing
 // about invites or friends is stored, logged or published here.
 //
-// Suite invites admin (2026-12-02, page /suite/): the same, for the "suite-invite" service, under /api/suite/*
+// Suite invites admin (2026-12-02; page /suite/invites/ since 2026-12-04, the dashboard /suite/ reads the overview too): the same, for the "suite-invite" service, under /api/suite/*
 // (overview | profiles | invites | invites/cancel | invites/rename | profiles/delete). Its own secret
 // SUITE_MANAGE_KEY and its own change counter. An invite is for the whole suite: there is no platform field (the
 // friend picks Windows or Mac at the download), and a body field not on the route's list is dropped.
+//
+// Suite use counts (2026-12-13, page /suite/): GET /api/suite/usage is the owner's view, one fixed upstream path
+// (/admin/usage?days=14: per friend, by the invite's label, per app, per day; counts only). GET /api/suite/usage/public
+// is for everyone: per app, only a bucket of the 14-day total and a bucket of how many friends used it ("20+", the steps
+// of redact.py APP_BUCKETS). No label, name, id, date or per-friend number reaches it. It is worked out here from the
+// owner's view and kept in the kv table for an hour, so visitors never reach the invite service more than once an hour.
 //
 // Site settings (2026-12-02: nothing about one owner's accounts is in this file). Plain variables, set in
 // wrangler.toml [vars]; a site without them simply has fewer features:
@@ -49,6 +55,8 @@
 //   SUITE_BASE   the same for the suite-invite service (/api/suite/*).
 // Secrets: PUSH_TOKEN, SITE_PASSWORD, NTFY_TOPIC, RELAY_MANAGE_KEY, SUITE_MANAGE_KEY.
 import { DurableObject } from "cloudflare:workers";
+import { setup as jobsSetup, isJobsApi, jobsRoute, jobsIntake } from "./jobs.js";
+import { setup as rdSetup, isRdApi, isRdPage, rdRoute, rdPage } from "./roledecoder.js";
 
 // no-store + private: several answers depend on the owner cookie, none may sit in a shared cache
 const JSON_HDR = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store, private", "vary": "Cookie" };
@@ -64,7 +72,34 @@ const COOKIE = "sui_owner";
 // Chat search map (2026-12-04, /chat-search/): the owner's word map from his chat index, pushed by the PC as
 // {chatmap: {...}}. Served by GET /api/chatmap to the signed-in owner only. Signed out gets 401 and nothing else: no
 // masked copy, no counts (the page draws made-up words for visitors). Never broadcast on /api/live.
-const CHATMAP_MAX = 500000;        // characters of JSON
+// 2026-12-05 (owner: "there should be no cap on the fixed words"): the whole map, every word the PC's export keeps.
+// A Durable Object keeps at most 2 MB in one value, so the map's text is stored in parts of CHATMAP_PART characters
+// (rows "chatmap:0", "chatmap:1", ...; 500,000 UTF-16 characters are at most 1.5 MB of UTF-8) under one meta row
+// "chatmap" = {at, parts, size}, written in one transaction. GET joins the parts without parsing the map again.
+// Before saving, the map's shape is checked (chatmapShape) and the parts are joined again and compared with the text.
+// The limit is 25 MiB of characters, the most a Workers KV value takes (the ceiling asked for); a full export
+// (20,000 terms) is at most 4.5 MB. The request itself may be up to 100 MB on Cloudflare, so one push carries it.
+const CHATMAP_MAX = 26214400;      // characters of JSON (25 MiB): the most the PC sends (chatmap_sync.MAX_BYTES stays under it)
+const CHATMAP_PART = 500000;       // characters a stored part
+// The map's shape, checked before it is saved: "" when it is fine, else what is wrong (never a word of the map).
+// A place "p" is three plain numbers; "space" an object; "cuts" (what the PC left out to fit) counts only.
+function chatmapShape(m) {
+  if (!Array.isArray(m.words) || !Array.isArray(m.links) || !Array.isArray(m.groups) || !m.groups.length)
+    return "words, links and groups must be lists";
+  const n = m.words.length;
+  for (const w of m.words) {
+    if (!w || typeof w !== "object" || Array.isArray(w) || typeof w.w !== "string") return "a term is not an object with a text";
+    if (w.p !== undefined && !(Array.isArray(w.p) && w.p.length === 3 && w.p.every((v) => typeof v === "number" && Number.isFinite(v))))
+      return "a place is not three numbers";
+  }
+  for (const l of m.links)
+    if (!Array.isArray(l) || l.length !== 3 || !l.every(Number.isInteger) || l[0] < 0 || l[1] < 0 || l[0] >= n || l[1] >= n)
+      return "a link is not [term, term, count]";
+  if (m.space !== undefined && (!m.space || typeof m.space !== "object" || Array.isArray(m.space))) return "space is not an object";
+  if (m.cuts !== undefined && (!m.cuts || typeof m.cuts !== "object" || Array.isArray(m.cuts)
+    || !Object.values(m.cuts).every((v) => Number.isInteger(v) && v >= 0))) return "cuts holds something other than counts";
+  return "";
+}
 const SESSION_S = 30 * 24 * 3600;  // 30 days
 
 // ---- owner actions from the signed-in website (a design rule, contract: _shared/OWNER_ACTIONS.md §2 and §4)
@@ -74,15 +109,17 @@ const UNIVERSAL = ["done", "snooze", "mute", "unmute", "note"];
 const OWNER_ACTIONS = {
   orchestrator: new Set(UNIVERSAL),
   guardian: new Set([...UNIVERSAL, "due", "book", "nobook", "hide", "unhide", "notimportant", "maketask", "ignoresender",
-    "move", "pin", "unpin"]),   // a design rule: his task order, Outlook pins
+    "move", "pin", "unpin",   // a design rule: his task order, Outlook pins
+    "addtask", "edittask", "donetask", "movetask"]),   // his task controls on the Guardian page (2026-12-13, OWNER_ACTIONS.md section 11)
   placement: new Set([...UNIVERSAL, "notinterested", "interested", "applied", "decode", "skip", "remind"]),
   academic: new Set([...UNIVERSAL, "mutecourse", "unmutecourse"]),
-  equity: new Set([...UNIVERSAL, "mutestock", "unmutestock", "review", "addstock"]),   // addstock: his "+ Add stock" form
+  equity: new Set([...UNIVERSAL, "mutestock", "unmutestock", "review", "addstock",   // addstock: his "+ Add stock" form
+    "removestock", "restorestock", "position"]),   // his stock controls (2026-12-13, OWNER_ACTIONS.md section 12)
 };
 const OWNER_ACT_LIMIT = 120;       // owner actions per hour (a design rule: a person taps a few)
 const OWNER_ACT_KEEP_S = 7 * 24 * 3600;   // a site action waits this long for the PC (it may be off for days)
 const MAX_REF = 160, MAX_ARGS = 2048, MAX_NOTE = 1000;
-const MAX_ADD_ARGS = 6144;         // addstock carries his thesis (<= 1500 chars) and sell condition (<= 500)
+const MAX_ADD_ARGS = 6144;         // addstock carries his thesis (<= 1500 chars) and sell condition (<= 500); addtask / edittask his notes (<= 1000)
 // addstock (Equity "+ Add stock", OWNER_ACTIONS.md §4): ref stock:new or stock:<TICKER>; only these args, all checked.
 const ADD_KEYS = new Set(["stock", "market", "buy_price", "qty", "buy_date", "target", "thesis", "sell_if", "note", "req", "title"]);
 const ADD_TEXT = { thesis: 1500, sell_if: 500, note: 200 };
@@ -106,6 +143,85 @@ function checkAddStock(ref, a) {
   return null;
 }
 
+// Guardian task controls (OWNER_ACTIONS.md section 11, design note): addtask on ref task:new; edittask, donetask and
+// movetask on ref task:<id>. Only these args, each checked; the Guardian checks them again. There is no delete.
+const SAFE_ID = /^[A-Za-z0-9_-]{1,120}$/;
+const TASK_KEYS = {
+  addtask: ["task", "date", "time", "notes", "list", "parent", "req", "title"],
+  edittask: ["task", "date", "time", "notes", "req", "title"],
+  donetask: ["done", "req", "title"],
+  movetask: ["list", "req", "title"],
+};
+const TASK_TITLE_MAX = 160, TASK_NOTES_MAX = 1000;
+function checkTaskDate(d) {
+  if (d === "") return true;                                                   // "" = no date (clears it on edittask)
+  if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = Date.parse(d + "T00:00:00Z");
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d && d >= "2000-01-01" && d <= "2100-12-31";
+}
+function checkTaskAct(action, ref, a) {
+  const okRef = action === "addtask" ? ref === "task:new" : /^task:[A-Za-z0-9_-]{1,64}$/.test(ref) && ref !== "task:new";
+  if (!okRef) return action === "addtask" ? "addtask needs ref task:new" : `${action} needs ref task:<id>`;
+  for (const k of Object.keys(a)) if (!TASK_KEYS[action].includes(k)) return `${action} does not take ${k}`;
+  const text = (v, max, multi) => typeof v === "string" && v.length <= max && !(multi ? /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/ : /[\u0000-\u001f\u007f]/).test(v);
+  if (action === "addtask" || (action === "edittask" && a.task != null)) {
+    if (!text(a.task, TASK_TITLE_MAX, false) || !a.task.trim()) return `task must be text of 1-${TASK_TITLE_MAX} characters`;
+  }
+  if (action === "edittask" && a.task == null && a.date == null && a.time == null && a.notes == null)
+    return "edittask needs at least one of task, date, time, notes";
+  if (a.date != null && !checkTaskDate(a.date)) return "date must be a real date (YYYY-MM-DD)";
+  if (a.time != null && !(a.time === "" || (typeof a.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time)))) return "time must be HH:MM (24 hours)";
+  if (action === "addtask" && a.time && !a.date) return "a time needs a date";
+  if (a.notes != null && !text(a.notes, TASK_NOTES_MAX, true)) return `notes must be text of at most ${TASK_NOTES_MAX} characters`;
+  for (const k of ["list", "parent"]) if (a[k] != null && !(typeof a[k] === "string" && SAFE_ID.test(a[k]))) return `${k} must be an id`;
+  if (action === "movetask" && a.list == null) return "movetask needs list";
+  if (action === "donetask" && typeof a.done !== "boolean") return "donetask needs done: true or false";
+  if (a.req != null && !(typeof a.req === "string" && /^[a-z]{6,16}$/.test(a.req))) return "req must be 6-16 lowercase letters";
+  return null;
+}
+
+// Equity stock controls (OWNER_ACTIONS.md section 12, design note): removestock (off his list, kept in an archive),
+// restorestock (back from it) and position (buy more / sell some) on ref stock:<TICKER>. Only these args, each checked;
+// the Equity agent checks them again. Nothing here moves money: it edits his tracking records only.
+const STOCK_KEYS = {
+  removestock: ["sell_price", "sell_date", "req", "title"],
+  restorestock: ["req", "title"],
+  position: ["op", "qty", "price", "date", "remove", "req", "title"],
+};
+function checkStockDate(d) {
+  if (typeof d !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const t = Date.parse(d + "T00:00:00Z");
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === d && d >= "1950-01-01" && t <= Date.now() + 2 * 864e5;
+}
+function checkStockAct(action, ref, a) {
+  if (!/^stock:[A-Z0-9][A-Z0-9&-]{0,19}$/.test(ref)) return `${action} needs ref stock:<TICKER>`;
+  for (const k of Object.keys(a)) if (!STOCK_KEYS[action].includes(k)) return `${action} does not take ${k}`;
+  const pos = (v) => typeof v === "number" && Number.isFinite(v) && v > 0 && v < 1e9;
+  if (action === "position") {
+    if (!["buy", "sell"].includes(a.op)) return "op must be buy or sell";
+    if (!pos(a.qty)) return "qty must be a positive number";
+    if (!pos(a.price)) return "price must be a positive number";
+    if (!checkStockDate(a.date)) return "date must be a real date (YYYY-MM-DD), not in the future";
+    if (a.remove != null && (typeof a.remove !== "boolean" || a.op !== "sell")) return "remove is true or false, and only for a sell";
+  }
+  if (action === "removestock") {
+    if (a.sell_price != null && !pos(a.sell_price)) return "sell_price must be a positive number";
+    if (a.sell_date != null && !checkStockDate(a.sell_date)) return "sell_date must be a real date (YYYY-MM-DD), not in the future";
+  }
+  if (a.req != null && !(typeof a.req === "string" && /^[a-z]{6,16}$/.test(a.req))) return "req must be 6-16 lowercase letters";
+  return null;
+}
+
+// Agents taken off the site: [vars] RETIRED_AGENTS = "id,id" (the owner took Placement off on 2026-12-13). A retired
+// agent's state, events, registry entry and buttons are refused on push and left out of every answer, owner's too.
+function retiredAgents(env) {
+  return new Set(String((env && env.RETIRED_AGENTS) || "").split(",").map((s) => s.trim()).filter(Boolean));
+}
+function withoutRetired(registry, retired) {
+  if (!retired.size || !registry || typeof registry !== "object" || Array.isArray(registry)) return registry;
+  return Object.fromEntries(Object.entries(registry).filter(([k]) => !retired.has(k)));
+}
+
 // -> {agent, ref, action, args} or a string saying why it was refused (400)
 function checkOwnerAct(b) {
   if (!b || typeof b !== "object" || Array.isArray(b)) return "body must be a JSON object";
@@ -115,7 +231,7 @@ function checkOwnerAct(b) {
   if (typeof ref !== "string" || !ref.trim() || ref.length > MAX_REF || /[\u0000-\u001f]/.test(ref)) return `ref must be 1-${MAX_REF} characters`;
   const args = b.args == null ? {} : b.args;
   if (typeof args !== "object" || Array.isArray(args)) return "args must be an object";
-  const maxArgs = action === "addstock" ? MAX_ADD_ARGS : MAX_ARGS;
+  const maxArgs = action === "addstock" || action === "addtask" || action === "edittask" ? MAX_ADD_ARGS : MAX_ARGS;
   if (new TextEncoder().encode(JSON.stringify(args)).length > maxArgs) return `args over ${maxArgs} bytes`;
   const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
   const str = (v, max) => typeof v === "string" && v.length <= max;
@@ -131,6 +247,8 @@ function checkOwnerAct(b) {
   if (action === "move" && args.after != null && !str(args.after, 160)) return "after must be a ref of at most 160 characters";
   if (args.title != null && !str(args.title, 160)) return "title must be at most 160 characters";
   if (action === "addstock") { const why = checkAddStock(ref, args); if (why) return why; }
+  if (TASK_KEYS[action]) { const why = checkTaskAct(action, ref, args); if (why) return why; }
+  if (STOCK_KEYS[action]) { const why = checkStockAct(action, ref, args); if (why) return why; }
   return { agent, ref, action, args };
 }
 
@@ -558,6 +676,7 @@ const INVITE_ROUTES = {   // site path -> the only upstream path it reaches, and
   "/api/suite/profiles/delete": { svc: "suite", method: "POST", path: "/admin/profiles/delete", field: "profile_id", max: 128 },
   "/api/suite/invites/rename": { svc: "suite", method: "POST", path: "/admin/invites/rename", field: "invite_id", max: 128,
     also: { field: "name", max: 40, empty: true } },
+  "/api/suite/usage": { svc: "suite", method: "GET", path: "/admin/usage?days=14" },       // owner only, like the rest
 };
 const INVITE_SERVICES = {   // service -> the variable with its address, the secret with its key, its words
   relay: { base: "RELAY_BASE", key: "RELAY_MANAGE_KEY", name: "Relay", table: "relay_writes" },
@@ -566,6 +685,30 @@ const INVITE_SERVICES = {   // service -> the variable with its address, the sec
 const INVITE_WRITE_LIMIT = 60;      // changes per hour, per service
 const INVITE_MAX_BODY = 1024;
 const INVITE_TIMEOUT_MS = 10000;
+
+// Suite use counts for everyone: the apps counted and the one number a visitor sees for each (as a bucket only)
+const SUITE_USAGE_PARTS = [
+  { id: "jarvis", name: "Jarvis", main: "commands" },
+  { id: "second-brain", name: "Second Brain", main: "cards" },
+  { id: "agents", name: "Agents", main: "events" },
+];
+const SUITE_USAGE_DAYS = 14;
+const SUITE_USAGE_PATH = "/admin/usage?days=14";
+const SUITE_USAGE_KEEP_MS = 3600e3;     // a public answer is reused for an hour
+const SUITE_USAGE_RETRY_MS = 300e3;     // after a failed read, the service is not asked again for 5 minutes
+const USAGE_BUCKETS = [100, 50, 20, 10, 5, 1];    // the same steps as redact.py APP_BUCKETS
+const usageBucket = (n) => (Number.isInteger(n) && n >= 1 ? USAGE_BUCKETS.find((b) => n >= b) + "+" : null);
+
+// the owner's usage answer -> what a visitor may see. Built from a fixed list, so no other field can pass.
+function publicUsage(data) {
+  if (!data || typeof data !== "object" || !Array.isArray(data.friends)) return null;
+  const n = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
+  const used = (f, { id, main }) => !!f && typeof f === "object" && n(f.parts?.[id]?.totals?.[main]) > 0;
+  const parts = SUITE_USAGE_PARTS.map((p) => ({ id: p.id, name: p.name, word: p.main,
+    total: usageBucket(n(data.totals?.[p.id]?.[p.main])), friends: usageBucket(data.friends.filter((f) => used(f, p)).length) }));
+  const friends = data.friends.filter((f) => SUITE_USAGE_PARTS.some((p) => used(f, p))).length;
+  return { days: SUITE_USAGE_DAYS, friends: usageBucket(friends), parts };
+}
 
 // The service's address from its variable: https, no path, no credentials. Anything else counts as "not set up".
 function inviteBase(env, svc) {
@@ -618,6 +761,8 @@ export class Hub extends DurableObject {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS suite_writes(t INTEGER)`);   // Suite invites: the same, counted apart
     const cols = this.sql.exec(`PRAGMA table_info(events)`).toArray().map((r) => r.name);
     if (!cols.includes("pub")) this.sql.exec(`ALTER TABLE events ADD COLUMN pub TEXT`);
+    jobsSetup(this.sql);   // the owner's Jobs portal (jobs.js; an empty stub in the public copy)
+    rdSetup(this.sql);     // Role Decoder: counts, PIN hashes, spend (roledecoder.js; an empty stub in the public copy)
     this.lastPollSaved = 0;
     // Visitors' copies, made once per change (a design rule hotfix): the walk runs here, in the Durable Object, never per read.
     this.pubCache = new Map();   // agent -> {raw, reg, out}: out is the /api/state answer for that exact stored state + agents list
@@ -632,6 +777,38 @@ export class Hub extends DurableObject {
     return r.length ? JSON.parse(r[0].v) : dflt;
   }
   kvPut(k, v) { this.sql.exec(`INSERT OR REPLACE INTO kv VALUES(?, ?)`, k, JSON.stringify(v)); }
+
+  // The chat map in parts (see CHATMAP_PART). A part never ends inside a surrogate pair. Old parts go first, all in one
+  // transaction, so a reader sees the old map or the new one, never a mix.
+  chatmapPut(raw) {
+    const parts = [];
+    for (let i = 0; i < raw.length;) {
+      let j = Math.min(raw.length, i + CHATMAP_PART);
+      if (j < raw.length) { const c = raw.charCodeAt(j - 1); if (c >= 0xd800 && c <= 0xdbff) j--; }
+      parts.push(raw.slice(i, j)); i = j;
+    }
+    if (parts.join("") !== raw) throw new Error("chat map parts do not join back to the map");   // checked before saving
+    this.chatmapTx(() => {
+      this.chatmapClear();
+      parts.forEach((part, n) => this.sql.exec(`INSERT INTO kv VALUES(?, ?)`, "chatmap:" + n, part));
+      this.kvPut("chatmap", { at: istNow(), parts: parts.length, size: raw.length });
+    });
+  }
+  chatmapClear() { this.sql.exec(`DELETE FROM kv WHERE k = ? OR (k >= 'chatmap:' AND k < 'chatmap;')`, "chatmap"); }
+  chatmapTx(fn) { const st = this.ctx && this.ctx.storage; return st && st.transactionSync ? st.transactionSync(fn) : fn(); }
+  // -> the stored map's JSON text with published_at and redacted added, or null (none stored, or a part missing)
+  chatmapText() {
+    const meta = this.kvGet("chatmap");
+    if (!meta) return null;
+    const tail = `,"published_at":${JSON.stringify(meta.at)},"redacted":false}`;
+    if (meta.map) return JSON.stringify(meta.map).slice(0, -1) + tail;       // stored as one value (before 2026-12-05)
+    const rows = this.sql.exec(`SELECT k, v FROM kv WHERE k >= 'chatmap:' AND k < 'chatmap;'`).toArray();
+    const by = new Map(rows.map((r) => [r.k, r.v]));
+    let raw = "";
+    for (let n = 0; n < meta.parts; n++) { const part = by.get("chatmap:" + n); if (typeof part !== "string") return null; raw += part; }
+    if (raw.length !== meta.size || raw[0] !== "{" || raw[raw.length - 1] !== "}") return null;
+    return raw.slice(0, -1) + tail;   // JSON.parse keeps the last of two equal keys, so these two always win
+  }
 
   // msg goes to everyone; ownerMsg (if given) replaces it on the owner's sockets (full event detail)
   broadcast(msg, ownerMsg = null) {
@@ -793,6 +970,7 @@ export class Hub extends DurableObject {
     try { b = JSON.parse(raw); } catch (_) { return json({ error: "bad JSON" }, 400); }
     const it = checkOwnerAct(b);
     if (typeof it === "string") return json({ error: it }, 400);
+    if (retiredAgents(this.env).has(it.agent)) return json({ error: "unknown agent" }, 400);
     const now = Math.floor(Date.now() / 1000);
     this.sql.exec(`DELETE FROM owner_acts WHERE t < ?`, now - 3600);
     if (this.sql.exec(`SELECT COUNT(*) AS n FROM owner_acts`).toArray()[0].n >= OWNER_ACT_LIMIT)
@@ -807,8 +985,9 @@ export class Hub extends DurableObject {
   }
 
   // ---- Invite admin: signed in only; passed on to the invite service, nothing kept but the time of each change
-  async invites(req, route) {
-    if (!(await this.isOwner(req))) return json({ error: "sign in first" }, 401);
+  // trusted: only for the site's own read of the use counts (suiteUsagePublic), never for a request route
+  async invites(req, route, trusted = false) {
+    if (!trusted && !(await this.isOwner(req))) return json({ error: "sign in first" }, 401);
     const svc = INVITE_SERVICES[route.svc];
     const base = inviteBase(this.env, route.svc);
     if (!base) return json({ error: `${svc.name} invites are not set up on this site.` }, 404);
@@ -849,6 +1028,25 @@ export class Hub extends DurableObject {
     return inviteUpstream(base, route, key, body);
   }
 
+  // ---- Suite use counts for everyone (no sign-in): buckets only, read from the invite service at most once an hour
+  async suiteUsagePublic() {
+    if (!inviteBase(this.env, "suite")) return json({ error: "Suite invites are not set up on this site." }, 404);
+    const now = Date.now();
+    const kept = this.kvGet("suite_usage_public");
+    if (kept && kept.data && now - kept.t < SUITE_USAGE_KEEP_MS) return json({ ...kept.data, redacted: true });
+    const failed = this.kvGet("suite_usage_failed", 0);
+    let data = null;
+    if (now - failed >= SUITE_USAGE_RETRY_MS) {
+      const r = await this.invites(null, { svc: "suite", method: "GET", path: SUITE_USAGE_PATH }, true);
+      if (r.ok) data = publicUsage(await r.json().catch(() => null));
+      if (data) this.kvPut("suite_usage_public", { t: now, data });
+      else this.kvPut("suite_usage_failed", now);
+    }
+    if (data) return json({ ...data, redacted: true });
+    if (kept && kept.data) return json({ ...kept.data, stale: true, redacted: true });
+    return json({ error: "the use counts can't be read right now" }, 502);
+  }
+
   queue() {
     const rows = this.sql.exec(`SELECT nonce, at, body FROM acts WHERE state = 'queued' ORDER BY at LIMIT 50`).toArray();
     const t = Date.now();
@@ -887,7 +1085,10 @@ export class Hub extends DurableObject {
     if (p === "/api/act") return this.act(req, url);
     if (p === "/api/owner/act") return this.ownerAct(req);
     if (Object.hasOwn(INVITE_ROUTES, p)) return this.invites(req, INVITE_ROUTES[p]);
+    if (p === "/api/suite/usage/public") return this.suiteUsagePublic();
     if (p === "/api/act/queue") return this.queue();
+    if (isJobsApi(p)) return jobsRoute(this, req, url);
+    if (isRdApi(p)) return rdRoute(this, req, url);
     if (p === "/api/act/ack" && req.method === "POST") {
       const body = await req.json().catch(() => ({}));
       let n = 0;
@@ -915,6 +1116,14 @@ export class Hub extends DurableObject {
       const body = await req.json().catch(() => null);
       if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "body must be a JSON object" }, 400);
       const out = { ok: true, events: 0, state: null };
+      const retired = retiredAgents(this.env);
+      if (retired.size) {
+        for (const a of retired) this.sql.exec(`DELETE FROM kv WHERE k = ?`, "state:" + a);
+        if (body.agents) body.agents = withoutRetired(body.agents, retired);
+        if (Array.isArray(body.events)) body.events = body.events.filter((e) => !(e && retired.has(e.agent)));
+        if (body.agent && retired.has(String(body.agent))) { body.state = null; out.retired = String(body.agent); }
+      }
+      if (body.job_reports !== undefined) out.job_reports = jobsIntake(this, body.job_reports);
       if (body.agents) { this.kvPut("agents", body.agents); this.pubCache.clear(); this.evCache.clear(); this.regCache = null; }
       if (Array.isArray(body.events)) {
         if (body.replace) this.sql.exec(`DELETE FROM events`);
@@ -935,12 +1144,14 @@ export class Hub extends DurableObject {
       if (body.chatmap !== undefined) {
         const m = body.chatmap, raw = JSON.stringify(m);
         if (!m || typeof m !== "object" || Array.isArray(m) || raw.length > CHATMAP_MAX)
-          return json({ error: "chatmap must be a JSON object under 500 kB" }, 400);
+          return json({ error: `chatmap must be a JSON object of at most ${CHATMAP_MAX} characters (25 MiB)` }, 400);
+        const bad = Object.keys(m).length ? chatmapShape(m) : "";
+        if (bad) return json({ error: "chatmap refused: " + bad }, 400);
         if (!Object.keys(m).length) {               // an empty map empties the store (rollback)
-          this.sql.exec(`DELETE FROM kv WHERE k = ?`, "chatmap");
+          this.chatmapTx(() => this.chatmapClear());
           out.chatmap = "cleared";
         } else {
-          this.kvPut("chatmap", { at: istNow(), map: m });
+          this.chatmapPut(raw);
           out.chatmap = true;
         }
       }
@@ -961,13 +1172,14 @@ export class Hub extends DurableObject {
 
     if (p === "/api/chatmap") {                   // the owner's own words: cookie or nothing
       if (!(await this.isOwner(req))) return json({ error: "sign in first" }, 401);
-      const m = this.kvGet("chatmap");
-      if (!m) return json({ error: "no chat map yet" }, 404);
-      return json({ ...m.map, published_at: m.at, redacted: false });
+      const text = this.chatmapText();
+      if (!text) return json({ error: "no chat map yet" }, 404);
+      return new Response(text, { status: 200, headers: JSON_HDR });
     }
 
     if (p === "/api/state") {
       const agent = url.searchParams.get("agent") || "guardian";
+      if (retiredAgents(this.env).has(agent)) return json({ error: "no state yet for " + agent }, 404);
       const owner = await this.ownerOrPush(req);
       if (owner) {
         const s = this.kvGet("state:" + agent);
@@ -983,16 +1195,18 @@ export class Hub extends DurableObject {
       const now = istNow();
       const day = (url.searchParams.get("day") || now.slice(0, 10)).slice(0, 10);
       const agent = url.searchParams.get("agent");
-      const rows = agent
-        ? this.sql.exec(`SELECT body, pub FROM events WHERE day = ? AND agent = ? AND ts <= ? ORDER BY ts`, day, agent, now).toArray()
-        : this.sql.exec(`SELECT body, pub FROM events WHERE day = ? AND ts <= ? ORDER BY ts`, day, now).toArray();
+      const retired = retiredAgents(this.env);
+      const rows = (agent
+        ? this.sql.exec(`SELECT body, pub, agent FROM events WHERE day = ? AND agent = ? AND ts <= ? ORDER BY ts`, day, agent, now).toArray()
+        : this.sql.exec(`SELECT body, pub, agent FROM events WHERE day = ? AND ts <= ? ORDER BY ts`, day, now).toArray())
+        .filter((r) => !retired.has(r.agent));
       const days = this.sql.exec(`SELECT DISTINCT day FROM events WHERE ts <= ? ORDER BY day`, now).toArray().map((r) => r.day);
       if (!days.includes(now.slice(0, 10))) days.push(now.slice(0, 10));
       const owner = await this.isOwner(req);
-      if (owner) return json({ day, days, agents: this.kvGet("agents", {}), now, events: rows.map((r) => JSON.parse(r.body)), redacted: false });
+      if (owner) return json({ day, days, agents: withoutRetired(this.kvGet("agents", {}), retired), now, events: rows.map((r) => JSON.parse(r.body)), redacted: false });
       let registry = {};
       try { registry = JSON.parse(this.kvRaw("agents") || "{}"); } catch (_) {}
-      return json({ day, days, agents: this.publicAgents(), now, events: this.publicEvents(rows, this.agentIds(registry)), redacted: true });
+      return json({ day, days, agents: withoutRetired(this.publicAgents(), retired), now, events: this.publicEvents(rows, this.agentIds(registry)), redacted: true });
     }
 
     if (p === "/api/health") {
@@ -1017,6 +1231,15 @@ function siteOrigin(env) {
   try { const u = new URL(String(env.SITE_URL || "").trim()); return u.protocol === "https:" ? u.origin : ""; } catch (_) { return ""; }
 }
 
+// Is this request from the signed-in owner? Asked of the Hub, which holds the session version.
+async function signedIn(req, env) {
+  try {
+    const hub = env.HUB.get(env.HUB.idFromName("main"));
+    const r = await hub.fetch(new Request(new URL("/api/session", req.url), { headers: { cookie: req.headers.get("cookie") || "" } }));
+    return !!(r.ok && (await r.json()).owner === true);
+  } catch (_) { return false; }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -1029,6 +1252,8 @@ export default {
     if (home && url.hostname.endsWith(".workers.dev") && !p.startsWith("/api/")) {
       return Response.redirect(home + p + url.search, 301);
     }
+    // Role Decoder (roledecoder.js): /role-decoder/ for everyone, its owner/ files for him only; /jobs/ and /placement/ lead there.
+    if (isRdPage(p)) return rdPage(req, env, () => signedIn(req, env));
     if (!p.startsWith("/api/")) return env.ASSETS.fetch(req);
     const owner = sameToken(bearer(req), env.PUSH_TOKEN || "");
     if (p === "/api/push" || p === "/api/act/ack") {
@@ -1041,6 +1266,8 @@ export default {
       if (req.method !== "POST") return json({ error: "POST only" }, 405);   // a design rule: owner cookie checked in the Hub
     } else if (p === "/api/login" || p === "/api/logout") {
       if (req.method !== "POST") return json({ error: "POST only" }, 405);     // a design rule: the owner's sign-in
+    } else if (isJobsApi(p) || isRdApi(p)) {                                  // Jobs portal, Role Decoder: checked in the Hub
+      if (req.method !== "GET" && req.method !== "POST") return json({ error: "GET or POST only" }, 405);
     } else if (Object.hasOwn(INVITE_ROUTES, p)) {                             // Relay / Suite invites: owner cookie checked in the Hub
       if (req.method !== INVITE_ROUTES[p].method) return json({ error: `${INVITE_ROUTES[p].method} only` }, 405);
     } else if (req.method !== "GET") {

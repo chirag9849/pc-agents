@@ -7,7 +7,11 @@
    Public site (REDESIGN.md §9, a design rule): a visitor's state says redacted: true -> read-only: masked text drawn
    blurred (SUI.text), no circles / buttons / hover actions / notes / "Open in" links; counts still shown. The
    signed-in owner (redacted: false) and the PC get everything. Item text is untrusted: it only reaches the page
-   through tx() (SUI.text -> text nodes) or esc(). */
+   through tx() (SUI.text -> text nodes) or esc().
+   Task controls (design note, _shared/OWNER_ACTIONS.md section 11), owner and PC only: "+ Add task" (addtask),
+   Edit (edittask, and movetask for another list), Not done (donetask) in the Done section, Add subtask, Move up /
+   down (the older "move"). A change shows at once as "Waiting for the PC" until the state confirms it; a refusal comes
+   back in the state's `results`. Nothing here deletes a task. */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const LOCAL = ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) && !new URLSearchParams(location.search).has("live");
@@ -16,6 +20,7 @@
   const PG = (window.SUI && SUI.page) || null;
   let S = null, sel = null, items = [], pending = null, OWNER = LOCAL;
   const gone = new Map();                                   // ref -> when acted on (hidden until the state catches up)
+  const ov = new Map(), adds = [];                          // task controls: ref -> {patch, match, reqs, t}; [{req, title, due, t}]
   const pinOver = new Map(), pinAt = new Map();             // ref -> pinned? (optimistic, until the state agrees)
 
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -91,7 +96,12 @@
      the someday ones should also be here... I'll miss things I haven't put a time to but are important") ---- */
   function sections(s) {
     const notes = OWNER ? (s.notes || {}) : {};
-    const tasks = (s.tasks || []).filter((t) => t.status !== "done" && !gone.has(t.ref));
+    const all = overlaid(s.tasks || []);
+    const tasks = all.filter((t) => t.status !== "done" && !gone.has(t.ref)).concat(OWNER ? adds.map(addRow) : []);
+    // the Done section (owner only): finished in the last 14 days, newest first, so "Not done" has a place to be tapped
+    const since = Date.now() - 14 * 864e5;
+    const doneRows = OWNER ? all.filter((t) => t.status === "done" && !locked(t.done_at) && Date.parse(t.done_at || "") > since)
+      .sort((a, b) => (b.done_at > a.done_at ? 1 : -1)).slice(0, 40) : [];
     const late = (t) => t.status === "overdue";
     const stale = (t) => t.risk === "stale";
     const soon = (t) => t.due && mins(t.due) < 24 * 60;
@@ -129,6 +139,7 @@
       ["stale", "Stale", false, [["Stale · over a week late: do it or drop it", sorted(tasks.filter(stale), (a, b) => pr(a) - pr(b))]]],
       ["aside", "Set aside", false, [["Set aside mail · newsletters and notices", mail.filter((m) => !m.important), true]]],
       ["hidden", "Hidden", false, [["Hidden by you", hidden, true]]],
+      ["done", "Done", false, [["Done · last 14 days", doneRows, true]]],
     ];
     secOf = new Map();
     for (const [key, , , groups] of list) if (SORTABLE.has(key)) groups[0][1].forEach((t) => secOf.set(t.ref, [key, groups[0][1]]));
@@ -180,21 +191,32 @@
 
   /* ---------------- list ---------------- */
   function taskRow(t, notes) {
-    const late = t.status === "overdue", urgent = late || t.priority === "P1";
+    const late = t.status === "overdue", urgent = late || t.priority === "P1", done = t.status === "done";
     const slot = t.slot && t.slot.label ? String(t.slot.label).replace(/^Today /, "") : "";
-    const r = h(`<div class="row${OWNER ? "" : " nock"}" tabindex="-1">
-      ${OWNER && secOf.has(t.ref) ? `<span class="grip" draggable="true" title="Drag to reorder (Alt+Up / Alt+Down)"></span>` : ""}
-      ${OWNER ? `<button type="button" class="ck ${urgent ? "urgent" : ""}" aria-label="Done"></button>` : ""}
+    const ctl = OWNER && !t._add && !t.hidden;                 // the row's own buttons (a waiting new task has none)
+    const sub = OWNER && t.parent_ref && !locked(t.parent_ref), lst = OWNER && t.list && !locked(t.list) && lists().length > 1;
+    const r = h(`<div class="row${OWNER ? "" : " nock"}${sub ? " subrow" : ""}${done ? " isdone" : ""}" tabindex="-1">
+      ${OWNER && secOf.has(t.ref) && !t._add ? `<span class="grip" draggable="true" title="Drag to reorder (Alt+Up / Alt+Down)"></span>` : ""}
+      ${OWNER && !t._add ? `<button type="button" class="ck ${done ? "on" : urgent ? "urgent" : ""}" aria-label="${done ? "Not done" : "Done"}" title="${done ? "Mark not done" : "Mark done"}"></button>` : OWNER ? `<span></span>` : ""}
       <div><div class="t">${tx(t.title) || "Task"}</div>
         <div class="m">${t.due_label ? `<span class="due ${late ? "late" : ""}">Due ${tx(t.due_label)}</span>` : ""}
           ${slot ? `<span class="plan">Planned ${tx(slot)}</span>` : ""}
           ${t.priority === "P1" ? `<span class="pri p1">P1</span>` : ""}
+          ${sub ? `<span class="lst">Subtask</span>` : ""}${lst ? `<span class="lst">${tx(t.list)}</span>` : ""}
+          ${t._pend ? `<span class="pend">${t._add ? "Adding" : "Waiting for the PC"}</span>` : ""}
           ${notes[t.ref] ? `<span class="nt">Note: ${tx(String(notes[t.ref]).slice(0, 40))}</span>` : ""}</div></div>
       <div><span class="when">${Number.isFinite(+t.est_min) && +t.est_min > 0 ? `${+t.est_min} min` : ""}</span>
-        ${OWNER ? `<span class="hov"><button type="button" class="ib" data-a="snooze" title="Snooze (H)">Snooze</button><button type="button" class="ib" data-a="book" title="Book time (B)">${t.slot ? "Unbook" : "Book"}</button></span>` : ""}</div></div>`);
-    if (OWNER) {
-      r.querySelector(".ck").onclick = (e) => { e.stopPropagation(); act(t, "done"); };
-      r.querySelectorAll(".ib").forEach((b) => b.onclick = (e) => { e.stopPropagation(); select(t); if (b.dataset.a === "snooze") openSnooze(); else book(t); });
+        ${OWNER && !t._add ? `<span class="hov">${done ? `<button type="button" class="ib" data-a="reopen" title="Mark not done (E)">Not done</button>` : `${ctl ? `<button type="button" class="ib wide" data-a="edit" title="Edit">Edit</button>${secOf.has(t.ref) ? `<button type="button" class="ib wide" data-a="up" title="Move up (Alt+Up)">&uarr;</button><button type="button" class="ib wide" data-a="down" title="Move down (Alt+Down)">&darr;</button>` : ""}` : ""}<button type="button" class="ib" data-a="snooze" title="Snooze (H)">Snooze</button><button type="button" class="ib" data-a="book" title="Book time (B)">${t.slot ? "Unbook" : "Book"}</button>`}</span>` : ""}</div></div>`);
+    if (OWNER && !t._add) {
+      r.querySelector(".ck").onclick = (e) => { e.stopPropagation(); if (done) reopen(t); else act(t, "done"); };
+      r.querySelectorAll(".ib").forEach((b) => b.onclick = (e) => {
+        e.stopPropagation();
+        const a = b.dataset.a;
+        if (a === "reopen") return reopen(t);
+        if (a === "edit") { select(t); return openForm("edit", t); }
+        if (a === "up" || a === "down") return moveBy(t, a === "up" ? -1 : 1);
+        select(t); if (a === "snooze") openSnooze(); else book(t);
+      });
     }
     return r;
   }
@@ -267,6 +289,7 @@
 
   /* ---------------- detail pane ---------------- */
   function select(x) {
+    closeForm();
     sel = x;
     document.querySelectorAll(".row").forEach((r) => r.classList.toggle("sel", r.dataset.ref === x.ref));
     const d = detail(x);
@@ -303,21 +326,31 @@
         <div class="chips" hidden></div>
         <a class="link" href="https://outlook.cloud.microsoft/mail/" target="_blank" rel="noopener">Open in Outlook ›</a>`}`;
     } else {
-      const late = x.status === "overdue";
+      const late = x.status === "overdue", done = x.status === "done", ctl = !ro && !x.hidden && !x._add;
       const bookLabel = x.booking === "never" ? "Allow booking" : (x.slot ? "Never book" : "Book time");
       const booking = { auto: x.slot ? "Booked automatically" : "Not booked", tap: "Not booked", tapped: "Booked on your request", never: "Never booked", agent: "Booked for another agent" }[x.booking] || "";
+      const par = OWNER && x.parent_ref && !locked(x.parent_ref) ? ((S.tasks || []).find((t) => t.ref === x.parent_ref) || {}).title : "";
+      const when = x.due_label ? x.due_label + (hhmm(x.due) && !/\d:\d/.test(x.due_label) && !locked(x.due) ? ` · ${hhmm(x.due)}` : "") : "";
       wrap.innerHTML = `<h2 class="d-h">${tx(x.title) || "Task"}</h2>
-        <p class="d-sub">${x.hidden ? "Hidden by you · " : ""}${SRC[x.source] || "Added here"}</p>
-        <dl class="facts">${fact("Due", x.due_label, late ? "late" : "")}${fact("Planned", x.slot && x.slot.label, "agent")}
+        <p class="d-sub">${x.hidden ? "Hidden by you · " : ""}${done ? "Done · " : ""}${SRC[x.source] || "Added here"}${x._pend ? ` · <span class="pend">${x._add ? "Adding" : "Waiting for the PC"}</span>` : ""}</p>
+        <dl class="facts">${fact("Due", when, late ? "late" : "")}${fact("Planned", x.slot && x.slot.label, "agent")}
+          ${OWNER && lists().length > 1 ? fact("List", x.list) : ""}${par ? fact("Subtask of", par) : ""}
           ${fact("Priority", x.priority)}${fact("Takes", Number.isFinite(+x.est_min) && +x.est_min > 0 ? `${+x.est_min} min` : "")}
           ${fact("Booking", booking)}</dl>
+        ${OWNER && x.details && !locked(x.details) ? `<div class="body">${tx(x.details)}</div>` : ""}
         ${x.why ? `<p class="why"><b>Why</b>${tx(x.why)}</p>` : ""}
-        ${ro ? "" : `<div class="acts">
+        ${ro ? "" : done && ctl ? `<div class="acts">
+          <button type="button" class="btn primary" data-a="reopen">Not done <kbd>E</kbd></button>
+          <button type="button" class="btn" data-a="edit">Edit</button>
+        </div>
+        ${x.link && /^https:\/\//.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open in Google Tasks ›</a>` : ""}` : `<div class="acts">
           <button type="button" class="btn primary" data-a="done">Done <kbd>E</kbd></button>
+          ${ctl ? `<button type="button" class="btn" data-a="edit">Edit</button>` : ""}
           <button type="button" class="btn" data-a="snooze">Snooze <kbd>H</kbd></button>
           <button type="button" class="btn" data-a="book">${bookLabel} <kbd>B</kbd></button>
           <button type="button" class="btn" data-a="${x.hidden ? "unhide" : "hide"}">${x.hidden ? "Show again" : "Hide"}</button>
-          ${narrow() && secOf.has(x.ref) ? `<button type="button" class="btn" data-a="up">Move up</button><button type="button" class="btn" data-a="down">Move down</button>` : ""}
+          ${ctl && x.google && !x.parent ? `<button type="button" class="btn" data-a="sub">Add subtask</button>` : ""}
+          ${ctl && secOf.has(x.ref) ? `<button type="button" class="btn" data-a="up">Move up <kbd>Alt+&uarr;</kbd></button><button type="button" class="btn" data-a="down">Move down <kbd>Alt+&darr;</kbd></button>` : ""}
         </div>
         <div class="chips" hidden></div>
         ${x.link && /^https:\/\//.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open in Google Tasks ›</a>` : ""}`}`;
@@ -338,6 +371,9 @@
       if (a === "book") return book(x);
       if (a === "pin") return togglePin(x);
       if (a === "up" || a === "down") return moveBy(x, a === "up" ? -1 : 1);
+      if (a === "edit") return openForm("edit", x);
+      if (a === "sub") return openForm("add", { parent: x });
+      if (a === "reopen") return reopen(x);
       act(x, a);
     });
     return wrap;
@@ -438,6 +474,167 @@
     }
   }
 
+  /* ---------------- task controls (owner / PC only; OWNER_ACTIONS.md section 11) ----------------
+     addtask on ref task:new; edittask, donetask {done}, movetask {list} on task:<id>. The form opens in the right panel
+     (phones: a box above the lists). Each change shows at once as "Waiting for the PC" (`ov` for a task, `adds` for a new
+     one) until the next state agrees; a refusal comes back in the state's `results` (matched by a one-off `req`). */
+  let form = null, waitT = [];
+  const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => "abcdefghijklmnopqrstuvwxyz"[b % 26]).join("");
+  const hhmm = (due) => (typeof due === "string" && due.length > 10 && !locked(due) ? due.slice(11, 16) : "");
+  const mkDue = (d, t) => (d ? (t ? `${d}T${t}:00+05:30` : d) : "");
+  const lists = () => ((S && S.lists) || []).filter((l) => l && l.id && !locked(l.title));
+  function dueLabel(due) {                                  // the page's twin of guardian/state.py _due_label
+    if (!due) return "";
+    const d = Date.UTC(+due.slice(0, 4), +due.slice(5, 7) - 1, +due.slice(8, 10)), n = ist();
+    const delta = Math.round((d - Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate())) / 864e5);
+    if (delta === 0) return "today" + (due.length > 10 ? " " + due.slice(11, 16) : "");
+    if (delta === 1) return "tomorrow";
+    if (delta === -1) return "yesterday";
+    return new Date(d).toLocaleDateString("en-GB", delta > 1 && delta < 7 ? { weekday: "short", timeZone: "UTC" } : { day: "2-digit", month: "short", timeZone: "UTC" });
+  }
+  const stateAgrees = (t, m) => Object.entries(m).every(([k, v]) => (k === "status" ? (v === "done") === (t.status === "done") : (t[k] || "") === (v || "")));
+  function overlaid(tasks) {                                // the waiting changes drawn over the state
+    return tasks.map((t) => { const o = ov.get(t.ref); return o ? Object.assign({}, t, o.patch, { _pend: true }) : t; });
+  }
+  function addRow(a) {                                      // a new task the PC hasn't confirmed yet
+    return { id: "pend:" + a.req, ref: "pend:" + a.req, title: a.title, status: "open", priority: "P2", due: a.due || null,
+      due_label: dueLabel(a.due), est_min: 0, source: "", _pend: true, _add: true };
+  }
+  function settleTasks(s) {                                 // the state agrees, the PC refused it, or 3 min passed
+    const res = new Map((s.results || []).map((r) => [r.req, r])), now = Date.now(), byRef = new Map((s.tasks || []).map((t) => [t.ref, t]));
+    const refused = (reqs) => reqs.map((q) => res.get(q)).find((r) => r && r.ok === false);
+    for (const [ref, o] of ov) {
+      const bad = refused(o.reqs), t = byRef.get(ref);
+      if (bad) toast(`Not saved: ${bad.detail || "the PC refused it"}`, false);
+      if (bad || !t || stateAgrees(t, o.match) || now - o.t > 180000) ov.delete(ref);
+    }
+    for (let i = adds.length - 1; i >= 0; i--) {
+      const a = adds[i], r = res.get(a.req);
+      if (r && r.ok === false) toast(`Not added: ${r.detail || "the PC refused it"}`, false);
+      if ((r && r.ok === false) || (r && r.ref && byRef.has(r.ref)) || now - a.t > 180000) adds.splice(i, 1);
+    }
+  }
+  function later() {                                        // the PC applies it at once; the site's state follows in seconds
+    waitT.forEach(clearTimeout);
+    if (LOCAL) { load(); return; }
+    waitT = [8000, 20000, 45000].map((ms) => setTimeout(() => { if (!pending) load(); }, ms));   // three reads at most
+  }
+  async function reopen(x) {                                // "Not done": the reversible way back (no delete exists)
+    if (!OWNER || x._noref) return;
+    flush();
+    const req = rnd(); gone.delete(x.ref);
+    ov.set(x.ref, { patch: { status: "open", done_at: null }, match: { status: "open" }, reqs: [req], t: Date.now() });
+    render();
+    try { await post({ agent: AGENT, ref: x.ref, action: "donetask", args: { done: false, req, title: titleOf(x) } }); toast("Marked not done", false); later(); }
+    catch (e) { ov.delete(x.ref); render(); toast(e.message, false); }
+  }
+  const fld = (label, el) => { const l = h(`<label class="f"><span class="fl"></span></label>`); l.firstChild.textContent = label; l.append(el); return l; };
+  const opt = (value, text, on) => { const o = document.createElement("option"); o.value = value; o.textContent = text; if (on) o.selected = true; return o; };
+  function taskForm(mode, x) {
+    const edit = mode === "edit", L = lists(), pre = !edit && x && x.parent ? x.parent : null;      // "Add subtask" presets the parent
+    const f = h(`<form class="tkform" novalidate autocomplete="off"><h2 class="d-h"></h2><p class="d-sub"></p></form>`);
+    f.querySelector("h2").textContent = edit ? "Edit task" : pre ? "Add a subtask" : "Add a task";
+    f.querySelector(".d-sub").textContent = edit ? titleOf(x) : pre ? `Under “${titleOf(pre)}”` : "Only the task is needed.";
+    const inp = (html, set) => { const e = h(html); if (set) set(e); return e; };
+    f.append(fld("Task", inp(`<input name="task" type="text" maxlength="160" required placeholder="What needs doing" spellcheck="true">`, (e) => { if (edit) e.value = x.title || ""; })));
+    const date = inp(`<input name="date" type="date" min="2000-01-01" max="2100-12-31">`, (e) => { if (edit && x.due && !locked(x.due)) e.value = x.due.slice(0, 10); });
+    const time = inp(`<input name="time" type="time" step="60">`, (e) => { if (edit) e.value = hhmm(x.due); });
+    time.disabled = !date.value;
+    date.onchange = () => { time.disabled = !date.value; if (!date.value) time.value = ""; };
+    const g = h(`<div class="fgrid"></div>`); g.append(fld("Due date", date), fld("Time (optional)", time)); f.append(g);
+    f.append(fld("Notes", inp(`<textarea name="notes" rows="3" maxlength="1000" placeholder="Details for this task"></textarea>`, (e) => { if (edit && x.details && !locked(x.details)) e.value = x.details; })));
+    if (L.length) {                                          // the lists Guardian watches (Google Tasks)
+      const sl = document.createElement("select"); sl.name = "list";
+      if (!edit) sl.append(opt("", "My default list", true));
+      L.forEach((l) => sl.append(opt(l.id, l.title, edit && x.list_id === l.id)));
+      const fixed = edit && (x.source !== "gtasks" || !!x.parent);          // only a task in Google Tasks changes list; a subtask stays
+      if (fixed) sl.disabled = true;
+      f.append(fld(edit ? "List" : "Which list", sl));
+      if (fixed) f.lastChild.append(h(`<span class="fh">${x.parent ? "A subtask stays in its parent's list." : "Only tasks from Google Tasks can change list."}</span>`));
+    }
+    if (!edit) {                                             // an optional parent: the new task becomes its subtask
+      const ps = document.createElement("select"); ps.name = "parent"; ps.append(opt("", "None: a normal task", !pre));
+      const open = (S.tasks || []).filter((t) => t.google && !t.parent && t.status !== "done" && !gone.has(t.ref) && !locked(t.title)).slice(0, 300);
+      open.forEach((t) => ps.append(opt(t.id, `${t.title}${t.list && lists().length > 1 ? " · " + t.list : ""}`, pre && pre.id === t.id)));
+      if (open.length) {
+        f.append(fld("Subtask of (optional)", ps));
+        const sl = f.elements.list, sync = () => { const p = open.find((t) => t.id === ps.value); if (sl) { if (p) sl.value = p.list_id; sl.disabled = !!p; } };
+        ps.onchange = sync; sync();
+      }
+    }
+    f.append(h(`<div class="acts"><button type="submit" class="btn primary" id="tkgo">${edit ? "Save" : "Add"}<kbd>Enter</kbd></button><button type="button" class="btn" id="tkx">Close<kbd>Esc</kbd></button></div>`));
+    f.append(h(`<p class="addmsg" id="tkmsg" role="status" aria-live="polite"></p>`));
+    f.onsubmit = (e) => { e.preventDefault(); submitForm(f, mode, x); };
+    f.querySelector("#tkx").onclick = () => { closeForm(); render(); };
+    f.onkeydown = (e) => { if (e.key === "Escape") { e.preventDefault(); closeForm(); render(); } };
+    return f;
+  }
+  function openForm(mode, x) {
+    if (!OWNER) return;
+    flush(); closeForm();
+    form = taskForm(mode, x);
+    $("#addbtn").setAttribute("aria-expanded", String(mode === "add"));
+    if (narrow()) { document.querySelectorAll(".inline-detail").forEach((e) => e.remove()); const b = $("#addbox"); b.hidden = false; b.replaceChildren(form); b.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+    else { if (mode === "add") { sel = null; document.querySelectorAll(".row.sel").forEach((r) => r.classList.remove("sel")); } $("#detail").replaceChildren(form); $("#detail").scrollTop = 0; }
+    setTimeout(() => form && form.elements.task.focus({ preventScroll: true }), 30);
+  }
+  function closeForm() {
+    if (!form) return;
+    form = null; $("#addbox").hidden = true; $("#addbox").replaceChildren();
+    $("#addbtn").setAttribute("aria-expanded", "false");
+    if (!narrow()) $("#detail").replaceChildren();
+  }
+  const fmsg = (f, text, kind) => { const m = f.querySelector("#tkmsg"); if (m) { m.className = "addmsg" + (kind ? " " + kind : ""); m.textContent = text; } };
+  function busy(f, on) { f.querySelector("#tkgo").disabled = on; f.classList.toggle("busy", on); }
+  async function submitForm(f, mode, x) {
+    if (f.classList.contains("busy")) return;
+    const v = (n) => ((f.elements[n] && f.elements[n].value) || "").trim();
+    const task = v("task").replace(/\s+/g, " "), date = v("date"), time = date ? v("time") : "", notes = v("notes");
+    if (!task) return fmsg(f, "Type the task.", "err");
+    if (time && !date) return fmsg(f, "A time needs a date.", "err");
+    busy(f, true); fmsg(f, mode === "add" ? "Adding…" : "Saving…", "wait");
+    try {
+      if (mode === "add") {
+        const a = { task, req: rnd(), title: task.slice(0, 160) };
+        if (date) a.date = date; if (time) a.time = time; if (notes) a.notes = notes;
+        const par = f.elements.parent && f.elements.parent.value;
+        if (par) a.parent = par;
+        else if (f.elements.list && f.elements.list.value) a.list = f.elements.list.value;
+        await post({ agent: AGENT, ref: "task:new", action: "addtask", args: a });
+        adds.push({ req: a.req, title: task, due: mkDue(date, time), t: Date.now() });
+        ["task", "date", "time", "notes"].forEach((n) => { f.elements[n].value = ""; }); f.elements.time.disabled = true;
+        f.elements.task.focus();
+        fmsg(f, LOCAL ? "Added." : "Sent. The PC adds it in a few seconds; it shows in the list as “Adding” until then.", "ok");
+        render(); later();
+      } else {
+        const cur = { task: x.title || "", date: x.due && !locked(x.due) ? x.due.slice(0, 10) : "", time: hhmm(x.due), notes: x.details && !locked(x.details) ? x.details : "" };
+        const nw = { task, date, time, notes }, a = {};
+        for (const k of Object.keys(cur)) if (nw[k] !== cur[k]) a[k] = nw[k];
+        const to = f.elements.list && !f.elements.list.disabled ? f.elements.list.value : "", mv = to && to !== x.list_id;
+        if (!Object.keys(a).length && !mv) { busy(f, false); return fmsg(f, "Nothing changed.", "wait"); }
+        const reqs = [], patch = {}, match = {};
+        if (Object.keys(a).length) {
+          const req = rnd(); reqs.push(req);
+          if ("task" in a) { patch.title = task; match.title = task; }
+          if ("notes" in a) { patch.details = notes.slice(0, 600); match.details = notes.slice(0, 600); }
+          if ("date" in a || "time" in a) { const d = mkDue(date, time); patch.due = d || null; patch.due_label = dueLabel(d); match.due = d; }
+          ov.set(x.ref, { patch, match, reqs, t: Date.now() }); render();
+          await post({ agent: AGENT, ref: x.ref, action: "edittask", args: Object.assign({ req, title: titleOf(x) }, a) });
+        }
+        if (mv) {
+          const req = rnd(), o = ov.get(x.ref) || { patch, match, reqs, t: Date.now() }, nm = (lists().find((l) => l.id === to) || {}).title || "";
+          o.reqs.push(req); Object.assign(o.patch, { list_id: to, list: nm }); o.match.list_id = to; ov.set(x.ref, o); render();
+          await post({ agent: AGENT, ref: x.ref, action: "movetask", args: { list: to, req, title: titleOf(x) } });
+        }
+        closeForm(); toast(LOCAL ? "Saved" : "Saved; the PC applies it in a few seconds", false); render(); later();
+      }
+    } catch (e) {
+      if (mode === "edit") { ov.delete(x.ref); render(); }
+      fmsg(f, e.message, "err");
+    }
+    busy(f, false);
+  }
+
   /* ---------------- actions: optimistic, 5 s undo, then sent ---------------- */
   const LEAVES = new Set(["done", "snooze", "hide", "unhide", "notimportant", "ignoresender"]);
   const WORD = { done: "Done", hide: "Hidden", unhide: "Back in your list", notimportant: "Marked not important", ignoresender: "Sender ignored", maketask: "Task made" };
@@ -478,7 +675,9 @@
     const r = await fetch("/api/owner/act", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), credentials: "same-origin" });
     if (r.ok) return r.json().catch(() => ({}));
     if (r.status === 401 && window.SUI && SUI.signIn) setTimeout(SUI.signIn, 300);
-    const why = r.status === 401 ? "Sign in again" : r.status === 429 ? "Too many changes, wait a bit" : "Couldn't save";
+    const j = await r.json().catch(() => ({}));
+    const why = r.status === 401 ? "Sign in again" : r.status === 429 ? "Too many changes, wait a bit"
+      : r.status < 500 && j && typeof j.error === "string" && j.error ? j.error.slice(0, 200) : "Couldn't save";
     throw new Error(why);
   }
   let tt = null;
@@ -500,7 +699,7 @@
     if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); items[i + 1] && select(items[i + 1]); }
     else if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); items[i - 1] && select(items[i - 1]); }
     else if (!sel || !OWNER) return;
-    else if (e.key === "e") act(sel, "done");
+    else if (e.key === "e") { if (sel.status === "done") reopen(sel); else act(sel, "done"); }
     else if (e.key === "h") openSnooze();
     else if (e.key === "b") book(sel);
     else if (e.key === "p") togglePin(sel);
@@ -526,6 +725,7 @@
     if (!S) return;
     const secs = sections(S);
     header(S, secs); list(secs);
+    if (form) return;                                        // an open form keeps the right panel
     const still = sel && items.find((x) => x.ref === sel.ref);
     if (still) select(still);
     else if (items[0] && !narrow()) select(items[0]);
@@ -553,15 +753,19 @@
       // what was acted on stays out of the list until the state catches up: at once on the PC, the site waits
       // for the PC's next push (at most 3 min)
       for (const [ref, t] of gone) if (LOCAL || Date.now() - t > 180000) gone.delete(ref);
-      settleMoves(S); settlePins(S);
+      settleMoves(S); settlePins(S); settleTasks(S);
+      $("#addbtn").hidden = !OWNER;
       render();
     } catch (_) {
       if (!S) { $("#list").replaceChildren(h(`<div class="empty">Can't reach Guardian right now.</div>`)); $("#sum").textContent = ""; }
     }
   }
+  const addBtn = $("#addbtn");
+  if (addBtn) addBtn.onclick = () => { if (form && addBtn.getAttribute("aria-expanded") === "true") { closeForm(); render(); } else openForm("add"); };
   load();
   // crossing the phone width: move the open item between the right panel and the inline spot under its row
   matchMedia("(max-width: 860px)").addEventListener("change", () => {
+    closeForm();
     document.querySelectorAll(".inline-detail").forEach((e) => e.remove());
     if (!narrow()) $("#detail").replaceChildren();
     render();

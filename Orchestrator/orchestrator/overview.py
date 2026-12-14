@@ -12,7 +12,7 @@ import json
 import urllib.request
 from datetime import datetime, timedelta
 
-from . import PORT, ROOT, ledger, present_agents
+from . import PORT, ROOT, ledger, shown_agents
 from . import costs as _costs
 from . import supervisor as _sup
 
@@ -136,7 +136,7 @@ def build(now: datetime | None = None, fetch=fetch_state) -> dict:
     day = now.date().isoformat()
     shown = ledger.shown(ledger.read(day), now)
     agents, needs, states = [], [], {}
-    for aid, meta in sorted(present_agents().items(), key=lambda kv: kv[1]["num"]):
+    for aid, meta in sorted(shown_agents().items(), key=lambda kv: kv[1]["num"]):   # HIDDEN left out
         extra = ledger.extra_agents().get(aid) or {}          # an agent this PC added: its own card text
         info = INFO.get(aid, {"port": 8780 + meta["num"], "page": f"/{aid}/",
                               "what": str(extra.get("what") or ""), "when": str(extra.get("when") or "")})

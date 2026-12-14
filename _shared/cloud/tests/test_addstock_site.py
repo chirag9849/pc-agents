@@ -53,7 +53,59 @@ class Forward(Base):
             publisher.apply_site_act(self.item("equity", "stock:new", "addstock", {"stock": "AAPL"}))
 
 
+class StockControlsForward(Base):
+    """removestock / restorestock / position (OWNER_ACTIONS.md section 12): forwarded unchanged, acked from the answer
+    (never his figures), a refusal is dropped (the page reads the reason from state `results`)."""
+    POS = {"op": "sell", "qty": 4, "price": 187.25, "date": "2026-12-10", "req": "abcdefgh", "title": "Eternal"}
+
+    def test_position_forwarded_unchanged_and_acked_without_figures(self):
+        self.fake.answers["position"] = (200, {"ok": True, "outcome": "sold", "title": "ETERNAL · Eternal",
+                                               "detail": "Sold some of ETERNAL. Your quantity is lower."})
+        out = publisher.apply_site_act(self.item("equity", "stock:ETERNAL", "position", dict(self.POS)))
+        self.assertEqual(out, "sold")
+        (path, body), = self.fake.calls
+        self.assertEqual((path, body), ("/api/owner/act", {"ref": "stock:ETERNAL", "action": "position", "args": self.POS}))
+        (a,) = self.acks
+        self.assertEqual((a["agent"], a["title"], a["outcome"], a["ref"]), ("equity", "ETERNAL · Eternal", "sold", "stock:ETERNAL"))
+        self.assertNotIn("187", json.dumps(a))
+
+    def test_remove_and_restore_are_forwarded(self):
+        self.fake.answers["removestock"] = (200, {"ok": True, "outcome": "removed", "title": "ITC · ITC", "detail": "Off your list."})
+        self.fake.answers["restorestock"] = (200, {"ok": True, "outcome": "restored", "title": "ITC · ITC", "detail": "Back."})
+        self.assertEqual(publisher.apply_site_act(self.item("equity", "stock:ITC", "removestock", {"sell_price": 250})), "removed")
+        self.assertEqual(publisher.apply_site_act(self.item("equity", "stock:ITC", "restorestock", {})), "restored")
+        self.assertEqual([c[1]["action"] for c in self.fake.calls], ["removestock", "restorestock"])
+
+    def test_refusal_is_dropped_and_busy_stays_queued(self):
+        self.fake.answers["position"] = (422, {"ok": False, "outcome": "refused", "detail": "You hold 3"})
+        with self.assertRaises(publisher.Refused):
+            publisher.apply_site_act(self.item("equity", "stock:ETERNAL", "position", dict(self.POS)))
+        self.assertEqual(self.acks, [])
+        self.fake.answers["position"] = (503, {"ok": False, "outcome": "error"})
+        with self.assertRaises(publisher.requests.RequestException):
+            publisher.apply_site_act(self.item("equity", "stock:ETERNAL", "position", dict(self.POS)))
+
+
 class PublicCopy(unittest.TestCase):
+    def test_visitors_get_no_removed_list_no_results_and_no_sales(self):
+        st = {"markets": {"india": {"name": "India", "currency": "INR", "stocks": [
+            {"symbol": "ETERNAL", "name": "Eternal", "ref": "stock:ETERNAL", "last": 250.5,
+             "position": {"avg_cost": 212.5, "qty": 36, "sales": [{"date": "2026-12-10", "qty": 4, "price": 187.25}]}}]}},
+            "removed": [{"ref": "stock:ZOMATOX", "symbol": "ZOMATOX", "name": "Zomatox Ltd", "market": "india",
+                         "removed": "2026-12-13", "sold": True}],
+            "results": [{"req": "abcdefgh", "at": "2026-12-13T15:00:00+05:30", "action": "removestock", "ok": True,
+                         "outcome": "removed", "symbol": "ZOMATOX", "name": "Zomatox Ltd", "market": "india",
+                         "detail": "ZOMATOX is off your list."}]}
+        full, pub = publisher.site_state("equity", st)
+        self.assertNotIn("removed", pub)
+        self.assertNotIn("results", pub)
+        text = json.dumps(pub, ensure_ascii=False)
+        for secret in ("ZOMATOX", "Zomatox", "187.25", "off your list", "abcdefgh", "212.5"):
+            self.assertNotIn(secret, text)
+        self.assertEqual(len(full["removed"]), 1)                                              # the owner's copy keeps both
+        self.assertEqual(full["results"][0]["req"], "abcdefgh")
+        self.assertEqual(public_state("equity", st).keys() & {"removed", "results"}, set())
+
     def test_new_stock_position_and_thesis_masked_for_visitors(self):
         st = {"markets": {"india": {"name": "India", "currency": "INR", "stocks": [
             {"symbol": "ETERNAL", "name": "Eternal", "ref": "stock:ETERNAL", "pending": True, "last": 250.5,

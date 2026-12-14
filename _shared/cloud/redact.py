@@ -86,7 +86,7 @@ KEEP_KEYS = {
     "id", "task_id", "ref", "source_id", "job_id", "kind", "type", "status", "status_level", "level",
     "priority", "mode", "agent", "risk", "via", "freshness", "impact", "market", "symbol", "currency",
     "color", "page", "short", "name", "label", "due_label", "deadline_label", "posted", "when", "tag",
-    "actions", "browser", "version", "decode_status", "application_status", "outcome", "channels", "source",
+    "actions", "browser", "version", "decode_status", "outcome", "channels", "source",
     "sector", "report_time", "task_state", "how", "d", "t", "at", "ts", "start", "end", "due", "date",
     "day", "received", "position", "handled", "pinned",
 }
@@ -313,11 +313,38 @@ EQ_MARKET_PRICE_KEYS = {"last", "price", "close", "low", "high"}
 EQ_HEADLINE_PATHS = ("news", "highlights", "brief", "pings", "day_alerts")
 
 
+# The Assets section (2026-12-13): public market data (prices, averages, ratio, rule lines with their numbers) stays
+# visible; the research view's text is masked like an analyst digest (verdict, sources and links stay, as for broker research).
+ASSET_TEXT_KEEP = {"reason", "label", "group", "name", "symbol", "kind", "state", "verdict", "skipped", "note", "bond_note",
+                   "headline", "freshness", "currency", "source", "id", "brief", "from", "to", "as_of", "ref", "yahoo"}
+
+
+def _asset_leaf(path, v):
+    key = path[-1] if path else ""
+    if v is None or isinstance(v, (bool, int, float)):
+        return KEEP
+    if not isinstance(v, str) or v == "" or locked(v):
+        return KEEP
+    if key == "url":
+        return KEEP if v.startswith(("http://", "https://")) else ""
+    if key in ASSET_TEXT_KEEP or TIMEISH.match(v) or time_key(key):
+        return KEEP
+    return mask(v)                                    # the research summary, and any field not listed: deny by default
+
+
+# His stock controls (2026-12-13): the removed list and the results of removing / buying / selling are his alone.
+# A visitor's copy has neither key at all, not even masked (a masked "removed" list would still show how many).
+EQ_OWNER_ONLY = ("removed", "results")
+
+
 def _equity(st: dict) -> dict:
     note_positions(st)
+    st = {k: v for k, v in st.items() if k not in EQ_OWNER_ONLY}
 
     def leaf(path, v):
         key = path[-1] if path else ""
+        if path[:1] == ("assets",):
+            return _asset_leaf(path, v)
         if "position" in path:                            # his cost, target, return: all of it
             return mask(v)
         if "view" in path and "research" not in path:     # a design rule (2026-11-25): his stance, why, shaky, expected return

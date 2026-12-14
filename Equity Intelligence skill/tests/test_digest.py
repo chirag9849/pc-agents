@@ -196,6 +196,13 @@ class ResearchRead(unittest.TestCase):
         self.assertTrue(core.read_due("ITC", recent, T, NOW, c))                # a new broker action, 5 days on
         self.assertFalse(core.read_due("ITC", {"searches": {"2026-12": 58}}, thesis(), NOW, c))
 
+    def test_day_limit_spreads_the_reads(self):
+        c = dict(CFG, research_read_days=14, research_max_searches=3, research_searches_month=60, research_searches_day=6)
+        day = NOW.astimezone(core.IST).date().isoformat()
+        self.assertTrue(core.read_due("ITC", {"searches_day": {day: 3}}, thesis(), NOW, c))
+        self.assertFalse(core.read_due("ITC", {"searches_day": {day: 4}}, thesis(), NOW, c))
+        self.assertTrue(core.read_due("ITC", {"searches_day": {"2026-01-01": 60}}, thesis(), NOW, c))
+
 
 class RunDigests(unittest.TestCase):
     def setUp(self):

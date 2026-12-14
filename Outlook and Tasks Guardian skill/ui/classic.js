@@ -86,12 +86,12 @@
       bucket("Today", "#ff5a5a", b.today, "booked or due today"),
       bucket("Overdue", "#ffb02e", b.overdue, "past due"),
       bucket("This week", "#1e6cff", b.week, "next 7 days"),
-      bucket("Later", "#5a6a90", b.later, "no date or further out"));
+      bucket("Later", "var(--sui-mute)", b.later, "no date or further out"));
     // tasks he hid: signed in only, each with "Show again" in its menu
     const hid = (Array.isArray(S.hidden_tasks) ? S.hidden_tasks : []).map((x) => Object.assign({}, x, { hidden: true }));
-    const hidBox = hid.length ? bucket("Hidden", "#5a6a90", hid, "not in my lists, no pings", "details") : null;
+    const hidBox = hid.length ? bucket("Hidden", "var(--sui-mute)", hid, "not in my lists, no pings", "details") : null;
     if (hidBox) hidBox.classList.add("sui-owneronly");
-    $("#board2").replaceChildren(...[bucket("Stale", "#8a93a8", b.stale, "over a week late: do it or drop it", "details"), hidBox].filter(Boolean));  // replaceChildren(null) writes the word "null"
+    $("#board2").replaceChildren(...[bucket("Stale", "var(--sui-mute-2)", b.stale, "over a week late: do it or drop it", "details"), hidBox].filter(Boolean));  // replaceChildren(null) writes the word "null"
     const outlook = (S.connections || []).find((c) => c.id === "outlook");
     // On the public site mail items carry no subject or sender: headline only.
     $("#mail").replaceChildren(...(S.mail.length ? S.mail.slice(0, 12).map(mailRow)

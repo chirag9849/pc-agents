@@ -1,7 +1,10 @@
 // Runs the real Worker (src/index.js) in plain node: the Durable Object gets an in-memory SQLite, and every outgoing
 // fetch goes to a fake stand-in for the invite service. Nothing reaches the network. Used by relay_invites_check.mjs,
 // relay_invites_page_check.mjs and preview_relay_invites.mjs.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 
 export const UPSTREAM = "https://invites.example.test";
@@ -12,7 +15,14 @@ export async function loadWorker({ strict = false } = {}) {
   const src = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   if (!src.includes(IMPORT)) throw new Error("src/index.js: the cloudflare:workers import moved");
   globalThis.WebSocketRequestResponsePair ??= class {};
-  const url = "data:text/javascript;base64," + Buffer.from(src.replace(IMPORT, STUB)).toString("base64");
+  // A copy in a temporary folder (with the other src/*.js modules next to it), so its own relative imports resolve.
+  const dir = mkdtempSync(join(tmpdir(), "worker-"));
+  const srcDir = new URL("../src/", import.meta.url);
+  for (const f of readdirSync(srcDir)) {
+    if (f.endsWith(".js") && f !== "index.js") writeFileSync(join(dir, f), readFileSync(new URL(f, srcDir)));
+  }
+  writeFileSync(join(dir, "index.js"), src.replace(IMPORT, STUB));
+  const url = pathToFileURL(join(dir, "index.js")).href;
   if (!strict) return import(url);
   const restore = forbidAtModuleScope();
   try { return await import(url); } finally { restore(); }
@@ -38,11 +48,21 @@ function forbidAtModuleScope() {
   return () => { while (undo.length) undo.pop()(); };
 }
 
+export const VALUE_MAX = 2000000;   // bytes: a Durable Object's largest string or blob
 // -> {env, db, fetch(Request)}: one Worker with its own empty Durable Object
 export function makeSite(mod, vars) {
   const db = new DatabaseSync(":memory:");
   const ctx = {
-    storage: { sql: { exec(q, ...a) { const rows = db.prepare(q).all(...a); return { toArray: () => rows }; } } },
+    storage: {
+      // as on Cloudflare: one string or blob holds at most 2 MB ("string or blob too big")
+      sql: { exec(q, ...a) {
+        for (const v of a) if (typeof v === "string" && Buffer.byteLength(v) > VALUE_MAX) throw new Error("string or blob too big: SQLITE_TOOBIG");
+        const rows = db.prepare(q).all(...a); return { toArray: () => rows }; } },
+      transactionSync(fn) {
+        db.exec("BEGIN");
+        try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; }
+      },
+    },
     getWebSockets: () => [],
     setWebSocketAutoResponse() {},
   };
@@ -58,7 +78,9 @@ export function fakeInvites(key) {
   const profiles = [], invites = [], calls = [];
   const learning = { state: "on", changed: null };
   const messages = { state: "off", changed: null, ends: null };
-  const switches = { learning: true, messages: true };          // false: an invite service that does not know about learning yet
+  const switches = { learning: true, messages: true };
+  // GET /admin/usage: the owner's use counts (made-up labels only); tests replace it, or set usage.fail to a status
+  const usage = { data: { days: [], parts: {}, friends: [], totals: {} }, fail: 0 };          // false: an invite service that does not know about learning yet
   let n = 0;
   const reply = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json" } });
   const now = () => new Date().toISOString();
@@ -95,6 +117,7 @@ export function fakeInvites(key) {
     const route = `${init.method} ${String(url).slice(UPSTREAM.length)}`;
     const b = init.body ? JSON.parse(init.body) : {};
     if (route === "GET /admin/overview") return reply(overview());
+    if (route === "GET /admin/usage?days=14") return usage.fail ? reply({ error: "down" }, usage.fail) : reply(usage.data);
     if (route === "POST /admin/profiles") { const p = addProfile(b.name); return reply({ id: p.id, name: p.name }); }
     if (route === "POST /admin/invites") {
       if (!profiles.some((p) => p.id === b.profile_id)) return reply({ error: "That profile does not exist." }, 404);
@@ -137,5 +160,5 @@ export function fakeInvites(key) {
     }
     return reply({ error: "no such route" }, 404);
   }
-  return { fetch, calls, addProfile, addInvite, overview, learning, messages, switches };
+  return { fetch, calls, addProfile, addInvite, overview, learning, messages, switches, usage };
 }

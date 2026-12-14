@@ -186,9 +186,17 @@ def new_task(g, p: dict) -> dict:
         now = g.now_fn()
         google = False
         if g._on(g.gtasks):
-            # his own asks (by voice via Jarvis) go to his list; tasks an agent decided on go to "From my agents"
-            lid, gid = g.gtasks.add(title, notes=notes, due=due, list_id=None if via == "jarvis" else g._agent_list())
+            # his own asks (by voice via Jarvis, or from his page: via "site") go to his list, or the list he chose
+            # (p["list_id"], 2026-12-13); tasks an agent decided on go to "From my agents". p["parent"] = the Google
+            # id of a task in that list: the new task becomes its subtask.
+            parent = str(p.get("parent") or "") or None
+            want = str(p.get("list_id") or "") or None
+            own = via in ("jarvis", "site")
+            kw = {"parent": parent} if parent else {}
+            lid, gid = g.gtasks.add(title, notes=notes, due=due, list_id=want or (None if own else g._agent_list()), **kw)
             fields = dict(list_id=lid, title=title, notes=notes, due=due, link="https://tasks.google.com/")
+            if parent:
+                fields["parent"] = parent
             source, sid, google = "gtasks", gid, True
         else:
             import uuid
@@ -203,7 +211,7 @@ def new_task(g, p: dict) -> dict:
             req = g.store.get("requested_reminders", {}) or {}
             req[str(row["id"])] = due
             g.store.put("requested_reminders", req)
-        who = "by voice via Jarvis" if via == "jarvis" else f"via {via}"
+        who = "by voice via Jarvis" if via == "jarvis" else "from the website" if via == "site" else f"via {via}"
         g.store.log(now, "task", f"Added {who}: {title[:60]}")
         g._ev(now, "task", title, f"Added {who}", ref=f"task:{row['id']}")
         if not row["est_min"]:

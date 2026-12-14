@@ -61,6 +61,11 @@ def build(g, now: datetime) -> dict:
     rows = st.tasks()
     # design note: the order he put his tasks in (Google Tasks order; "move" from the page); the page sorts by position.
     pos = task_order.keys(rows, st.get("gtasks_lists", []) or [])
+    # task controls on his page: the lists he can choose, each task's list name and details (its
+    # Google Tasks notes), and a subtask's parent as a ref (Google parent id -> the register's task)
+    lists = [x for x in (st.get("gtasks_list_info") or []) if isinstance(x, dict) and x.get("id")]
+    list_name = {x["id"]: x.get("title") or "" for x in lists}
+    by_gid = {task_order.google_id(r): r["id"] for r in rows if task_order.google_id(r)}
     for t in rows:
         if t.get("hidden"):                           # a design rule: off the lists and the counts, no pings
             hidden_out.append({"id": t["id"], "ref": f"task:{t['id']}", "title": t["title"], "status": t["status"],
@@ -97,6 +102,8 @@ def build(g, now: datetime) -> dict:
             # task order (2026-11-22): sortable string, ascending = his order; list_id: "move" only within a list
             "position": pos[t["id"]], "list_id": t.get("list_id") or "",
             "google": bool(task_order.google_id(t) and t.get("list_id")), "parent": t.get("parent") or "",
+            "parent_ref": f"task:{by_gid[t['parent']]}" if t.get("parent") and t["parent"] in by_gid else "",
+            "list": list_name.get(t.get("list_id") or "", ""), "details": (t.get("notes") or "")[:600],
             # a design rule (owner actions): the ref the website's buttons and notes use, and how booking works for it
             "ref": f"task:{t['id']}", "book": bool(t.get("book")), "nobook": bool(t.get("nobook")),
             "booking": ("agent" if t["source"] == "agent" else "never" if t.get("nobook") else "tapped" if t.get("book")
@@ -192,6 +199,7 @@ def build(g, now: datetime) -> dict:
         "day": {"date": today.isoformat(), "label": now.strftime("%a %d %b").upper(), "now": now.isoformat(),
                 "start_hour": int(cfg["hours"]["day_start"][:2]) - 1, "end_hour": min(24, int(cfg["hours"]["day_end"][:2]) + 1),
                 "events": events},
+        "lists": lists, "results": (st.get("task_results") or [])[-20:],
         "tasks": tasks_out, "hidden_tasks": hidden_out, "mail": mail, "pinned": pinned,
         "calendar_mode": planner.mode(cfg), "activity": st.activity(40),
         "next_notification": nxt, "connections": conns,

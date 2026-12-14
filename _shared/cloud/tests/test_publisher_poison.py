@@ -54,11 +54,11 @@ class PoisonTests(unittest.TestCase):
     def test_inf_in_one_agent_does_not_stop_the_rest(self):
         pushed = self._run({"equity": {"markets": {"india": {"stocks": [{"symbol": "X", "last": math.inf}]}}},
                             "guardian": {"n": float("nan")}})
-        self.assertEqual(set(pushed), set(publisher.AGENT_PORTS))
+        self.assertEqual(set(pushed), set(publisher.AGENT_PORTS) - publisher.OFF_SITE)   # Placement is off the site
 
     def test_site_refusing_one_agent_does_not_stop_the_rest(self):
         pushed = self._run({}, push_fail=("guardian",))
-        self.assertEqual(set(pushed), set(publisher.AGENT_PORTS) - {"guardian"})
+        self.assertEqual(set(pushed), set(publisher.AGENT_PORTS) - {"guardian"} - publisher.OFF_SITE)
 
 
 class ResyncTests(unittest.TestCase):

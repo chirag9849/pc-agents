@@ -78,7 +78,7 @@
     built = true;
     const host = document.querySelector(".top .right, .ap-top .right");   // homepage / agent pages
     const slot = el("span", { class: "sui-signin" + (host ? "" : " sui-signin-fixed") });
-    if (host) { const live = host.querySelector(".sui-live"); live ? host.insertBefore(slot, live) : host.append(slot); }
+    if (host) { const live = host.querySelector(".sui-live, .sui-theme-toggle"); live ? host.insertBefore(slot, live) : host.append(slot); }
     else document.body.append(slot);
     if (isOwner) {
       slot.append(el("span", { class: "who" }, "Signed in"), el("button", { class: "sui-btn", type: "button", onclick: signOut }, "Sign out"));

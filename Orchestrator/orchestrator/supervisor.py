@@ -32,7 +32,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta
 
-from . import ROOT, SHARED, SUBAGENTS, ledger, present_agents
+from . import ROOT, SHARED, SUBAGENTS, ledger, present_agents, shown_agents, HIDDEN, OFF
 
 try:                                      # the flow watchdog (_shared/flow): off unless its config says enabled
     import sys as _sys
@@ -353,6 +353,11 @@ class Supervisor:
             return
         st["fails"] = st.get("fails", 0) + 1
         st["up"], st["error"] = False, err
+        if a["id"] in OFF:                   # switched off on purpose: not answering is expected, no restart, no alert
+            if self.s["incidents"].pop(f"down:{a['id']}", None):
+                log.info("incident down:%s dropped: the agent is switched off on purpose", a["id"])
+            st["down_since"] = st.get("down_since") or _iso(now)
+            return
         st["down_since"] = st.get("down_since") or _iso(now)
         log.info("%s missed check %d (%s)", a["id"], st["fails"], err)
         down_min = (now - _dt(st["down_since"])).total_seconds() / 60
@@ -578,24 +583,38 @@ class Supervisor:
             save(self.s)
 
 
+def _about_hidden(key: str) -> bool:
+    """True for an incident key that names a HIDDEN agent, e.g. "down:placement"."""
+    return any(part in HIDDEN for part in str(key).split(":")[1:])
+
+
+def _off_down(key: str) -> bool:
+    """True for the "is down" incident of an agent switched off on purpose (OFF), e.g. "down:academic"."""
+    kind, _, aid = str(key).partition(":")
+    return kind == "down" and aid in OFF
+
+
 def summary(now: datetime | None = None) -> dict:
     """The `health` field of /api/overview: small and plain, for the homepage's Health line."""
     s = load()
     now = now or _now()
     agents = []
-    for aid, m in sorted(present_agents().items(), key=lambda kv: kv[1]["num"]):
+    for aid, m in sorted(shown_agents().items(), key=lambda kv: kv[1]["num"]):   # a HIDDEN agent is not on the homepage
         a = (s.get("agents") or {}).get(aid) or {}
         agents.append({"id": aid, "short": m["short"], "up": bool(a.get("up")), "last_check": a.get("last_check"),
                        "last_ok": a.get("last_ok"), "task_state": a.get("task_state"),
-                       "restarts_hour": len([r for r in a.get("restarts", []) if _dt(r) and now - _dt(r) < timedelta(hours=1)])})
+                       "restarts_hour": len([r for r in a.get("restarts", []) if _dt(r) and now - _dt(r) < timedelta(hours=1)]),
+                       "off": aid in OFF})
     p = s.get("publisher") or {}
-    inc = [{"key": i["key"], "title": i["title"], "since": i["since"]} for i in (s.get("incidents") or {}).values()]
+    # an incident about a HIDDEN agent ("down:placement") is not shown either: the agent itself is off the homepage
+    inc = [{"key": i["key"], "title": i["title"], "since": i["since"]} for i in (s.get("incidents") or {}).values()
+           if not _about_hidden(i.get("key", "")) and not _off_down(i.get("key", ""))]
     checked = _dt(s.get("checked_at"))
     fresh = bool(checked and now - checked < timedelta(minutes=5))
     return {"checked_at": s.get("checked_at"), "supervising": fresh, "agents": agents,
             "publisher": {"last_push": p.get("last_push"), "age_min": p.get("age_min"), "site_ok": p.get("site_ok"),
                           "task_state": p.get("task_state")},
-            "incidents": inc, "ok": fresh and not inc and all(a["up"] for a in agents)}
+            "incidents": inc, "ok": fresh and not inc and all(a["up"] or a["off"] for a in agents)}
 
 
 def run_forever(sup: Supervisor | None = None):

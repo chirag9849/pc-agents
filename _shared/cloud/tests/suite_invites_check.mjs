@@ -139,3 +139,110 @@ test("with the Relay variable unset the Relay routes say so and the suite still 
   assert.equal((await call("/api/relay/overview")).status, 404);
   assert.equal((await call("/api/suite/overview")).status, 200);
 });
+
+// ---- Suite use counts (2026-12-13): the owner's view passes through; everyone else gets buckets only
+const DAYS = Array.from({ length: 14 }, (_, i) => `2026-12-${String(i + 1).padStart(2, "0")}`);
+const USAGE = {
+  days: DAYS,
+  parts: { jarvis: ["commands", "done", "failed", "ignored"], "second-brain": ["looks", "cards", "saved", "used"], agents: ["events", "pings", "acks"] },
+  friends: [
+    { id: "i_secretid1", name: "friend-a", profile: "Friend A", status: "activated", platform: "windows", updated: "2026-12-14T08:00:00.000Z",
+      parts: { jarvis: { totals: { commands: 57, done: 50, failed: 4, ignored: 3 }, days: { "2026-12-03": { commands: 57, done: 50, failed: 4, ignored: 3 } } },
+        agents: { totals: { events: 7, pings: 2, acks: 1 }, days: { "2026-12-04": { events: 7, pings: 2, acks: 1 } } } } },
+    { id: "i_secretid2", name: "", profile: "Friend B", status: "cancelled", platform: "windows", updated: "2026-12-12T08:00:00.000Z",
+      parts: { jarvis: { totals: { commands: 6, done: 6, failed: 0, ignored: 0 }, days: { "2026-12-05": { commands: 6, done: 6, failed: 0, ignored: 0 } } } } },
+  ],
+  totals: { jarvis: { commands: 63, done: 56, failed: 4, ignored: 3 }, "second-brain": { looks: 0, cards: 0, saved: 0, used: 0 },
+    agents: { events: 7, pings: 2, acks: 1 } },
+};
+
+test("usage: the owner gets the full view through one fixed path, with the SUITE key", async () => {
+  fake.usage.data = USAGE;
+  const r = await call("/api/suite/usage");
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, USAGE);
+  assert.equal(fake.calls.at(-1).url, UPSTREAM + "/admin/usage?days=14");
+  assert.deepEqual(seenKeys, ["Bearer " + SUITE_KEY]);
+});
+
+test("usage: signed out, the owner's view is 401 and nothing goes upstream; it is read only", async () => {
+  assert.equal((await call("/api/suite/usage", { auth: false })).status, 401);
+  assert.equal(fake.calls.length, 0);
+  assert.equal((await post("/api/suite/usage", {})).status, 405);
+  assert.equal((await post("/api/suite/usage/public", {})).status, 405);
+});
+
+test("usage: a visitor gets buckets only, never a label, a name, an id, a date or an exact number", async () => {
+  fake.usage.data = USAGE;
+  const r = await call("/api/suite/usage/public", { auth: false });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body, { days: 14, friends: "1+", redacted: true, parts: [
+    { id: "jarvis", name: "Jarvis", word: "commands", total: "50+", friends: "1+" },
+    { id: "second-brain", name: "Second Brain", word: "cards", total: null, friends: null },
+    { id: "agents", name: "Agents", word: "events", total: "5+", friends: "1+" },
+  ] });
+  const text = JSON.stringify(r.body);
+  for (const bad of ["friend-a", "Friend A", "Friend B", "i_secret", "2026-", "57", "63", "cancelled", "windows"])
+    assert.ok(!text.includes(bad), bad);
+  // the owner asking the public route gets the same buckets (the page never mixes the two)
+  assert.deepEqual((await call("/api/suite/usage/public")).body, r.body);
+});
+
+test("usage: the public answer is kept an hour, so visitors reach the service once an hour at most", async () => {
+  fake.usage.data = USAGE;
+  const real = Date.now;
+  let t = real();
+  Date.now = () => t;
+  try {
+    for (let i = 0; i < 5; i++) assert.equal((await call("/api/suite/usage/public", { auth: false })).status, 200);
+    assert.equal(fake.calls.length, 1);
+    t += 3599e3;
+    await call("/api/suite/usage/public", { auth: false });
+    assert.equal(fake.calls.length, 1);
+    t += 2e3;
+    fake.usage.data = { ...USAGE, friends: [] , totals: {} };
+    const r = await call("/api/suite/usage/public", { auth: false });
+    assert.equal(fake.calls.length, 2);
+    assert.equal(r.body.friends, null);
+    assert.equal(r.body.parts[0].total, null);
+  } finally { Date.now = real; }
+});
+
+test("usage: a failing service gives 502 (or the last answer, marked stale) and is not asked again for 5 minutes", async () => {
+  const real = Date.now;
+  let t = real();
+  Date.now = () => t;
+  try {
+    fake.usage.fail = 500;
+    assert.equal((await call("/api/suite/usage/public", { auth: false })).status, 502);
+    assert.equal((await call("/api/suite/usage/public", { auth: false })).status, 502);
+    assert.equal(fake.calls.length, 1);
+    t += 301e3;
+    fake.usage.fail = 0;
+    fake.usage.data = USAGE;
+    assert.equal((await call("/api/suite/usage/public", { auth: false })).body.friends, "1+");
+    t += 3601e3;
+    fake.usage.fail = 503;
+    const r = await call("/api/suite/usage/public", { auth: false });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.stale, true);
+    assert.equal(r.body.parts[0].total, "50+");
+  } finally { Date.now = real; }
+});
+
+test("usage: an odd answer from the service gives nothing, never a passed-through field", async () => {
+  fake.usage.data = { friends: "lots", label: "friend-a" };
+  const r = await call("/api/suite/usage/public", { auth: false });
+  assert.equal(r.status, 502);
+  assert.ok(!JSON.stringify(r.body).includes("friend-a"));
+});
+
+test("usage: no SUITE_BASE gives 404, a missing key gives 502; nothing goes out and no key is used", async () => {
+  [site, cookie] = await open({ SUITE_BASE: "" });
+  assert.equal((await call("/api/suite/usage/public", { auth: false })).status, 404);
+  [site, cookie] = await open({ SUITE_MANAGE_KEY: "" });
+  assert.equal((await call("/api/suite/usage/public", { auth: false })).status, 502);
+  assert.equal((await call("/api/suite/usage")).status, 503);
+  assert.equal(fake.calls.length, 0);
+  assert.equal(seenKeys.length, 0);
+});

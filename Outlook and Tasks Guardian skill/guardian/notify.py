@@ -40,7 +40,7 @@ def last_ntfy_error() -> str:
 # payload: agent, ref, action, task_id (optional), exp (unix s, 24 h), nonce, ti (title), u (open link).
 ACT_BASE = "https://your-site.example"        # a design rule: the address that opens on campus Wi-Fi
 ACT_TTL = 24 * 3600
-SITE_PAGES = ("guardian", "placement", "academic", "equity")
+SITE_PAGES = ("guardian", "academic", "equity")   # Placement is off the site: its taps open the homepage
 _secret: dict | None = None
 
 

@@ -8,11 +8,15 @@
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+  // Light theme (theme.js, data-theme="light"): the same bands run pale blue -> blue -> navy on the off-white page.
+  const LBG = [244, 247, 252], LPALE = [173, 196, 244], LNAVY = [8, 22, 70];
+  const light = () => document.documentElement.getAttribute("data-theme") === "light";
   function ramp(v) {                      // _sui_ramp
     v = clamp(v, 0, 1);
-    let c = mix(BLACK, NAVY, clamp(v / 0.35, 0, 1));
+    const L = light();
+    let c = mix(L ? LBG : BLACK, L ? LPALE : NAVY, clamp(v / 0.35, 0, 1));
     c = mix(c, BLUE, clamp((v - 0.35) / 0.35, 0, 1));
-    return mix(c, WHITE, clamp((v - 0.7) / 0.3, 0, 1));
+    return mix(c, L ? LNAVY : WHITE, clamp((v - 0.7) / 0.3, 0, 1));
   }
   const stepped = (v, n) => Math.floor(clamp(v, 0, 0.999) * n) / (n - 1);
 
@@ -29,7 +33,8 @@
     }
     function draw(t) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = "rgb(4,5,9)"; ctx.fillRect(0, 0, w, h);
+      const isL = light();
+      ctx.fillStyle = isL ? "rgb(244,247,252)" : "rgb(4,5,9)"; ctx.fillRect(0, 0, w, h);
       const rows = Math.max(3, Math.round(h / o.rowH)), rh = h / rows, gap = 1;
       for (let i = 0; i < rows; i++) {
         const sp = speeds[i % 4];
@@ -47,12 +52,13 @@
       const step = 5, cx = 0.5 + 0.45 * Math.sin(t * 0.5);
       for (let y = 2; y < h; y += step) for (let x = 2; x < w; x += step) {
         const g = 0.16 + 0.5 * Math.exp(-((x / w - cx) ** 2) / 0.0144);
-        ctx.fillStyle = `rgba(238,242,250,${(g * 0.35).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${isL ? "11,20,48" : "238,242,250"},${(g * 0.35).toFixed(3)})`;
         ctx.fillRect(x, y, 1, 1);
       }
     }
     function loop(ms) { draw(ms / 1000); if (!reduce) raf = requestAnimationFrame(loop); }
     size(); new ResizeObserver(() => { size(); if (reduce) draw(0); }).observe(canvas);
+    document.addEventListener("sui-theme", () => { if (reduce) draw(0); });
     reduce ? draw(0) : (raf = requestAnimationFrame(loop));
     return { set level(v) { o.level = v; }, stop() { cancelAnimationFrame(raf); } };
   }

@@ -249,5 +249,23 @@ class EventsCache(unittest.TestCase):
             self.assertEqual(len(R.cached_events(p)), 2)
             self.assertEqual(len(calls), 2)
 
+    def test_a_replaced_reader_is_never_mistaken_for_the_old_one(self):
+        """13 Dec: the key held id(reader); a freed reader's id can pass to the next, which then got its rows."""
+        import gc
+        import json
+        import weakref
+        from unittest import mock
+        p = Path(tempfile.mkdtemp()) / "events.jsonl"
+        p.write_text(json.dumps(ev("placement", "ping", "a", NOW)) + "\n", encoding="utf-8")
+        first = mock.MagicMock(return_value=[{"old": 1}] * 16)
+        gone = weakref.ref(first)
+        with mock.patch.object(S, "load_events", first):
+            self.assertEqual(len(R.cached_events(p)), 16)
+        del first
+        gc.collect()
+        self.assertIsNotNone(gone())          # the cache holds the reader, so its id cannot be handed on
+        with mock.patch.object(S, "load_events", mock.MagicMock(return_value=[])):
+            self.assertEqual(R.cached_events(p), [])
+
 if __name__ == "__main__":
     unittest.main()

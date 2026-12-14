@@ -20,6 +20,7 @@
   --sui-red: #ff4848;          /* SUI_RED_RGB  */
   --sui-tag-bg: #f0f3fa;       /* the white status tag */
   --sui-tag-fg: #080a10;
+  --sui-tag-accent: #133e9c;   /* a link on the tag's own background */
 
   /* derived surfaces */
   --sui-bg: #020306;
@@ -35,6 +36,27 @@
   --ramp-4: #1e6cff;
   --ramp-5: #86aef8;
   --ramp-6: #eef2fa;
+
+  /* neutral roles that used to be hard-coded hex in the page skins (theme work 2026-12-13): each has a light value below */
+  --sui-pop: #0a0e1a;          /* popovers, drawers, tooltips */
+  --sui-line-2: #3c4a6c;       /* stronger borders and ticks */
+  --sui-hair-2: #1c2538;       /* faint fills, tracks, hovers */
+  --sui-mute: #6b7385;         /* quiet greys: rings, small dim marks */
+  --sui-mute-2: #8a93a6;       /* a step lighter than --sui-mute */
+  --sui-soft: #b9c2d6;         /* soft text on dark */
+  --sui-dot: rgba(238, 242, 250, .13);
+  --sui-shadow-c: rgba(0, 0, 0, .6);
+  --sui-scrim: rgba(2, 3, 6, .7);
+  --sui-glow: rgba(255, 255, 255, .4);
+  /* accents used as TEXT: same hue in both themes, darker in light so they pass contrast; fills keep the pure accent */
+  --sui-blue-hi: #9cc0ff;
+  --sui-blue-soft: #86aef8;
+  --sui-green-text: #7fd6a0;
+  --sui-red-text: #ff5a5a;
+  --sui-amber-text: #ffb547;
+  --sui-orange-text: #ff7050;
+  --sui-up: #4fd18b;
+  --sui-down: #ff6b6b;
 
   --sui-radius: 5px;           /* blocky: Island.radius() = 5 * s */
   --sui-font: "Segoe UI Light", "Segoe UI", system-ui, sans-serif;
@@ -59,7 +81,7 @@ body {
 
 /* The dot grid: one lit pixel every 5px, like _dots(step=5) */
 .sui-dots {
-  background-image: radial-gradient(circle at center, rgba(238,242,250,.13) 0.7px, transparent 0.9px);
+  background-image: radial-gradient(circle at center, var(--sui-dot) 0.7px, transparent 0.9px);
   background-size: 5px 5px;
 }
 
@@ -133,7 +155,7 @@ body {
   color: var(--sui-white); border: 1px solid var(--sui-line); padding: 2px 6px; border-radius: 2px;
   white-space: nowrap;
 }
-.sui-chip.blue { border-color: var(--sui-blue); color: #9cc0ff; }
+.sui-chip.blue { border-color: var(--sui-blue); color: var(--sui-blue-hi); }
 .sui-chip.solid { background: var(--sui-blue); border-color: var(--sui-blue); color: #fff; }
 .sui-chip.warn { border-color: var(--sui-warn); color: var(--sui-warn); }
 
@@ -176,30 +198,30 @@ canvas.sui-blocks { display: block; width: 100%; height: 100%; }
 .sui-dial { position: relative; width: 100%; max-width: 600px; aspect-ratio: 1; margin: 0 auto; }
 .sui-dial svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .sui-dial .face { fill: var(--sui-black); stroke: var(--sui-line); stroke-width: .6; }
-.sui-dial .track { fill: none; stroke: #121829; stroke-width: .6; stroke-dasharray: .6 1.6; }
-.sui-dial .work { fill: none; stroke: #0b1532; stroke-width: 12; }
-.sui-dial .tick { stroke: #3a4560; stroke-width: .5; }
+.sui-dial .track { fill: none; stroke: var(--sui-hair-2); stroke-width: .6; stroke-dasharray: .6 1.6; }
+.sui-dial .work { fill: none; stroke: var(--sui-panel-2); stroke-width: 12; }
+.sui-dial .tick { stroke: var(--sui-line-2); stroke-width: .5; }
 .sui-dial .tick.major { stroke: var(--sui-dim); stroke-width: .8; }
 .sui-dial .hour { fill: var(--sui-dim); font: 6.5px var(--sui-mono); text-anchor: middle; }
 .sui-dial .block { fill: none; stroke-width: 8; stroke-linecap: butt; opacity: .85; }
 /* one ring per agent: a faint track in its colour and its name along the ring (news ring grey) */
 .sui-dial .ring { fill: none; stroke-width: .55; opacity: .3; }
-.sui-dial .ring.news { stroke: #4a5266; opacity: .45; stroke-dasharray: 1 1.4; }
+.sui-dial .ring.news { stroke: var(--sui-mute); opacity: .45; stroke-dasharray: 1 1.4; }
 .sui-dial .rpath { fill: none; stroke: none; }
 .sui-dial .rlabel { font: 600 4.6px var(--sui-mono, monospace); letter-spacing: .14em; opacity: .75; pointer-events: none;
   stroke: var(--sui-black); stroke-width: 2.2; stroke-linejoin: round; paint-order: stroke; }
-.sui-dial .rlabel.news { fill: #6b7385; }
+.sui-dial .rlabel.news { fill: var(--sui-mute); }
 /* news pings on the outer ring: small, grey, still */
-.sui-dial .np { fill: #6b7385; stroke: none; opacity: .6; }
+.sui-dial .np { fill: var(--sui-mute); stroke: none; opacity: .6; }
 .sui-dial .np.done { opacity: .35; }
-.sui-dial .np.high { fill: #8a93a6; opacity: .75; }
-.sui-dial .np.digest { fill: #8a93a6; }
-.sui-dial .np.mark:hover, .sui-dial .np.mark:focus { opacity: 1; fill: #aab3c5; stroke: none; }
-.sui-dial .quiet { stroke: #5a6a90; stroke-width: 1.1; }
+.sui-dial .np.high { fill: var(--sui-mute-2); opacity: .75; }
+.sui-dial .np.digest { fill: var(--sui-mute-2); }
+.sui-dial .np.mark:hover, .sui-dial .np.mark:focus { opacity: 1; fill: var(--sui-soft); stroke: none; }
+.sui-dial .quiet { stroke: var(--sui-mute); stroke-width: 1.1; }
 .sui-dial .quiet.k-done { stroke: var(--ramp-5); stroke-width: 1.4; }
 .sui-dial .quiet.k-alert { stroke: var(--sui-warn); }
 .sui-dial .quiet.k-restart { stroke: var(--sui-warn); stroke-dasharray: 1.2 .8; }
-.sui-dial .quiet.k-mail, .sui-dial .quiet.k-task, .sui-dial .quiet.k-merge { stroke: #8fb4ff; }
+.sui-dial .quiet.k-mail, .sui-dial .quiet.k-task, .sui-dial .quiet.k-merge { stroke: var(--sui-blue-hi); }
 .sui-dial .ping { stroke: var(--sui-black); stroke-width: .8; transform-box: fill-box; transform-origin: center;
   animation: sui-ping-pulse 2.4s ease-in-out infinite; }
 .sui-dial .ping.newest { animation: sui-ping-new 1s ease-in-out infinite; }
@@ -209,10 +231,10 @@ canvas.sui-blocks { display: block; width: 100%; height: 100%; }
 .sui-dial .ping.digest { fill: var(--sui-white); }
 /* visual hierarchy: the agents' pings glow while open; handled ones sit still and dimmer */
 .sui-dial .ping.done { animation: none; opacity: .5; }
-.sui-dial .ping.open { filter: drop-shadow(0 0 2.4px rgba(255, 255, 255, .4)); }
+.sui-dial .ping.open { filter: drop-shadow(0 0 2.4px var(--sui-glow)); }
 .sui-dial .halo { fill: none; stroke-width: 1; opacity: .7; animation: sui-halo 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes sui-halo { from { opacity: .8; transform: scale(.7); } to { opacity: 0; transform: scale(1.5); } }
-.sui-dial .lab3 { font: 5.2px var(--sui-mono, monospace); fill: #6b7385; text-anchor: middle; }
+.sui-dial .lab3 { font: 5.2px var(--sui-mono, monospace); fill: var(--sui-mute); text-anchor: middle; }
 @media (prefers-reduced-motion: reduce) { .sui-dial .halo { animation: none; } }
 .sui-dial .ping.k-alert { fill: var(--sui-warn); }
 .sui-dial .mark { cursor: pointer; outline: none; transition: opacity .15s; }
@@ -222,10 +244,10 @@ canvas.sui-blocks { display: block; width: 100%; height: 100%; }
 .sui-dial .hub { fill: var(--sui-panel); stroke: var(--sui-line); stroke-width: .6; }
 .sui-dial .big { fill: var(--sui-text); font: 300 22px var(--sui-font); text-anchor: middle; }
 .sui-dial .lab { fill: var(--sui-dim); font: 5.5px var(--sui-mono); letter-spacing: .1em; text-anchor: middle; }
-.sui-dial .lab2 { fill: #8fb4ff; font: 6px var(--sui-mono); text-anchor: middle; }
+.sui-dial .lab2 { fill: var(--sui-blue-hi); font: 6px var(--sui-mono); text-anchor: middle; }
 .sui-dial-tip { position: absolute; z-index: 5; width: 230px; background: var(--sui-black); border: 1px solid var(--sui-line);
-  border-radius: 3px; padding: 8px 10px; pointer-events: none; box-shadow: 0 10px 24px rgba(0,0,0,.6); }
-.sui-dial-tip .t { font: 10.5px var(--sui-mono); color: #8fb4ff; letter-spacing: .03em; text-transform: uppercase; }
+  border-radius: 3px; padding: 8px 10px; pointer-events: none; box-shadow: 0 10px 24px var(--sui-shadow-c); }
+.sui-dial-tip .t { font: 10.5px var(--sui-mono); color: var(--sui-blue-hi); letter-spacing: .03em; text-transform: uppercase; }
 .sui-dial-tip .b { font-size: 14px; margin-top: 3px; line-height: 1.3; }
 .sui-dial-tip .d { font-size: 12px; color: var(--sui-dim); margin-top: 4px; }
 .sui-dial-tip .c { font: 10px var(--sui-mono); color: var(--sui-dim); margin-top: 6px; text-transform: uppercase; }
@@ -241,7 +263,7 @@ canvas.sui-blocks { display: block; width: 100%; height: 100%; }
 
 /* LIVE badge: a red pill whose dot pulses once a second. .off = not connected. */
 .sui-live { display: inline-flex; align-items: center; gap: 8px; padding: 5px 11px 5px 9px; border-radius: 999px;
-  background: rgba(255, 59, 59, .12); border: 1px solid rgba(255, 59, 59, .55); color: #ff5a5a;
+  background: rgba(255, 59, 59, .12); border: 1px solid rgba(255, 59, 59, .55); color: var(--sui-red-text);
   font: 600 11px var(--sui-mono); letter-spacing: .12em; text-transform: uppercase; }
 .sui-live i { width: 8px; height: 8px; border-radius: 50%; background: #ff3b3b; box-shadow: 0 0 0 0 rgba(255, 59, 59, .7);
   animation: sui-live-beat 1s ease-out infinite; }
@@ -257,10 +279,10 @@ canvas.sui-blocks { display: block; width: 100%; height: 100%; }
 .sui-sys .row b { font: 600 11px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--sui-dim); min-width: 58px; }
 .sui-sys .hs { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .sui-sys .hs i { width: 7px; height: 7px; border-radius: 50%; background: #3ad07a; }
-.sui-sys .hs.down { color: #ff5a5a; }
+.sui-sys .hs.down { color: var(--sui-red-text); }
 .sui-sys .hs.down i { background: #ff3b3b; }
 .sui-sys .hs.paused { color: var(--sui-dim); }
-.sui-sys .hs.paused i { background: #6b7384; }
+.sui-sys .hs.paused i { background: var(--sui-mute); }
 .sui-sys .dim { color: var(--sui-dim); }
 .sui-sys .warn { color: var(--sui-warn); }
 
@@ -275,14 +297,14 @@ canvas.sui-blocks { display: block; width: 100%; height: 100%; }
 }
 .sui-locked:hover { filter: blur(4px); }
 .sui-locktip { position: fixed; z-index: 80; display: flex; align-items: center; gap: 6px; padding: 5px 9px; pointer-events: none;
-  background: #0a0e1a; border: 1px solid var(--sui-line); border-radius: 5px; box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+  background: var(--sui-pop); border: 1px solid var(--sui-line); border-radius: 5px; box-shadow: 0 6px 20px var(--sui-shadow-c);
   font: 12px var(--sui-font-reg, sans-serif); color: var(--sui-text); white-space: nowrap; }
-.sui-locktip svg { color: #9cc0ff; flex: none; }
+.sui-locktip svg { color: var(--sui-blue-hi); flex: none; }
 svg .sui-locked-svg { filter: blur(3px); }
 @media print { .sui-locked { filter: none; color: transparent; background: currentColor; } }
 
 .sui-signin { display: inline-flex; align-items: center; gap: 8px; }
-.sui-signin .who { font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; color: #7fd6a0;
+.sui-signin .who { font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sui-green-text);
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .sui-signin .who::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #3ad07a; }
 .sui-signin .sui-btn { white-space: nowrap; }
@@ -294,8 +316,8 @@ svg .sui-locked-svg { filter: blur(3px); }
 .sui-hidden-note button { all: unset; cursor: pointer; color: var(--sui-text); text-decoration: underline; text-underline-offset: 3px; }
 .sui-hidden-note button:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 2px; }
 dialog.sui-login { width: min(340px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--sui-line); border-radius: var(--sui-radius);
-  background: var(--sui-panel); color: var(--sui-text); box-shadow: 0 18px 60px rgba(0, 0, 0, .6); }
-dialog.sui-login::backdrop { background: rgba(2, 3, 6, .7); }
+  background: var(--sui-panel); color: var(--sui-text); box-shadow: 0 18px 60px var(--sui-shadow-c); }
+dialog.sui-login::backdrop { background: var(--sui-scrim); }
 .sui-login form { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
 .sui-login .hd { display: flex; align-items: center; gap: 10px; }
 .sui-login .hd b { font: 600 12px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; }
@@ -324,7 +346,7 @@ html.sui-owner .sui-actrow.sui-actpad, html.sui-local .sui-actrow.sui-actpad { p
 .sui-act:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 1px; color: var(--sui-text); }
 @media (pointer: coarse) { .sui-act { width: 36px; height: 32px; } .sui-act.abs { top: 2px; } html.sui-owner .sui-actrow.sui-actpad { padding-right: 40px; } }
 .sui-actmenu { position: fixed; z-index: 60; min-width: 210px; max-width: calc(100vw - 16px); padding: 4px; display: flex; flex-direction: column;
-  background: var(--sui-panel); border: 1px solid var(--sui-line); border-radius: var(--sui-radius); box-shadow: 0 14px 40px rgba(0, 0, 0, .65); }
+  background: var(--sui-panel); border: 1px solid var(--sui-line); border-radius: var(--sui-radius); box-shadow: 0 14px 40px var(--sui-shadow-c); }
 .sui-actmenu button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 12px; cursor: pointer;
   font: 13.5px var(--sui-font-reg); color: var(--sui-text); border-radius: 2px; white-space: nowrap; }
 .sui-actmenu button:hover, .sui-actmenu button:focus { background: rgba(30, 108, 255, .16); outline: none; }
@@ -332,7 +354,7 @@ html.sui-owner .sui-actrow.sui-actpad, html.sui-local .sui-actrow.sui-actpad { p
 .sui-actmenu button.sep { margin-top: 4px; border-top: 1px solid var(--sui-hair); border-radius: 0 0 2px 2px; }
 /* what the owner just did, shown at once */
 .sui-acted-done .t, .sui-acted-done .ti, .sui-acted-done .what, .sui-acted-done > td:first-child,
-.sui-acted-done .sym, .sui-acted-done .nm { text-decoration: line-through; text-decoration-color: rgba(238, 242, 250, .55); }
+.sui-acted-done .sym, .sui-acted-done .nm { text-decoration: line-through; text-decoration-color: var(--sui-dim); }
 .sui-acted-done, .sui-acted-dim { opacity: .5; transition: opacity .2s; }
 .sui-acted-dim { filter: grayscale(1); }
 .sui-off { opacity: .5; filter: grayscale(1); }      /* the state says so (not interested, muted) */
@@ -343,11 +365,11 @@ html.sui-owner .sui-statetag, html.sui-local .sui-statetag { display: inline-blo
 html.sui-owner .sui-owneronly, html.sui-local .sui-owneronly { display: revert; }
 .sui-actx { margin-top: 6px; }
 .sui-actx .fl { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.sui-actx .fl span { font: 10.5px var(--sui-mono); letter-spacing: .04em; text-transform: uppercase; color: #9cc0ff;
+.sui-actx .fl span { font: 10.5px var(--sui-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--sui-blue-hi);
   border: 1px solid rgba(30, 108, 255, .45); border-radius: 2px; padding: 1px 6px; }
 .sui-note { margin-top: 5px; padding: 5px 9px; border-left: 2px solid #ffb547; background: rgba(255, 181, 71, .07);
   font: 13px/1.4 var(--sui-font-reg); color: var(--sui-text); white-space: pre-wrap; overflow-wrap: anywhere; text-decoration: none; }
-.sui-note b { font: 600 10.5px var(--sui-mono); letter-spacing: .1em; text-transform: uppercase; color: #ffb547; margin-right: 8px; }
+.sui-note b { font: 600 10.5px var(--sui-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sui-amber-text); margin-right: 8px; }
 .sui-acted-done .sui-note, .sui-acted-dim .sui-actx { text-decoration: none; }
 /* the small dialog (reuses the sign-in dialog's frame) */
 dialog.sui-actdlg { width: min(400px, calc(100vw - 32px)); }
@@ -365,10 +387,131 @@ dialog.sui-actdlg { width: min(400px, calc(100vw - 32px)); }
 .sui-toast { position: fixed; z-index: 70; left: 50%; bottom: 18px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
   display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 10px 14px;
   background: var(--sui-panel); border: 1px solid var(--sui-line); border-left: 3px solid #3ad07a; border-radius: var(--sui-radius);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, .6); font: 13.5px var(--sui-font-reg); color: var(--sui-text); transition: opacity .2s, transform .2s; }
+  box-shadow: 0 12px 36px var(--sui-shadow-c); font: 13.5px var(--sui-font-reg); color: var(--sui-text); transition: opacity .2s, transform .2s; }
 .sui-toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .sui-toast.error { border-left-color: var(--sui-warn); }
 .sui-toast button { all: unset; cursor: pointer; font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase;
   border: 1px solid var(--sui-line); border-radius: 2px; padding: 4px 8px; }
 .sui-toast button:focus-visible { outline: 2px solid var(--sui-blue); }
 @media (prefers-reduced-motion: reduce) { .sui-toast { transition: none; } }
+
+/* ---- the light theme (design note: "slightly off white, slightly tinted towards blue, but very light";
+   red, blue and the other accents stay the same). Set by theme.js: <html data-theme="light">.
+   Retuned the same day (owner: "the light mode is way too light ... the font and the lines should be slightly darker ...
+   A teensy bit, like 2, 3, 4%"; "not as soothing as the dark mode"): the background is 3 points darker, HSL(220, 52%, 94%),
+   panels stay a touch lighter so cards still separate, and every grey text role and every line has at least the WCAG
+   contrast its dark twin has against its own background (tests/test_theme.py pins it). Body text is the one exception:
+   no ink on a 94% page can reach the dark theme's 19:1, so it is the darkest navy (16.9:1 on the page, 18.2:1 on a panel).
+   Accent FILLS are untouched; accents used as text get a darker value of the same hue, at least 7:1 (6.8 for red, its
+   dark twin's figure). ------------------------------------------------------------------- */
+html[data-theme="light"] {
+  --sui-bg: #e9eef8;
+  --sui-panel: #f4f6fc;
+  --sui-panel-2: #dde7f5;
+  --sui-hair: #ccd6e9;
+  --sui-line: #abb9d3;
+  --sui-text: #050a1c;
+  --sui-dim: #40475b;
+  --sui-grey: #485062;
+  --sui-black: #f7f9fd;
+  --sui-navy: #dbe6fb;
+  --sui-white: #050a1c;
+  --sui-tag-bg: #050a1c;
+  --sui-tag-fg: #f4f6fc;
+  --sui-tag-accent: #9cc0ff;
+
+  --ramp-0: #d3e0f8;
+  --ramp-1: #adc4f4;
+  --ramp-2: #86aef8;
+  --ramp-3: #4f86f5;
+  --ramp-4: #1e6cff;
+  --ramp-5: #133e9c;
+  --ramp-6: #081646;
+
+  --sui-pop: #fafbfe;
+  --sui-line-2: #8b9cbf;
+  --sui-hair-2: #c2cde4;
+  --sui-mute: #646e89;
+  --sui-mute-2: #495268;
+  --sui-soft: #272e42;
+  --sui-dot: rgba(11, 20, 48, .10);
+  --sui-shadow-c: rgba(24, 44, 96, .20);
+  --sui-scrim: rgba(11, 20, 48, .42);
+  --sui-glow: rgba(30, 108, 255, .35);
+  --sui-blue-hi: #1647b1;
+  --sui-blue-soft: #1d4fbf;
+  --sui-green-text: #0d5b35;
+  --sui-red-text: #9c2121;
+  --sui-amber-text: #744400;
+  --sui-orange-text: #8e2f16;
+  --sui-up: #0d5b35;
+  --sui-down: #9c2121;
+  color-scheme: light;
+}
+html[data-theme="light"] .sui-grain::after { display: none; }
+html[data-theme="light"] .sui-dial .rlabel { stroke: var(--sui-black); }
+html[data-theme="light"] .sui-dial .ping.open { filter: drop-shadow(0 0 2.4px var(--sui-glow)); }
+html[data-theme="light"] .sui-locked { color: inherit; }
+/* Dark ink on a light page reads thinner than light ink on a dark one, so light mode thickens every glyph a little: a
+   paint-only stroke in the text's own colour (about one weight step; a touch more on small mono labels). It changes no
+   advance width, so switching themes moves no text (a real 300 -> 400 swap does nothing on Windows, where the family
+   itself is "Segoe UI Light", and reflows text elsewhere). Text made transparent (gradient-clipped) strokes in transparent. */
+html[data-theme="light"] body, html[data-theme="light"] body * { -webkit-text-stroke-width: max(.26px, .017em); }
+html[data-theme="light"] :is(.sui-label, .sui-chip, .sui-btn, .sui-tag, .sui-mark-by) { -webkit-text-stroke-width: .34px; }
+/* Switching themes: colours glide for 200 ms instead of jumping. theme.js sets the class only for a switch he makes (never
+   on load) and never when the system asks for reduced motion; the rule below is a second guard. Only colours move. */
+html.sui-theme-switching, html.sui-theme-switching *, html.sui-theme-switching *::before, html.sui-theme-switching *::after {
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease, fill .2s ease, stroke .2s ease,
+    outline-color .2s ease, box-shadow .2s ease !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.sui-theme-switching, html.sui-theme-switching *, html.sui-theme-switching *::before, html.sui-theme-switching *::after { transition: none !important; }
+}
+
+/* ---- the word-mark (build.py word_mark; design note: the main word large, "by <who>" small under it, a logo-type):
+   first in every site page's header, a link home. ---- */
+.sui-mark { display: inline-flex; align-items: center; gap: 10px; flex: none; color: var(--sui-text); text-decoration: none;
+  line-height: 1; border-radius: 2px; }
+.sui-mark-glyph { display: block; width: 30px; height: 15px; flex: none; fill: none; stroke: var(--sui-blue); stroke-width: 2.3;
+  stroke-linejoin: round; overflow: visible; }
+.sui-mark-txt { display: flex; flex-direction: column; gap: 4px; }
+.sui-mark-main { font: 400 21px/1 var(--sui-font-reg); letter-spacing: -.012em; }
+.sui-mark-by { font: 10px/1 var(--sui-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--sui-dim); padding-left: 1px; }
+.sui-mark:hover .sui-mark-glyph { stroke: var(--sui-blue-hi); }
+.sui-mark:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 4px; }
+/* inside a header, a hairline rule keeps it apart from the page's own title and links */
+.top > .sui-mark, .ap-top > .sui-mark { margin-right: 4px; padding-right: 18px; border-right: 1px solid var(--sui-line); align-self: center; }
+/* the homepage: the mark is the page's heading, a size up */
+h1.sui-mark-h { margin: 0; font: inherit; flex: none; }
+.sui-mark-h .sui-mark { gap: 12px; }
+.sui-mark-h .sui-mark-glyph { width: 38px; height: 19px; stroke-width: 2.4; }
+.sui-mark-h .sui-mark-main { font-size: 30px; }
+.sui-mark-h .sui-mark-by { font-size: 11px; }
+.top:has(> h1.sui-mark-h) { margin: 4px 0 28px; }
+/* a page whose own layout has no header (404) */
+.sui-mark-bar { display: flex; align-items: center; max-width: 1840px; margin: 0 auto; padding: 22px clamp(16px, 2.2vw, 40px) 0; }
+.sui-mark-bar > .sui-mark { border-right: 0; padding-right: 0; }
+@media (max-width: 560px) {
+  .top > .sui-mark, .ap-top > .sui-mark { flex-basis: 100%; border-right: 0; padding-right: 0; margin: 0 0 4px; }
+  .sui-mark-main { font-size: 19px; }
+  .sui-mark-h .sui-mark-main { font-size: 24px; }
+  .sui-mark-h .sui-mark-glyph { width: 32px; height: 16px; }
+  .top:has(> h1.sui-mark-h) { margin-bottom: 20px; }
+}
+
+/* ---- the theme switch (theme.js puts it in the header's right-hand controls) ---------------------- */
+.sui-theme-toggle {
+  appearance: none; cursor: pointer; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 28px; padding: 0; color: var(--sui-dim); background: transparent;
+  border: 1px solid var(--sui-line); border-radius: 2px; transition: border-color .15s, background .15s, color .15s;
+}
+.sui-theme-toggle:hover { color: var(--sui-text); border-color: var(--sui-blue); background: rgba(30, 108, 255, .10); }
+.sui-theme-toggle:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 1px; }
+.sui-theme-toggle svg { width: 16px; height: 16px; display: block; }
+.sui-theme-toggle.fixed { position: fixed; top: 10px; right: 12px; z-index: 31; background: var(--sui-panel); }
+.sui-theme-toggle.auto-left { margin-left: auto; }
+/* a header with one more control must still fit a phone: its right-hand group wraps instead of running off the screen */
+@media (max-width: 560px) {
+  .top, .ap-top { flex-wrap: wrap; }
+  .top .right, .ap-top .right { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; row-gap: 6px; }
+}

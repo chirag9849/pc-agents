@@ -157,14 +157,19 @@ class Guardian:
         order = getattr(self.gtasks, "list_order", None)
         if isinstance(order, list) and order:
             self.store.put("gtasks_lists", order)
+            titles = getattr(self.gtasks, "list_titles", None)
+            if isinstance(titles, dict) and titles:        # the lists he can choose on the page (2026-12-13)
+                self.store.put("gtasks_list_info", [{"id": i, "title": str(titles.get(i) or "")[:80]} for i in order])
         mirrors = {t["gtask_id"]: t for t in self.store.tasks("gtask_id IS NOT NULL")}
+        # a "Not done" from the page that Google hasn't taken yet: its old "completed" must not close the task again
+        reopening = {x["gid"] for x in (self.store.get("gtasks_outbox", []) or []) if x.get("op") == "reopen"}
         for g in items:
             pos = {k: g[k] or None for k in ("position", "parent") if k in g}
             if g["id"] in mirrors:                    # a task we mirrored from Outlook
                 m = mirrors[g["id"]]
                 if pos and any((m.get(k) or None) != v for k, v in pos.items()):
                     self.store.update_task(m["id"], now, **pos)
-                if (g["done"] or g["deleted"]) and m["status"] != "done":
+                if (g["done"] or g["deleted"]) and m["status"] != "done" and g["id"] not in reopening:
                     self._finish(m, now, "Done in Google Tasks")
                 continue
             if g["deleted"]:
@@ -177,7 +182,7 @@ class Guardian:
             if prev and prev[0]["due"] and len(prev[0]["due"]) > 10 and g["due"] == prev[0]["due"][:10]:
                 fields["due"] = prev[0]["due"]        # Google keeps dates only; keep the time a mail gave
             row, created = self.store.upsert_task(now, "gtasks", g["id"], **fields)
-            if g["done"] and row["status"] != "done":
+            if g["done"] and row["status"] != "done" and g["id"] not in reopening:
                 # an old finished task first seen by the hourly full read: stored as done, no "done" line today
                 self._finish(row, now, "Done in Google Tasks", quiet=created and full_due and bool(since))
             elif created and not g["done"]:
@@ -633,6 +638,10 @@ class Guardian:
             self.gtasks.complete(lid, gid)
         elif op == "set_due":
             self.gtasks.set_due(lid, gid, args.get("due"))
+        elif op == "reopen":
+            self.gtasks.reopen(lid, gid)
+        elif op == "edit":
+            self.gtasks.edit(lid, gid, **args)
         else:
             raise ValueError(op)
 
@@ -643,11 +652,21 @@ class Guardian:
         if not ref or self.gtasks is None:
             return None
         lid, gid = ref
+        cancels = {op} | ({"complete": {"reopen"}, "reopen": {"complete"}}.get(op, set()))
+        if op == "edit":                              # an earlier queued edit of this task: its fields ride along
+            queued = [x for x in (self.store.get("gtasks_outbox", []) or []) if x["gid"] == gid and x["op"] == "edit"]
+            if queued:
+                args = dict(queued[-1].get("args") or {}, **args)
         try:
             self._gdo(op, lid, gid, args)
+            left = self.store.get("gtasks_outbox", []) or []
+            if any(x["gid"] == gid and x["op"] in cancels for x in left):     # an older queued word is now stale
+                self.store.put("gtasks_outbox", [x for x in left if not (x["gid"] == gid and x["op"] in cancels)])
             return True
         except Exception as e:  # noqa: BLE001
-            box = [x for x in (self.store.get("gtasks_outbox", []) or []) if not (x["gid"] == gid and x["op"] == op)]
+            # a newer change replaces the older of the same kind; complete and reopen cancel each other (the newest
+            # word wins), and queued edits of one task were merged above (2026-12-13)
+            box = [x for x in (self.store.get("gtasks_outbox", []) or []) if not (x["gid"] == gid and x["op"] in cancels)]
             box.append({"op": op, "lid": lid, "gid": gid, "args": args, "task": t.get("id"), "title": (t.get("title") or "")[:80],
                         "at": now.isoformat(timespec="seconds"), "tries": 1, "error": str(e)[:200]})
             self.store.put("gtasks_outbox", box)

@@ -101,11 +101,13 @@ def owner_gate(sym: str, ref: str, t: datetime):
 
 
 # ------------------------------------------------------------------ prices
-def chart(sym: str) -> dict | None:
-    """Daily closes for ~1 month: {"closes": [(date, close)], "price", "time", "currency"}."""
+def chart(sym: str, rng: str = "1mo", events: bool = False) -> dict | None:
+    """Daily closes for ~1 month (rng "1y", "2y" for the Assets section): {"closes": [(date, close)], "price", "time",
+    "currency", "dividends": [(date, amount)]}. events=True asks Yahoo for dividends / distributions as well."""
     try:
         r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{quote_plus(sym)}",
-                         params={"range": "1mo", "interval": "1d"}, headers=UA, timeout=15)
+                         params={"range": rng, "interval": "1d", **({"events": "div"} if events else {})},
+                         headers=UA, timeout=15)
         res = r.json()["chart"]["result"][0]
     except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
         log.warning("price fetch failed for %s", sym)
@@ -132,7 +134,13 @@ def _parse_chart(res: dict) -> dict:
             closes.append((d, round(float(c), 2)))
     reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
     ts = lambda v: datetime.fromtimestamp(v, timezone.utc) if v else None  # noqa: E731
-    return {"closes": closes, "price": _finite(meta.get("regularMarketPrice")),
+    divs = []
+    for e in ((res.get("events") or {}).get("dividends") or {}).values():      # distributions (REITs): ex-date, per unit
+        a, ts_ = _finite((e or {}).get("amount")), _finite((e or {}).get("date"))
+        if a is not None and ts_ is not None and a > 0:
+            divs.append((datetime.fromtimestamp(ts_ + off, timezone.utc).date().isoformat(), float(a)))
+    divs.sort()
+    return {"closes": closes, "dividends": divs, "price": _finite(meta.get("regularMarketPrice")),
             "time": datetime.fromtimestamp(meta.get("regularMarketTime") or 0, timezone.utc),
             "currency": meta.get("currency"), "chg_pct": _finite(meta.get("regularMarketChangePercent")),
             "high52": _finite(meta.get("fiftyTwoWeekHigh")), "low52": _finite(meta.get("fiftyTwoWeekLow")),
@@ -1637,6 +1645,11 @@ def refresh(live_pings: bool = True, briefs: bool = True) -> dict:
                "markets": markets, "pings": pings, "notified": sorted(notified)[-2000:],
                "day_alerts": day_alerts, "held": held, "resnoozed": st.get("resnoozed") or {}, "moved": moved}
         save(STATE, out)
+        try:                                      # the Assets section (2026-12-13): its own prices, rules, pings, reads
+            from . import assets
+            assets.run(c, t, live=live_pings)
+        except Exception:  # noqa: BLE001  assets must never stop prices and pings
+            log.exception("assets failed")
         return out
 
 
@@ -1821,6 +1834,10 @@ def read_due(sym: str, reads: dict, T: dict | None, t: datetime, c: dict) -> boo
     month = t.astimezone(IST).strftime("%Y-%m")
     if (reads.get("searches") or {}).get(month, 0) + c.get("research_max_searches", 3) > c.get("research_searches_month", 60):
         return False
+    day = t.astimezone(IST).date().isoformat()          # 2026-12-04: the first day on a design rule read every stock at
+    if (reads.get("searches_day") or {}).get(day, 0) + c.get("research_max_searches", 3) > \
+            c.get("research_searches_day", 6):          # once; a day limit spreads the month's searches out
+        return False
     last = ((reads.get("stocks") or {}).get(sym) or [None])[0]
     if not last:
         return True
@@ -1860,6 +1877,11 @@ def read_research(key: str, mk: dict, s: dict, T: dict | None, reads: dict, t: d
     month = t.astimezone(IST).strftime("%Y-%m")
     sr = reads.setdefault("searches", {})
     sr[month] = sr.get(month, 0) + rep.searches
+    day = t.astimezone(IST).date().isoformat()
+    sd = reads.setdefault("searches_day", {})
+    sd[day] = sd.get(day, 0) + rep.searches
+    for k in sorted(sd)[:-14]:                          # keep two weeks of day counts
+        del sd[k]
     if rep.data is None:
         return None
     r = clean_read(_json_in(rep.data), rep.sources, mk["currency"], t)
@@ -2057,6 +2079,7 @@ def public_state() -> dict:
     fl, allnotes = FLAGS.all(), notes.all_notes()
     st["notes"] = agentlive.notes_for("equity")         # a design rule: the owner's notes, for the PC dashboard
     st["added"] = load(ADDED, [])[-8:]                  # Add stock results (no prices or quantities in them)
+    st["results"] = load(RESULTS, [])[-8:]              # remove / restore / position results (no figures); owner only
     t = now()
     try:
         c = cfg()
@@ -2067,6 +2090,7 @@ def public_state() -> dict:
         if not isinstance(m, dict):
             continue
         conf = {s["symbol"]: s for s in mk["stocks"]}
+        m["stocks"] = [s for s in m.get("stocks") or [] if s.get("symbol") in conf]   # a stock he removed is gone at once
         for s in m.setdefault("stocks", []):
             cs = conf.get(s["symbol"])
             if cs is not None:
@@ -2081,6 +2105,11 @@ def public_state() -> dict:
                                     "last": None, "chg_pct": None, "chg_7d_pct": None, "chg_1m_pct": None,
                                     "history": [], "news": [], "pending": True,
                                     **({"position": dict(cs["position"])} if cs.get("position") else {})})
+    gone = {r["stock"].get("symbol") for r in c.get("removed") or [] if isinstance(r, dict) and isinstance(r.get("stock"), dict)}
+    gone -= {x["symbol"] for mk in c["markets"].values() for x in mk["stocks"]}      # one he added again is not gone
+    st["removed"] = removed_view(c)                    # the "Removed" section (owner only: the site drops it for visitors)
+    if gone:
+        st["pings"] = [p for p in st.get("pings") or [] if p.get("symbol") not in gone]
     for p in st.get("pings") or []:                    # a design rule: every item carries its ref
         p["ref"] = news_ref(p.get("symbol"), p.get("id") or hid(p.get("url") or "", p.get("title") or ""))
     for key, m in (st.get("markets") or {}).items():
@@ -2138,6 +2167,13 @@ def public_state() -> dict:
                 pos["to_target_pct"] = round((pos["target"] / px - 1) * 100, 1) if pos.get("target") else None
                 pos["value"] = round(px * pos["qty"], 2) if pos.get("qty") else None
         m.pop("highlights", None)
+    try:                                              # the Assets section: India's gold, silver, REITs, indices
+        from . import assets
+        block = assets.public(c if c.get("markets") else None)
+        if block:
+            st["assets"] = block
+    except Exception:  # noqa: BLE001  a state must never fail for the assets
+        log.exception("assets block failed")
     return st
 
 
@@ -2482,3 +2518,210 @@ def add_stock(args: dict, t: datetime, ref: str = "stock:new") -> tuple[int, dic
     if not changed:
         return answer(200, "already there", f"Already in {mname} holdings; nothing to change.", found, q)
     return answer(200, "updated", f"Already in {mname} holdings; updated your {', '.join(changed)}.", found, q)
+
+
+# ------------------------------------------------------------------ remove a stock, buy more, sell some (owner's controls)
+# POST /api/owner/act on ref stock:<TICKER> (_shared/OWNER_ACTIONS.md section 12, design note: "why is there no
+# delete button ... I should be able to add and subtract positions and stocks entirely"):
+#   removestock {sell_price?, sell_date?}   off the list; config entry + thesis go to config.json "removed" (an archive)
+#   restorestock {}                          back from the archive with the same thesis
+#   position {op: buy|sell, qty, price, date, remove?}   buy: weighted average; sell: qty down, average unchanged, the
+#                                            realised part kept in position.sales; selling all keeps a watch (qty 0)
+#                                            unless remove is true
+# This edits his tracking records only: no money moves, nothing is ordered. Results go to data/results.json (state
+# `results`, owner only), never with his prices or quantities.
+RESULTS = DATA / "results.json"
+STOCK_ACT_KEYS = {"removestock": {"sell_price", "sell_date", "req", "title"}, "restorestock": {"req", "title"},
+                  "position": {"op", "qty", "price", "date", "remove", "req", "title"}}
+TICKER_REF = re.compile(r"^stock:[A-Z0-9][A-Z0-9&-]{0,19}$")
+
+
+def _pos_num(v, name: str) -> tuple[float | None, str]:
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not (v == v and 0 < float(v) < 1e9):
+        return None, f"{name} must be a positive number."
+    return float(v), ""
+
+
+def _real_date(v, name: str, t: datetime) -> tuple[str | None, str]:
+    try:
+        dd = datetime.strptime(v, "%Y-%m-%d").date() if isinstance(v, str) and DATE_OK.match(v) else None
+    except ValueError:
+        dd = None
+    if not dd or dd.year < 1950 or dd > (t + timedelta(days=1)).date():
+        return None, f"{name} must be a real date (YYYY-MM-DD), not in the future."
+    return dd.isoformat(), ""
+
+
+def stock_act_args(action: str, ref: str, args: dict, t: datetime) -> tuple[dict | None, str]:
+    """Checked arguments, or (None, why). Same rules as the website's checkStockAct; unknown keys are refused."""
+    if not TICKER_REF.match(ref or ""):
+        return None, f"{action} needs ref stock:<TICKER>."
+    extra = sorted(set(args) - STOCK_ACT_KEYS[action])
+    if extra:
+        return None, f"{action} does not take {extra[0]}."
+    if args.get("req") is not None and not (isinstance(args["req"], str) and re.fullmatch(r"[a-z]{6,16}", args["req"])):
+        return None, "req must be 6-16 lowercase letters."
+    out: dict = {}
+    if action == "position":
+        if args.get("op") not in ("buy", "sell"):
+            return None, "op must be buy or sell."
+        out["op"] = args["op"]
+        for k, label in (("qty", "qty"), ("price", "price")):
+            out[k], why = _pos_num(args.get(k), label)
+            if why:
+                return None, why
+        out["date"], why = _real_date(args.get("date"), "date", t)
+        if why:
+            return None, why
+        rm = args.get("remove")
+        if rm is not None and (not isinstance(rm, bool) or args["op"] != "sell"):
+            return None, "remove is true or false, and only for a sell."
+        out["remove"] = bool(rm)
+    elif action == "removestock":
+        if args.get("sell_price") is not None:
+            out["sell_price"], why = _pos_num(args["sell_price"], "sell_price")
+            if why:
+                return None, why
+        if args.get("sell_date") is not None:
+            out["sell_date"], why = _real_date(args["sell_date"], "sell_date", t)
+            if why:
+                return None, why
+    return out, ""
+
+
+def removed_view(c: dict) -> list[dict]:
+    """The archive as the page shows it: names and dates, never his quantities, prices or thesis."""
+    out = []
+    for r in c.get("removed") or []:
+        if not isinstance(r, dict) or not isinstance(r.get("stock"), dict):
+            continue
+        s = r["stock"]
+        out.append({"ref": stock_ref(s["symbol"]), "symbol": s["symbol"], "name": s.get("name"), "market": r.get("market"),
+                    "removed": r.get("removed"), "sold": bool(r.get("sell_price") or r.get("sell_date"))})
+    return out[-50:]
+
+
+def _qty(v: float):
+    v = round(v, 4)
+    return int(v) if float(v).is_integer() else v
+
+
+def _archive(c: dict, key: str, s: dict, t: datetime, sell_price=None, sell_date=None) -> None:
+    """Move one stock (config entry and thesis) into config.json's "removed" list. Caller holds _lock and saves."""
+    c["markets"][key]["stocks"] = [x for x in c["markets"][key]["stocks"] if x["symbol"] != s["symbol"]]
+    th = load(THESES, {})
+    T = (th.get("stocks") or {}).pop(s["symbol"], None)
+    entry = {"market": key, "stock": s, "thesis": T, "removed": iso(t)[:10]}
+    if sell_price is not None:
+        entry["sell_price"] = sell_price
+    if sell_date is not None:
+        entry["sell_date"] = sell_date
+    c["removed"] = [r for r in c.get("removed") or [] if isinstance(r, dict)][-199:] + [entry]
+    save(THESES, th)
+
+
+def stock_act(action: str, ref: str, args: dict, t: datetime) -> tuple[int, dict]:
+    """removestock / restorestock / position. Returns (http code, {ok, outcome, detail, title?, symbol?, market?});
+    the answer never carries his prices or quantities (it becomes a ledger line)."""
+    args = args if isinstance(args, dict) else {}
+    req = str(args.get("req") or "")
+    req = req if re.fullmatch(r"[a-z]{6,16}", req) else None
+    sym = ref[len("stock:"):] if ref.startswith("stock:") else ""
+    state: dict = {}
+
+    def answer(code: int, outcome: str, detail: str) -> tuple[int, dict]:
+        out = {"ok": code == 200, "outcome": outcome, "detail": detail}
+        if state.get("name"):
+            out.update(title=f"{sym} · {state['name']}", symbol=sym, market=state.get("market"))
+        if code < 500:
+            rows = load(RESULTS, [])
+            rows = (rows if isinstance(rows, list) else [])[-19:] + [
+                {"req": req, "at": iso(t), "action": action, "ok": code == 200, "outcome": outcome, "symbol": sym or None,
+                 "name": state.get("name"), "market": state.get("market"), "detail": detail}]
+            save(RESULTS, rows)
+        return code, out
+
+    f, why = stock_act_args(action, ref, args, t)
+    if f is None:
+        return answer(400, "refused", why)
+    if not _lock.acquire(timeout=50):
+        return answer(503, "error", "The agent is busy with a price check; try again in a minute.")
+    try:
+        c = cfg()
+        hit = _find(c, sym=sym)
+        if action == "restorestock":
+            if hit:
+                state.update(name=hit[1]["name"], market=hit[0])
+                return answer(409, "refused", f"{sym} is already on the page.")
+            rows = [r for r in c.get("removed") or [] if isinstance(r, dict) and isinstance(r.get("stock"), dict)
+                    and r["stock"].get("symbol") == sym]
+            if not rows:
+                return answer(404, "refused", f"{sym} is not in the removed list.")
+            r = rows[-1]
+            if r.get("market") not in c["markets"]:
+                return answer(409, "refused", f"The {r.get('market')} market is no longer set up, so {sym} can't come back.")
+            state.update(name=r["stock"].get("name"), market=r["market"])
+            c["markets"][r["market"]]["stocks"].append(r["stock"])
+            c["removed"] = [x for x in c["removed"] if x is not r]
+            if r.get("thesis"):
+                th = load(THESES, {})
+                th.setdefault("stocks", {})[sym] = r["thesis"]
+                save(THESES, th)
+            save_cfg(c)
+            return answer(200, "restored", f"{sym} is back on your list with the thesis you had. "
+                                           "Prices and news fill in within a few minutes.")
+        if not hit:
+            return answer(404, "refused", f"{sym} is not on the page.")
+        key, s = hit
+        state.update(name=s["name"], market=key)
+        if action == "removestock":
+            _archive(c, key, s, t, f.get("sell_price"), f.get("sell_date"))
+            save_cfg(c)
+            return answer(200, "removed", f"{sym} is off your list: no more pings or digests. Its thesis is kept under "
+                                          "Removed, so you can add it back.")
+        # position
+        pos = s.get("position") if isinstance(s.get("position"), dict) else {}
+        held, avg = pos.get("qty"), pos.get("avg_cost")
+        held = float(held) if isinstance(held, (int, float)) and not isinstance(held, bool) else None
+        avg = float(avg) if isinstance(avg, (int, float)) and not isinstance(avg, bool) else None
+        q, px, day = f["qty"], f["price"], f["date"]
+        if f["op"] == "sell":
+            if not held:
+                return answer(422, "refused", f"No quantity is recorded for {sym}, so I can't sell some of it. Use "
+                                              "\"Edit my position and thesis\" to enter how many you hold first.")
+            if q > held + 1e-9:
+                return answer(422, "refused", f"You hold {_qty(held):,} of {sym}; you can't sell {_qty(q):,}.")
+            left = held - q if q < held - 1e-9 else 0.0
+            sales = [x for x in pos.get("sales") or [] if isinstance(x, dict)][-99:]
+            sales.append({"date": day, "qty": _qty(q), "price": _qty(px)})
+            pos["sales"], pos["qty"], pos["qty_note"], pos["updated"] = sales, _qty(left), "from the owner", iso(t)[:10]
+            s["position"] = pos
+            if left == 0 and f["remove"]:
+                _archive(c, key, s, t, _qty(px), day)
+                save_cfg(c)
+                return answer(200, "sold and removed", f"Sold all of {sym} and took it off your list. Its thesis is kept "
+                                                       "under Removed.")
+            save_cfg(c)
+            if left == 0:
+                return answer(200, "sold", f"Sold all of {sym}; it stays on your list as a watch with no quantity.")
+            return answer(200, "sold", f"Sold some of {sym}. Your quantity is lower; your average buy price is unchanged.")
+        # buy more
+        if held and not avg:
+            return answer(422, "refused", f"{sym} has a quantity but no average buy price recorded, so I can't work out the "
+                                          "new average. Use \"Edit my position and thesis\" to enter it first.")
+        if avg and not held:
+            return answer(422, "refused", f"{sym} has an average buy price but no quantity recorded, so I can't work out the "
+                                          "new average. Use \"Edit my position and thesis\" to enter the quantity first.")
+        total = (held or 0) + q
+        pos["avg_cost"] = round(((held * avg) + q * px) / total, 4) if held else _qty(px)
+        pos["qty"], pos["cost_note"], pos["qty_note"], pos["updated"] = _qty(total), "from the owner", "from the owner", iso(t)[:10]
+        if not pos.get("buy_date"):
+            pos["buy_date"] = day
+            pos.pop("buy_date_note", None)
+        else:
+            pos["last_buy"] = day
+        s["position"] = pos
+        save_cfg(c)
+        return answer(200, "bought", f"Added to your {sym} position. Your quantity and average buy price are updated.")
+    finally:
+        _lock.release()

@@ -94,7 +94,7 @@ talks to it through the CLI and the HTTP API below. Design: the shared Sui kit
 | Full current state | read `data/state.json` (written every cycle), or `GET http://127.0.0.1:8781/api/state` |
 | Run a cycle now (e.g. on a webhook) | `POST http://127.0.0.1:8781/api/sync` |
 | Act on a task | `POST /api/task/<id>/<done\|snooze\|move\|start>` (non-local callers add `?k=<api key>` from the db) |
-| The owner's website taps | `POST /api/owner/act {ref, action, args}` (local only; `guardian/owner.py`, the site side: `_shared/cloud/src/index.js`): task `done`, `snooze {until\|minutes}`, `due {date}` (also sets the date in Google Tasks, 2026-11-22), `book`, `nobook`, `hide`, `unhide`, `move {after: ref\|""}` (Google tasks move in Google Tasks too, same list only, else 409); mail `notimportant`, `maketask`, `ignoresender`, `pin`, `unpin` (answers at once; the bridge job runs in the background); universal `done`/`snooze`/`mute {scope}`/`unmute`/`note {text}` → 200 `{ok, outcome, detail, title, prefix?}`, 404 unknown ref/action |
+| The owner's website taps | `POST /api/owner/act {ref, action, args}` (local only; `guardian/owner.py`, the site side: `_shared/cloud/src/index.js`): task `done`, `snooze {until\|minutes}`, `due {date}` (also sets the date in Google Tasks, 2026-11-22), `book`, `nobook`, `hide`, `unhide`, `move {after: ref\|""}` (Google tasks move in Google Tasks too, same list only, else 409); task controls (2026-12-13, §11): `addtask` (ref `task:new`: `task`, `date`, `time`, `notes`, `list`, `parent`), `edittask {task, date, time, notes}`, `donetask {done: bool}` (false = Not done), `movetask {list}`; no delete; mail `notimportant`, `maketask`, `ignoresender`, `pin`, `unpin` (answers at once; the bridge job runs in the background); universal `done`/`snooze`/`mute {scope}`/`unmute`/`note {text}` → 200 `{ok, outcome, detail, title, prefix?}`, 404 unknown ref/action |
 | Everything it did (for the day dial) | `../_shared/ledger/events.jsonl`, `../_shared/ledger/log/YYYY-MM-DD.md`, or `GET /api/ledger?day=YYYY-MM-DD` |
 | Health | `python -m guardian status` |
 | Service | `python -m guardian run` (autostart: `install_autostart.ps1`) |
@@ -138,3 +138,16 @@ id, conv, from, addr, subject, when, received, preview, box, org, pinned true, p
 - `engine.move_agent_tasks` (every cycle): mirrored tasks (`gtask_id` set) outside that list move into it with
   `gtasks.move_to_list` (Google tasks.move + destinationTasklist; copy + delete only if Google refuses).
 - Tests: `tests/test_agent_list.py`.
+
+## Task controls on his page (design note; contract `_shared/OWNER_ACTIONS.md` section 11)
+- `guardian/owner.py`: `addtask` (ref `task:new`, through `hub.new_task` with `via: "site"`: his own list, or the chosen
+  one, or a subtask under a Google task), `edittask`, `donetask {done}` and `movetask {list}`. Each checks its own args (the
+  PC page posts straight here) and never deletes. Every result with a `req` id is kept in kv `task_results` and shown as
+  `results` in /api/state.
+- `gtasks.py`: `reopen`, `edit` (tasks.patch), `add(..., parent=)`, `move_to_list(..., copy_fallback=False)` (the owner's move
+  never copies and deletes); `list_titles` feed kv `gtasks_list_info` (the lists he can choose, state `lists`).
+- `engine.gtask_change` ops `reopen` and `edit` use the same outbox: complete and reopen cancel each other (newest wins),
+  queued edits of a task are merged; `sync_gtasks` does not close a task again while its "reopen" is queued.
+- Time of day: Google Tasks keeps the date only; the time is kept here in `due` (`YYYY-MM-DDTHH:MM:00+05:30`).
+- Tests: `tests/test_task_controls.py` (fake Google Tasks), `tests/test_task_controls_page.py`; site side
+  `_shared/cloud/tests/test_guardian_tasks_site.py` and `worker_args_check.mjs`.

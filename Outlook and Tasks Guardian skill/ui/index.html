@@ -18,6 +18,7 @@
       <p class="sum" id="sum"></p>
     </div>
     <nav class="links right" aria-label="Page">
+      <button type="button" class="addbtn" id="addbtn" hidden aria-expanded="false" aria-controls="detail">+ Add task</button>
       <a href="/" class="lk" id="back">‹ All agents</a>
       <button type="button" class="lk" id="dialbtn" aria-expanded="false" aria-controls="day">Today's dial</button>
       <a href="/classic.html" class="lk">Classic view</a>
@@ -31,6 +32,7 @@
 
   <main class="pane">
     <div class="lcol">
+      <section class="box tkaddbox" id="addbox" hidden aria-label="Add or edit a task"></section>
       <section class="box" aria-labelledby="h-tasks"><h2 class="boxh" id="h-tasks">Tasks <span id="n-tasks"></span></h2>
         <div class="list" id="list"></div></section>
       <section class="box" aria-labelledby="h-mail"><h2 class="boxh" id="h-mail">Mail <span id="n-mail"></span></h2>
@@ -40,7 +42,7 @@
   </main>
 
   <p class="keys" id="keys">
-    <span><kbd>J</kbd><kbd>K</kbd> move</span><span class="ow"><kbd>E</kbd> done</span><span class="ow"><kbd>H</kbd> snooze</span>
+    <span><kbd>J</kbd><kbd>K</kbd> move</span><span class="ow"><kbd>E</kbd> done / not done</span><span class="ow"><kbd>H</kbd> snooze</span>
     <span class="ow"><kbd>B</kbd> book</span><span class="ow"><kbd>P</kbd> pin mail</span><span class="ow"><kbd>N</kbd> note</span>
     <span class="ow"><kbd>Alt</kbd><kbd>↑</kbd><kbd>↓</kbd> reorder (or drag)</span><span><kbd>1</kbd>–<kbd>8</kbd> jump to a section</span>
   </p>

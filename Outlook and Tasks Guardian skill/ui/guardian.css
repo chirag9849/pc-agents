@@ -27,14 +27,48 @@ button.lk[aria-expanded="true"]::after { content: " ▴"; }
 
 /* his own task order: a grip on hover drags a row within its section */
 .row .grip { position: absolute; left: 2px; top: 11px; width: 9px; height: 15px; cursor: grab; opacity: 0;
-  background-image: radial-gradient(circle, #5a6a90 1px, transparent 1.4px); background-size: 4.5px 5px; }
+  background-image: radial-gradient(circle, var(--sui-mute) 1px, transparent 1.4px); background-size: 4.5px 5px; }
 .row:hover .grip { opacity: 1; }
 .row .grip:active { cursor: grabbing; }
 .row.dragging { opacity: .45; }
 .row.drop-before { box-shadow: inset 0 2px 0 var(--sui-blue); }
 .row.drop-after { box-shadow: inset 0 -2px 0 var(--sui-blue); }
 
+/* task controls (design note, owner / PC only): + Add task, the form, waiting and subtask marks, the Done section */
+.addbtn { background: none; border: 1px solid var(--sui-line); border-radius: var(--sui-radius); color: var(--sui-text);
+  font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 10px; cursor: pointer; }
+.addbtn:hover, .addbtn[aria-expanded="true"] { border-color: var(--sui-blue); background: rgba(30,108,255,.14); }
+.addbtn:focus-visible, .btn:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 2px; }
+.tkaddbox { padding: 18px 16px; }
+.tkform { max-width: 720px; }
+.tkform .f { display: block; margin: 0 0 12px; min-width: 0; }
+.tkform .fl { display: block; font: 10.5px var(--sui-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--sui-grey); margin-bottom: 5px; }
+.tkform .fh { display: block; margin-top: 4px; font: 11.5px var(--sui-font-reg); color: var(--sui-grey); }
+.tkform input[type=text], .tkform input[type=date], .tkform input[type=time], .tkform textarea, .tkform select {
+  display: block; width: 100%; box-sizing: border-box; background: var(--sui-black); color: var(--sui-text); color-scheme: inherit;
+  border: 1px solid var(--sui-hair); border-radius: var(--sui-radius); padding: 8px 11px; font: 300 13.5px/1.45 var(--sui-font); }
+.tkform textarea { resize: vertical; min-height: 40px; }
+.tkform input:focus, .tkform textarea:focus, .tkform select:focus { outline: none; border-color: var(--sui-blue); }
+.tkform input:disabled, .tkform select:disabled { opacity: .55; }
+.tkform input::placeholder, .tkform textarea::placeholder { color: var(--sui-mute); }
+.tkform .fgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.tkform .acts { margin-top: 4px; }
+.tkform .btn:disabled { opacity: .5; cursor: progress; }
+.tkform .addmsg { min-height: 1.4em; margin: 4px 0 10px; font: 13px/1.5 var(--sui-font-reg); color: var(--sui-dim); }
+.tkform .addmsg.wait { color: var(--sui-blue-soft); }
+.tkform .addmsg.ok { color: var(--sui-text); }
+.tkform .addmsg.err { color: var(--sui-warn); }
+.m .lst { color: var(--sui-grey); }
+.m .pend, .d-sub .pend { color: var(--sui-blue-soft); font: 10px var(--sui-mono); letter-spacing: .05em; text-transform: uppercase; }
+.row.subrow { padding-left: 34px; }
+.row.subrow .grip { left: 18px; }
+.ck.on { background: var(--sui-blue); border-color: var(--sui-blue); }
+.row.isdone .t { color: var(--sui-dim); text-decoration: line-through; text-decoration-color: var(--sui-line-2); }
+
 @media (max-width: 860px) {
+  .tkform .fgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .hov .wide { display: none; }
+  .row.subrow { padding-left: 24px; }
   .row .grip { display: none; }
   .top { align-items: flex-start; }
   .top .right { width: 100%; justify-content: flex-start; gap: 14px; }

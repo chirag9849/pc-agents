@@ -173,10 +173,12 @@ class GTasks:
         want = set(self.cfg["lists"] or [])
         out = []
         self.list_order = []
+        self.list_titles = {}                         # id -> title of the watched lists (the page's "which list")
         for L in self.lists():
             if want and L["title"] not in want and L["id"] not in want:
                 continue
             self.list_order.append(L["id"])
+            self.list_titles[L["id"]] = L["title"]
             page = None
             while True:
                 p = {"maxResults": 100, "showCompleted": "true", "showHidden": "true"}
@@ -225,16 +227,20 @@ class GTasks:
         self._agent_lid = j["id"]
         return j["id"]
 
-    def move_to_list(self, src_list: str, task_id: str, dst_list: str) -> str:
+    def move_to_list(self, src_list: str, task_id: str, dst_list: str, copy_fallback: bool = True) -> str:
         """Move one task to another list; returns its id there. Google's tasks.move with destinationTasklist keeps it
-        whole; if Google refuses that, the task is copied (title, notes, due, done) and the original deleted."""
+        whole; if Google refuses that, the task is copied (title, notes, due, done) and the original deleted.
+        copy_fallback=False (the owner's own move from the page, 2026-12-13): never deletes anything; Google's refusal
+        is raised instead."""
         try:
             j = self._req("POST", f"/lists/{src_list}/tasks/{task_id}/move", params={"destinationTasklist": dst_list})
             if j.get("id"):
                 return j["id"]
         except RuntimeError as e:
-            if ": 404 " in str(e):
+            if not copy_fallback or ": 404 " in str(e):
                 raise
+        if not copy_fallback:
+            raise RuntimeError("Google Tasks gave no id for the moved task")
         t = self._req("GET", f"/lists/{src_list}/tasks/{task_id}")
         body = {k: t[k] for k in ("title", "notes", "due", "status") if t.get(k)}
         n = self._req("POST", f"/lists/{dst_list}/tasks", json=body)
@@ -249,10 +255,30 @@ class GTasks:
     def complete(self, list_id, task_id):
         self._req("PATCH", f"/lists/{list_id}/tasks/{task_id}", json={"status": "completed"})
 
-    def add(self, title, notes="", due: str | None = None, list_id: str | None = None) -> tuple[str, str]:
+    def reopen(self, list_id, task_id):
+        """Mark a finished task not done again (the page's "Not done", 2026-12-13): tasks.patch status needsAction;
+        completed is cleared too, as Google's own app does."""
+        self._req("PATCH", f"/lists/{list_id}/tasks/{task_id}", json={"status": "needsAction", "completed": None})
+
+    def edit(self, list_id, task_id, **fields):
+        """tasks.patch of the fields given: title, notes, due (date text or None to clear; Google keeps the date only)."""
+        body = {}
+        if "title" in fields:
+            body["title"] = fields["title"]
+        if "notes" in fields:
+            body["notes"] = fields["notes"] or ""
+        if "due" in fields:
+            d = fields["due"]
+            body["due"] = f"{d[:10]}T00:00:00.000Z" if d else None
+        if body:
+            self._req("PATCH", f"/lists/{list_id}/tasks/{task_id}", json=body)
+
+    def add(self, title, notes="", due: str | None = None, list_id: str | None = None,
+            parent: str | None = None) -> tuple[str, str]:
+        """parent = a Google task id in the same list: the new task is made its subtask (tasks.insert parent)."""
         lid = list_id or self.cfg["mirror_list"] or "@default"
         body = {"title": title, "notes": notes}
         if due:
             body["due"] = f"{due[:10]}T00:00:00.000Z"
-        j = self._req("POST", f"/lists/{lid}/tasks", json=body)
+        j = self._req("POST", f"/lists/{lid}/tasks", json=body, params={"parent": parent} if parent else None)
         return lid, j["id"]

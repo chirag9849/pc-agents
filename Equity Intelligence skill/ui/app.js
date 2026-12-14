@@ -52,7 +52,7 @@
     const line = document.createElementNS(NS, "polyline");
     line.setAttribute("points", ys.map((y, i) => `${(i / (ys.length - 1)) * (w - 4) + 2},${ht - 3 - ((y - lo) / span) * (ht - 6)}`).join(" "));
     line.setAttribute("fill", "none"); line.setAttribute("stroke-width", "1.5");
-    line.setAttribute("stroke", ys[ys.length - 1] >= ys[0] ? "#4fd18b" : "#ff6b6b");
+    line.setAttribute("stroke", ys[ys.length - 1] >= ys[0] ? "var(--sui-up)" : "var(--sui-down)");
     svg.append(line);
     return svg;
   }
@@ -72,9 +72,9 @@
     }
     const ys = pts.map((p) => p.close), lo = Math.min(...ys), hi = Math.max(...ys), span = hi - lo || 1;
     const X = (i) => L + (i / (pts.length - 1)) * (W - L - R), Y = (v) => T + (1 - (v - lo) / span) * (H - T - B);
-    const up = ys[ys.length - 1] >= ys[0], col = up ? "#4fd18b" : "#ff6b6b";
+    const up = ys[ys.length - 1] >= ys[0], col = up ? "var(--sui-up)" : "var(--sui-down)";
     const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
-    for (const v of [hi, lo]) svg.append(mk("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "rgba(255,255,255,.08)", "stroke-dasharray": "3 3" }));
+    for (const v of [hi, lo]) svg.append(mk("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "var(--sui-hair)", "stroke-dasharray": "3 3" }));
     const area = `M${X(0)},${H - B} ` + pts.map((p, i) => `L${X(i)},${Y(p.close)}`).join(" ") + ` L${X(pts.length - 1)},${H - B} Z`;
     svg.append(mk("path", { d: area, fill: up ? "rgba(79,209,139,.08)" : "rgba(255,107,107,.08)" }));
     svg.append(mk("polyline", { points: pts.map((p, i) => `${X(i)},${Y(p.close)}`).join(" "), fill: "none", stroke: col, "stroke-width": 1.8, "vector-effect": "non-scaling-stroke" }));
@@ -190,7 +190,7 @@
         sel.has(s.symbol) ? sel.delete(s.symbol) : sel.add(s.symbol);
         if (sel.size === all.length) sel.clear();
         saveSel(); render();
-      }, { title: s.name, style: "--fc:#7fd6a0" })),
+      }, { title: s.name, style: "--fc:var(--sui-green-text)" })),
       h("span", { class: "cnt" }, sel.size ? `${n} of ${all.length} stocks` : `All ${all.length} stocks`));
   }
 

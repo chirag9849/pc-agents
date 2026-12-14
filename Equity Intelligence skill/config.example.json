@@ -56,12 +56,43 @@
   "rule45": false,
   "digest_every_days": 3,
   "max_digests_per_cycle": 2,
-  "digest_windows": {"india": ["16:00", "21:30"], "us": ["08:00", "13:00"]},
+  "digest_windows": {
+    "india": [
+      "16:00",
+      "21:30"
+    ],
+    "us": [
+      "08:00",
+      "13:00"
+    ]
+  },
   "digest_slots": {},
   "digest_model": "claude-haiku-5-5",
   "research_model": "claude-haiku-5-5",
   "research_read_days": 14,
   "research_max_searches": 3,
   "research_max_tokens": 6000,
-  "research_searches_month": 60
+  "research_searches_month": 60,
+  "research_searches_day": 6,
+  "assets": {
+    "_note": "Assets section (India): the list and every threshold can be edited here; see equity/assets.py for what each does. Remove a key to use its default.",
+    "need_rules": 2,
+    "off_days": 3,
+    "dip_pct": {
+      "gold": 10,
+      "silver": 15,
+      "reit": 8,
+      "index": 8,
+      "momentum": 10
+    },
+    "ratio_silver_min": 80,
+    "ratio_gold_max": 65,
+    "reit_min_spread_pp": -0.5,
+    "research": {
+      "enabled": true,
+      "model": "claude-haiku-5-5",
+      "min_days": 7,
+      "cap_usd": 2.0
+    }
+  }
 }

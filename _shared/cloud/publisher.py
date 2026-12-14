@@ -58,6 +58,14 @@ from redact import note_positions, public_event, public_state, set_salt  # noqa:
 TZ = ZoneInfo("Asia/Kolkata")
 AGENT_PORTS = {"orchestrator": 8780, "guardian": 8781, "placement": 8782, "academic": 8783, "equity": 8784}
 AGENT_PORTS.update({aid: 8780 + m["num"] for aid, m in ledger.AGENTS.items() if m["num"] >= 5})   # agents this PC added
+# Off the website: Placement Intelligence stays a skill on the PC, but none of its state, events or
+# registry line is pushed. Its port stays in AGENT_PORTS only for the Jobs portal's full breakdown (sync_jobs).
+OFF_SITE = frozenset({"placement"})
+
+
+def site_agents() -> dict:
+    """The agent registry the site gets: ledger.AGENTS minus OFF_SITE."""
+    return {k: v for k, v in ledger.AGENTS.items() if k not in OFF_SITE}
 # What this publisher asks an agent for on top of its plain state. The Orchestrator gives the day's count per other
 # app (`apps_today`) only when asked, so a publisher without redact.public_apps never receives it (2026-12-04).
 STATE_ASK = {"orchestrator": "?apps=1"}
@@ -179,8 +187,8 @@ class Publisher:
         x = site_event(e)
         return x if self.site_has_login() else x["pub"]
 
-    def push(self, body: dict) -> dict:
-        r = self.s.post(self.url + "/api/push", json=body, timeout=20)
+    def push(self, body: dict, timeout: float = 20) -> dict:
+        r = self.s.post(self.url + "/api/push", json=body, timeout=timeout)
         r.raise_for_status()
         return r.json()
 
@@ -213,11 +221,11 @@ class Publisher:
             self._prime_positions()
         self.site_has_login()                                    # a flip here forces a full re-sync below
         now = datetime.now(TZ).isoformat(timespec="seconds")
-        evs = [e for e in ledger.read() if e["ts"] <= now]      # future (showcase) lines wait
+        evs = [e for e in ledger.read() if e["ts"] <= now and e.get("agent") not in OFF_SITE]   # future lines wait
         sig = self._sig()
         size_drop = len(self.sent) and len({e["id"] for e in evs} & self.sent) < len(self.sent) * 0.9
         if full or self._rewritten(sig) or size_drop:            # first run or the file was rewritten
-            body = {"replace": True, "agents": ledger.AGENTS, "events": [self.ev(e) for e in evs]}
+            body = {"replace": True, "agents": site_agents(), "events": [self.ev(e) for e in evs]}
             try:
                 for i in range(0, max(1, len(body["events"])), 1500):
                     chunk = dict(body, events=body["events"][i:i + 1500], replace=(i == 0))
@@ -229,7 +237,7 @@ class Publisher:
             return len(evs)
         new = [e for e in evs if e["id"] not in self.sent]
         if new:
-            self.push({"agents": ledger.AGENTS, "events": [self.ev(e) for e in new]})
+            self.push({"agents": site_agents(), "events": [self.ev(e) for e in new]})
             self.sent |= {e["id"] for e in new}
         if sig:
             self.sig = sig[:2]                                   # appended lines are part of the synced prefix now
@@ -244,6 +252,8 @@ class Publisher:
         now = time.time()
         self.site_has_login()
         for agent, port in AGENT_PORTS.items():
+            if agent in OFF_SITE:
+                continue                                          # off the website
             try:
                 st = requests.get(f"http://127.0.0.1:{port}/api/state{STATE_ASK.get(agent, '')}", timeout=5).json()
             except (requests.RequestException, ValueError):
@@ -286,6 +296,7 @@ class Publisher:
         return ["relay"]
 
     CHATMAP_RETRY_S = (300, 6 * 3600)    # first wait and longest wait after the Worker did not store the map
+    CHATMAP_TIMEOUT_S = 120              # a full map is a few MB (at most 25 MiB): more time than the 20 s of a state push
 
     def sync_chatmap(self, now: float) -> list[str]:
         """The chat search map (chat_search/chatmap_sync.py): pushed only when the file changed. The Worker keeps it
@@ -303,7 +314,8 @@ class Publisher:
             h = hashlib.sha1(json.dumps(data, sort_keys=True).encode()).hexdigest()
             if self.state_hash.get("chatmap") == h:
                 return []
-            ans = self.push({"chatmap": data})
+            log.info("%s", chatmap_sync.summary(data))          # counts only; says what was left out to fit, if anything
+            ans = self.push({"chatmap": data}, timeout=self.CHATMAP_TIMEOUT_S)
         except Exception:
             log.warning("chat map: could not push", exc_info=True)
             ans = None
@@ -382,6 +394,8 @@ SITE_OUTCOME = {
     "decode": "decode requested", "skip": "skipped", "remind": "reminder set",
     "mutecourse": "course muted", "unmutecourse": "course unmuted",
     "mutestock": "stock muted", "unmutestock": "stock unmuted", "review": "review requested",
+    "addtask": "task added", "edittask": "edited", "donetask": "done", "movetask": "moved",   # section 11, 2026-12-13
+    "removestock": "stock removed", "restorestock": "stock restored", "position": "position changed",   # section 12
 }
 FROM_SITE = "From the website"
 
@@ -453,6 +467,8 @@ def apply_site_act(it: dict) -> str:
     things in this system. One ledger ack line per applied action; the note text never goes in it."""
     agent, ref, action = it["agent"], it["ref"], it["action"]
     args = it.get("args") if isinstance(it.get("args"), dict) else {}
+    if agent == "jobs":
+        return apply_jobs_act(it, args)
     answer: dict | None = None
     extra = ""
     if action == "note":
@@ -508,6 +524,73 @@ def apply_site_act(it: dict) -> str:
     return outcome
 
 
+# ---------------------------------------------------------------- the Jobs portal
+# The owner-only /jobs/ page queues {src:"site", agent:"jobs", ref:"job:<id>", action:"decode", args:{company, role,
+# link, jd}} when he taps "Full breakdown". It goes to the Placement service's own jobs route (placement/jobsq.py), which
+# runs the jd-role-decoder through the same decode queue as before. The CV is never in it. No ledger line is written
+# and the JD text never goes into a log.
+JOB_ID = re.compile(r"^[a-z0-9]{6,40}$")
+
+
+def _job_id(ref: str) -> str:
+    jid = str(ref or "").split(":", 1)[1] if str(ref or "").startswith("job:") else ""
+    if not JOB_ID.match(jid):
+        raise Refused("bad job ref")
+    return jid
+
+
+def apply_jobs_act(it: dict, args: dict) -> str:
+    """5xx / no answer raises requests.RequestException (stays queued); a 4xx raises Refused."""
+    jid = _job_id(it.get("ref"))
+    if it.get("action") != "decode":
+        raise Refused(f"jobs: unknown action {it.get('action')!r}")
+    body = {k: str(args.get(k) or "") for k in ("company", "role", "link", "jd")}
+    r = requests.post(f"{PLACEMENT}/api/jobs/{jid}/decode", json=body, timeout=60)
+    if r.status_code >= 500:
+        raise requests.RequestException(f"placement {r.status_code}")
+    if r.status_code >= 400:
+        try:
+            err = str((r.json() or {}).get("error") or "")[:200]
+        except ValueError:
+            err = ""
+        raise Refused(f"jobs {r.status_code}: {err}")
+    return "full breakdown queued"
+
+
+def job_failed(pub: "Publisher", it: dict, why: str) -> None:
+    """A refused full breakdown shows as failed on the card (never retried by itself; he can tap it again)."""
+    try:
+        jid = _job_id(it.get("ref"))
+        pub.push({"job_reports": [{"id": jid, "full_status": "failed", "full_note": why[:300],
+                                   "full_at": datetime.now(TZ).isoformat(timespec="seconds")}]})
+    except (Refused, requests.RequestException, ValueError):
+        log.warning("jobs: could not mark %s failed on the site", it.get("ref"))
+
+
+def sync_jobs(pub: "Publisher") -> int:
+    """Full-breakdown progress from the Placement service to the owner-only Jobs page: GET /api/jobs/updates, push
+    them as job_reports, then tell the service each one arrived (it sends a state once). No service = nothing."""
+    try:
+        r = requests.get(f"{PLACEMENT}/api/jobs/updates", timeout=10)
+        if r.status_code != 200:
+            return 0
+        jobs = [j for j in (r.json().get("jobs") or []) if isinstance(j, dict) and JOB_ID.match(str(j.get("id") or ""))]
+    except (requests.RequestException, ValueError, AttributeError):
+        return 0                                              # the Placement service is not running
+    sent = 0
+    for i in range(0, len(jobs), 10):                         # a full report can be large: a few at a time
+        part = jobs[i:i + 10]
+        pub.push({"job_reports": part}, timeout=60)
+        for j in part:
+            try:
+                requests.post(f"{PLACEMENT}/api/jobs/{j['id']}/delivered", json={"stamp": j.get("stamp") or ""},
+                              timeout=10)
+            except requests.RequestException:
+                pass                                          # sent again next pass; the site keeps the last state
+            sent += 1
+    return sent
+
+
 def _ref_agent(ref: str) -> str:
     """The ledger agent for an Orchestrator (homepage) action: the agent of the latest line with that ref."""
     for e in reversed(ledger.read()):
@@ -545,6 +628,8 @@ def sync_acts(pub: "Publisher") -> int:
             continue
         except Refused as e:
             log.warning("site action %s on %s refused, dropped: %s", it.get("action"), it.get("ref"), e)
+            if site and it.get("agent") == "jobs":
+                job_failed(pub, it, "The PC could not start the full breakdown.")
         except Exception:
             log.warning("tap %s on %s dropped", it.get("action"), it.get("ref"), exc_info=True)
         applied.append(it["id"])
@@ -616,7 +701,7 @@ def main(argv):
     pub = Publisher(url, sec["token"])
     if "--once" in argv:
         n = pub.sync_events(full=True)
-        print(json.dumps({"events": n, "states": pub.sync_states()}))
+        print(json.dumps({"events": n, "states": pub.sync_states(), "jobs": sync_jobs(pub)}))
         return
     if "--clear-chatmap" in argv:                     # rollback: empty the chat map stored on the site
         print(json.dumps({"chatmap_cleared": pub.clear_chatmap()}))
@@ -649,6 +734,9 @@ def main(argv):
                 p = pub.sync_states()
                 if p:
                     log.info("pushed state: %s", ", ".join(p))
+                j = sync_jobs(pub)
+                if j:
+                    log.info("pushed %d job updates", j)
                 last_state = time.time()
             backoff = 2
         except requests.RequestException as e:
