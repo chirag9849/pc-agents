@@ -93,9 +93,9 @@
       bucket("Later", "var(--sui-mute)", b.later, "no date or further out"));
     // tasks he hid: signed in only, each with "Show again" in its menu
     const hid = (Array.isArray(S.hidden_tasks) ? S.hidden_tasks : []).map((x) => Object.assign({}, x, { hidden: true }));
-    const hidBox = hid.length ? bucket("Hidden", "var(--sui-mute)", hid, "not in my lists, no pings", "details") : null;
+    const hidBox = hid.length ? bucket("Hidden", "var(--sui-mute)", hid, "no reminders for these", "details") : null;
     if (hidBox) hidBox.classList.add("sui-owneronly");
-    $("#board2").replaceChildren(...[bucket("Stale", "var(--sui-mute-2)", b.stale, "over a week late: do it or drop it", "details"), hidBox].filter(Boolean));  // replaceChildren(null) writes the word "null"
+    $("#board2").replaceChildren(...[bucket("Stale", "var(--sui-mute-2)", b.stale, "more than a week late", "details"), hidBox].filter(Boolean));  // replaceChildren(null) writes the word "null"
     renderMail();
   }
   // "Hide the times": a visitor's state carries counts and no due dates or slots, so one list, not four by date

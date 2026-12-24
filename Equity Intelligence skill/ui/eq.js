@@ -86,7 +86,7 @@
   }
 
   /* ---------------- header + jump bar ---------------- */
-  const INTRO = "One word for each stock and fund I follow, and the reasons. The word comes from the fixed checks of this page, the same for all; \u201cwe\u201d and \u201cour\u201d mean those checks, not a broker. Decision support, not advice.";
+  const INTRO = "What to do with each stock and fund I follow, and why. Decision support, not advice.";
   function header(D) {
     $("#sum").textContent = INTRO;
     const nav = $("#splits"); nav.replaceChildren();
@@ -155,9 +155,8 @@
   const LINE = (C, k) => (L(C.signal) || !C[k] ? caseOf(C)[k] : C[k]);          // "If you don't own it" and "If you own it"
   const wordWaits = (C) => sigOf(C) === "Buy slowly" && !!caseOf(C).wait;            // today's checks alone make it no buy: the word waits, nobody buys (card.steady)
   const sigChip = (C, sm) => h("span", { class: `sig ${wordWaits(C) ? "watch" : SIGK[sigOf(C)] || ""}${sm ? " sm" : ""}` }, sigOf(C));
-  const T_OWN = "How much of what we check holds, not the odds of a profit.";      // said once, next to the number
-  const T_FIRM = "How good the business and its price look together, mostly the business. Not the odds of a profit.";
-  const T_HIGH = (K) => (K.kind === "company" && K.signal === "Hold" && K.strength >= 70 ? ` It can be ${K.strength} and still say Hold: the price is not low enough yet.` : "");
+  const T_OWN = "This is the share of our checks it passes, not the odds of a profit.";      // said once, next to the number
+  const T_FIRM = "This rates the business first and its price second. It is not the odds of a profit.";
   const BANDS = [["85 to 100", "Buy slowly"], ["45 to 84", "Hold"], ["20 to 44", "Reduce"], ["0 to 19", "Sell"]];              // said once, on top of the list (case.py BANDS)
   const both = (C) => L(C.signal) || C.signal === caseOf(C).signal;     // his own reasons can turn the word; the number then stays with the facts
   const own = (K, cls) => (isNum(K.strength) ? h("span", { class: "own" + (cls || " two"), "aria-label": `Score: ${K.strength} out of 100` },
@@ -204,7 +203,7 @@
     const show = (p, b) => {
       bar.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       out.replaceChildren(...[h("p", { class: "tx" }, h("b", {}, p.name + ": "), h("b", { class: "mk " + markCls(p) }, MARK(p) + ". "), p.found, p.when ? " " + p.when : "", " ", srcOf(p.source)),
-        K.grey ? null : h("p", { class: "cite" }, `This check counts ${Math.round(p.weight)} of 100${p.must ? ". It is one of the key checks" : ""}.`)].filter(Boolean));
+        K.grey ? null : h("p", { class: "cite" }, `Worth ${Math.round(p.weight)} of the 100 points${p.must ? ". This is a key check" : ""}.`)].filter(Boolean));
     };
     const bar = h("div", { class: "cbar", role: "group", "aria-label": "The checks behind the figure" }, ...parts.map((p) => {
       const b = h("button", { type: "button", class: markCls(p), style: `flex-grow:${p.weight}`, title: `${p.name}: ${MARK(p).toLowerCase()}`, "aria-label": `${p.name}: ${MARK(p).toLowerCase()}`, "aria-pressed": "false" }, h("i", {}));
@@ -217,9 +216,9 @@
     else if (worst) show(worst, bar.children[parts.indexOf(worst)]);
     return h("div", { class: "sc-s str" + (K.grey ? " grey" : "") }, h("h3", {}, "Score"),
       K.grey ? h("p", { class: "tx" }, K.cap_why, " The checks below may change, and its worth is hidden until then.")
-        : h("p", { class: "tx dim" }, both(C) ? "" : `On the facts alone this is ${K.signal}. `, wordWaits(C) ? "Follow the lines above: the word waits. " : "", K.kind === "company" ? T_FIRM : T_OWN, both(C) ? T_HIGH(K) : ""),
+        : h("p", { class: "tx dim" }, both(C) ? "" : `On the facts alone the verdict is ${K.signal}. `, wordWaits(C) ? "The buy is on hold for now, so follow the lines above. " : "", K.kind === "company" ? T_FIRM : T_OWN),
       h("div", { class: "strow" + (K.grey ? " one" : "") }, K.grey ? null : h("span", { class: "pct" }, String(K.strength), h("i", {}, " / 100")), h("div", { class: "bw" }, K.beside ? h("p", { class: "bes" }, K.beside[0].toUpperCase() + K.beside.slice(1) + ".") : null, bar,
-        h("p", { class: "cite" }, "Each part is one check. Wider parts count more. Tap one to read it."))),
+        h("p", { class: "cite" }, "Tap a block to read that check. Wider blocks count more."))),
       out);
   }
   const SAYS = (p) => p.say || (p.marks == null ? "Not checked" : p.marks >= 1 ? "Yes" : p.marks > 0 ? "Partly" : "No");
@@ -228,7 +227,7 @@
     h("p", { class: "tx" }, p.why, p.text ? " " + p.text : "", " ", srcOf(p.source))));
   const metal = (K) => K.kind === "gold" || K.kind === "silver";
   const fiveBox = (K) => h("div", { class: "five" }, ...fiveRows(K.five),
-    h("p", { class: "cite" }, metal(K) ? "It earns nothing by itself, so a number out of 100 would mislead. Tap a line to read it." : [K.never || "The checks for other companies do not fit it, so there is no score.", " Tap a line to read it."]));
+    h("p", { class: "cite" }, metal(K) ? "It earns nothing by itself, so it gets no score. Tap a line to read it." : [K.never || "The checks for other companies do not fit it, so there is no score.", " Tap a line to read it."]));
   function worthBox(W, name, src) {                       // over 3 years: the bad, middle and good case, with today's price on it, each figure under its mark
     if (!isNum(W.middle)) return h("p", { class: "tx dim" }, W.missing || "Its worth has not been worked out yet.");
     const m = (v) => money(v, W.currency, W.middle < 100 ? 2 : 0), xs = [W.bad, W.good, W.price].filter(isNum), lo = Math.min(...xs), hi = Math.max(...xs), pad = (hi - lo) * 0.06 || 1;
@@ -246,10 +245,10 @@
         h("span", { class: "band", style: `left:${at(W.bad)};right:calc(100% - ${at(W.good)})` }), h("span", { class: "mid", style: `left:${at(W.middle)}` }),
         isNum(W.price) ? h("span", { class: "now", style: `left:${at(W.price)}` }) : null),
       h("div", { class: "wl", style: `height:${ends.length * 38}px` }, ...under),
-      h("p", { class: "cite" }, W.assume || "Our own estimate.", W.unsure ? " A rough guess: our good case is more than twice our bad case." : ""),
-      h("details", { class: "drv" }, h("summary", {}, "What this estimate rests on"), h("ul", { class: "sc-p" }, ...arr(W.drives).map((t) => h("li", {}, t)),
-        h("li", {}, src && src.publisher ? srcOf({ ...src, own: true }) : `Our estimate, using the results of ${name || "the company"}`, ". Good case: its old growth goes on, but at most 20% a year."),
-        isNum(W.price) && isNum(W.bad) && W.price < W.bad ? h("li", {}, "Even the bad case is above the price: more often a sign of a weak estimate than of a bargain.") : null)));
+      h("p", { class: "cite" }, W.assume || "Our own estimate.", W.unsure ? " This is a rough guess, because our good case is more than twice our bad case." : ""),
+      h("details", { class: "drv" }, h("summary", {}, "How this is estimated"), h("ul", { class: "sc-p" }, ...arr(W.drives).map((t) => h("li", {}, t)),
+        h("li", {}, src && src.publisher ? srcOf({ ...src, own: true }) : `Our estimate, using the results of ${name || "the company"}`, ". The good case assumes its past growth goes on, at most 20% a year."),
+        isNum(W.price) && isNum(W.bad) && W.price < W.bad ? h("li", {}, "Even the bad case is above today's price. That is more often a weak estimate than a bargain.") : null)));
   }
   const howScored = (K) => (K.grey ? [] : [...arr(K.parts).filter((p) => p.weight === 0).map((p) => `${p.name}, not in the score: ${p.found}`), K.cap_why,      // what explains the number itself, not the part he tapped
     arr(K.failed).length ? K.chance_line : "", K.left_out ? K.left_out + (K.arm ? " " + K.arm.say : "") : ""].filter(Boolean));
@@ -258,61 +257,61 @@
     const sec = (t, ...b) => h("div", { class: "sc-s" }, h("h3", {}, t), ...b), o = ownTarget(C.outlook) && !owner() ? null : C.outlook, mine = ownTarget(o), K = caseOf(C), ch = C.changed || K.changed;
     const pick = (k) => (arr(K[k]).length ? arr(K[k]) : arr(C[k])).slice(0, 2);
     const side = (t, xs) => (xs.length ? sec(t, h("ul", { class: "sc-p" }, ...xs.map((p) => h("li", {}, p.text, " ", srcOf(p))))) : null);
-    const change = [K.buy_if ? ["Would make it a better buy: ", K.buy_if] : null, K.sell_if ? [sigOf(C) === "Sell" ? "Would confirm the sell: " : "Would count against it: ", K.sell_if] : null, K.turn ? ["Would turn the word: ", K.turn] : null, ...arr(C.watch).filter((w) => !company || !L(w)).map((w) => [w])].filter(Boolean).slice(0, 3);
+    const change = [K.buy_if ? ["Would make it a better buy: ", K.buy_if] : null, K.sell_if ? [sigOf(C) === "Sell" ? "Would confirm the sell: " : "Would count against it: ", K.sell_if] : null, K.turn ? ["Would change the verdict: ", K.turn] : null, ...arr(C.watch).filter((w) => !company || !L(w)).map((w) => [w])].filter(Boolean).slice(0, 3);
     const size = (out) => (K.share && !metal(K) && out === (sigOf(C) === "Buy slowly" && !wordWaits(C)) ? " " + K.share : "");      // how much of it, next to the line that lets him have it
     return h("section", { class: "scard", "aria-label": "Short view" }, ...[
       h("div", { class: "sc-top" }, sigChip(C), h("p", { class: "tx" }, whyOf(C)), K.held && K.sure && both(C) ? h("p", { class: "tx dim" }, K.sure) : null, LINE(C, "if_own") ? h("dl", { class: "ifs" }, h("dt", {}, "If you don't own it"), h("dd", {}, LINE(C, "if_out"), size(true)),
           h("dt", {}, "If you own it"), h("dd", {}, LINE(C, "if_own"), size(false), K.own_why && LINE(C, "if_own") === K.if_own ? h("span", { class: "why2" }, K.own_why) : null)) : null, K.note && K.note.text ? h("p", { class: "tx dim" }, K.note.text, " ", srcOf(K.note.source)) : null),
       isNum(K.strength) || K.grey ? strengthBox(C, K) : arr(K.five).length ? sec(K.judged[0].toUpperCase() + K.judged.slice(1), fiveBox(K)) : null,
-      K.price_line ? sec("Price against its own past", h("p", { class: "tx" }, K.price_line)) : null,
-      company && isNum(K.strength) ? sec("What one share may be worth", worthBox(K.worth || {}, name, (arr(K.parts).find((p) => p.id === "worth") || {}).source)) : null,
+      K.price_line ? sec("Price compared with its past", h("p", { class: "tx" }, K.price_line)) : null,
+      company && isNum(K.strength) ? sec("Estimated worth of one share", worthBox(K.worth || {}, name, (arr(K.parts).find((p) => p.id === "worth") || {}).source)) : null,
       pick("for").length || pick("against").length ? h("div", { class: "sc-2" }, side("Good signs", pick("for")), side("Bad signs", pick("against"))) : null,
-      company && !owner() ? null : o ? sec(mine ? "My own target" : "The next 12 months, as the forecasters see it", moveText(o, K),
-        h("p", { class: "cite" }, mine ? o.text : ["That is ", retText(o), o.cost_pct ? " after the fund's yearly cost. " : o.income_pct && !L(o.income_pct) ? " with the income it pays. " : ". ", CARE(K), " Their view, not ours.", o.differs ? "" : " It never changes the word."]), o.differs ? h("p", { class: "cite" }, o.differs) : null)
-        : isNum(K.strength) || K.grey ? sec("The next 12 months", h("p", { class: "tx dim" }, "No recent forecast is on record.")) : null,
-      change.length ? sec("What would change this view", h("ul", { class: "sc-p" }, ...change.map((w) => h("li", {}, ...w)))) : null,
+      company && !owner() ? null : o ? sec(mine ? "My own target" : "12-month forecasts", moveText(o, K),
+        h("p", { class: "cite" }, mine ? o.text : ["That is ", retText(o), o.cost_pct ? " after the fund's yearly cost. " : o.income_pct && !L(o.income_pct) ? " with the income it pays. " : ". ", CARE(K), o.differs ? "" : " They never change our verdict."]), o.differs ? h("p", { class: "cite" }, o.differs) : null)
+        : isNum(K.strength) || K.grey ? sec("12-month forecasts", h("p", { class: "tx dim" }, "No recent forecast is on record.")) : null,
+      change.length ? sec("What would change the verdict", h("ul", { class: "sc-p" }, ...change.map((w) => h("li", {}, ...w)))) : null,
       sec("What changed", ...whatChanged(ch, K.news, (ch && ch.since) || (K.changed && K.changed.since))),
-      h("p", { class: "cite sc-n" }, "Decision support, not advice.", K.as_of ? ` Company figures checked ${longDay(K.as_of)}.` : "", st && st.state === "failed" ? " " + st.text : "")].flat().filter(Boolean));
+      K.as_of || st && st.state === "failed" ? h("p", { class: "cite sc-n" }, K.as_of ? `Company figures checked ${longDay(K.as_of)}.` : "", st && st.state === "failed" ? " " + st.text : "") : null].flat().filter(Boolean));
   }
   function whatChanged(ch, news, since) {                        // the newest news of the company first, then the word, and since when it is scored last
     const day = (d) => (d ? h("b", { class: "wd" }, longDay(d) + ": ") : null), same = ch && news && ch.text === news.text;
-    const word = ch && (ch.from || ch.text && !same) ? h("p", { class: "tx" }, day(ch.date), ch.from ? ["The word went from ", h("b", {}, ch.from), " to ", h("b", {}, ch.to), ". "] : null, ch.text || null, ch.source ? [" ", h("span", { class: "cite" }, ext(ch.url, ch.source))] : null) : null;
+    const word = ch && (ch.from || ch.text && !same) ? h("p", { class: "tx" }, day(ch.date), ch.from ? ["The verdict went from ", h("b", {}, ch.from), " to ", h("b", {}, ch.to), ". "] : null, ch.text || null, ch.source ? [" ", h("span", { class: "cite" }, ext(ch.url, ch.source))] : null) : null;
     return [news && news.text ? h("p", { class: "tx" }, day(news.date), news.text, " ", srcOf({ ...news.source, date: null })) : null, word,
-      ch && ch.from ? null : since ? h("p", { class: news || word ? "cite" : "tx" }, `First scored on ${longDay(since)}.${dayOf(since) === "today" ? "" : " The word has not changed since."}`)
-        : word ? null : h("p", { class: news ? "cite" : "tx" }, "The word has not changed since the first look.")].filter(Boolean);
+      ch && ch.from ? null : since ? h("p", { class: news || word ? "cite" : "tx" }, `First scored on ${longDay(since)}.${dayOf(since) === "today" ? "" : " The verdict has not changed since."}`)
+        : word ? null : h("p", { class: news ? "cite" : "tx" }, "The verdict has not changed since the first look.")].filter(Boolean);
   }
   function beforeAct() {                                  // once on the page, for shares, funds, gold and property trusts alike
     if ($("#before")) return;
-    $("main.pane").before(h("section", { class: "box eqchance", id: "before", "aria-label": "Before you act" }, h("details", {}, h("summary", {}, h("h2", {}, "Before you act"), h("span", { class: "tx" }, "Emergency cash first. Nothing here is for money you need within 5 years.")),
-      h("div", { class: "cw" }, h("ul", { class: "sc-p" }, ...["Money you need within 5 years does not belong in shares, share funds, property trusts, gold or silver: any of them can fall by a third or more, and stay down for years.",
-        "Keep your emergency cash first. Only invest what is left.", "Tax takes a part of any gain, and usually more when you sell early. The rates differ for shares, gold and trusts, so check today's before you sell.",
-        "US shares are priced in dollars. When the rupee gets stronger you lose a part of the gain; when it gets weaker you win a little."].map((t) => h("li", {}, t)))))));
+    $("main.pane").before(h("section", { class: "box eqchance", id: "before", "aria-label": "Before you act" }, h("details", {}, h("summary", {}, h("h2", {}, "Before you act"), h("span", { class: "tx" }, "Keep your emergency cash first, and do not invest money you need within 5 years.")),
+      h("div", { class: "cw" }, h("ul", { class: "sc-p" }, ...["Shares, share funds, property trusts, gold and silver can all fall by a third or more, and stay down for years.",
+        "Tax takes part of any gain, and usually more when you sell early. The rates differ for shares, gold and trusts, so check them before you sell.",
+        "US shares are priced in dollars, so a stronger rupee takes away part of your gain and a weaker one adds to it."].map((t) => h("li", {}, t)))))));
   }
   const NO_THESIS = /^No thesis recorded/;                // an empty sentence: left out
   const ranged = (r) => r && (isNum(r.low) && isNum(r.high) || L(r.low) || L(r.high));
   function moreBox(C, signs) {                               // first in the fold: every check in words, the research in short, every forecast
     const K = caseOf(C), o = C.outlook, fs = o ? arr(o.forecasts) : [];
     return [C.what ? [h("h4", {}, "What this is"), h("p", { class: "tx" }, C.what)] : null,
-      arr(K.closes).length && both(C) ? [h("h4", {}, "Small changes that would turn the word"), h("ul", { class: "sc-p" }, ...K.closes.map((x) => h("li", {}, x.replace(/^Could easily change: (.)/, (m, a) => a.toUpperCase()))))] : null,
+      arr(K.closes).length && both(C) ? [h("h4", {}, "Small changes that would change the verdict"), h("ul", { class: "sc-p" }, ...K.closes.map((x) => h("li", {}, x.replace(/^Could easily change: (.)/, (m, a) => a.toUpperCase()))))] : null,
       K.sure && !K.held && both(C) && !arr(K.closes).some((x) => x === K.sure) ? h("p", { class: "tx" }, K.sure) : null,
       howScored(K).length ? [h("h4", {}, "About the score"), h("ul", { class: "sc-p" }, ...howScored(K).map((t) => h("li", {}, t)))] : null,
       ...[["More good signs", K.for], ["More bad signs", K.against]].map(([t, xs]) => (arr(xs).length > 2 ? [h("h4", {}, t), h("ul", { class: "sc-p" }, ...arr(xs).slice(2).map((p) => h("li", {}, p.text, " ", srcOf(p))))] : null)),
       signs || null,
       K.legal ? [h("h4", {}, "Court cases, inquiries and disputed bills"), h("ul", { class: "sc-p" }, ...(arr(K.legal.rows).length ? K.legal.rows.map((m) => h("li", {}, h("b", {}, m.label + ". "), m.text, " ", srcOf(m.source))) : [h("li", {}, "None found.")])),
         h("p", { class: "cite" }, `Searched on ${longDay(K.legal.on)}: ${K.legal.where}.`), isNum(K.strength) && K.legal.rule ? h("details", { class: "drv" }, h("summary", {}, "How they count in the score"), h("p", { class: "cite" }, K.legal.rule)) : null] : null,
-      K.arm && arr(K.arm.rows).length ? [h("h4", {}, "Its loan business, checked like a bank"), h("div", { class: "five" }, ...fiveRows(K.arm.rows))] : null,
+      K.arm && arr(K.arm.rows).length ? [h("h4", {}, "Its loan business"), h("div", { class: "five" }, ...fiveRows(K.arm.rows))] : null,
       K.not_rare ? h("p", { class: "tx" }, h("b", {}, "Why it is not a rare chance. "), K.not_rare) : null,
-      K.label ? h("p", { class: "tx" }, h("b", {}, "Price level, for information: "), K.label) : null,
+      K.label ? h("p", { class: "tx" }, h("b", {}, "Price level: "), K.label) : null,
       C.thesis && !L(C.thesis) && !NO_THESIS.test(C.thesis) ? [h("h4", {}, C.kind || K.kind && K.kind !== "company" ? "Our view today" : "Thesis today", C.as_of ? h("span", { class: "cite" }, " · ", longDay(C.as_of)) : null), h("p", { class: "tx" }, C.thesis)] : null,
-      arr(C.points).length ? [h("h4", {}, "Key points from the research"), h("ul", { class: "sc-p" }, ...arr(C.points).slice(0, 3).map((p) => h("li", {}, p.text, " ", srcLine(p))))] : null,
-      C.risk && !L(C.risk) ? [h("h4", {}, "What could go wrong"), h("p", { class: "tx" }, C.risk)] : null,
-      fs.length && !L(fs[0].value) ? [h("h4", {}, "Every forecast used"), h("ul", { class: "sc-f" }, ...fs.map((f) => h("li", {},
+      arr(C.points).length ? [h("h4", {}, "Key points"), h("ul", { class: "sc-p" }, ...arr(C.points).slice(0, 3).map((p) => h("li", {}, p.text, " ", srcLine(p))))] : null,
+      C.risk && !L(C.risk) ? [h("h4", {}, "Risks"), h("p", { class: "tx" }, C.risk)] : null,
+      fs.length && !L(fs[0].value) ? [h("h4", {}, "Forecasts used"), h("ul", { class: "sc-f" }, ...fs.map((f) => h("li", {},
         h("b", {}, f.who), h("span", {}, num(f.value, o.unit)), h("span", {}, whole(f.pct)), srcLine(f)))), o.text && !ownTarget(o) ? h("p", { class: "cite" }, L(o.text) ? o.text : o.text.replace(HOPE + " ", "")) : null] : null].flat(2).filter(Boolean);
   }
   /* the rare chance block, on top of the page: at most two names, or why there is none and the closest ones */
   function chanceBox(s) {
     let box = $("#chance");
-    if (!box) { box = h("section", { class: "box eqchance", id: "chance", "aria-label": "New money today" }); $("main.pane").before(box); }   // an old cached index.html has none
+    if (!box) { box = h("section", { class: "box eqchance", id: "chance", "aria-label": "Buys today" }); $("main.pane").before(box); }   // an old cached index.html has none
     const c = s.chance, A = s.assets ? arr(s.assets.items) : [];
     beforeAct();
     box.hidden = c === undefined;                         // data from before this block existed
@@ -321,18 +320,17 @@
     const go = (sym, text) => { if (!here.has(sym)) return h("b", {}, text); const b = h("button", { type: "button", class: "gsel2" }, text); b.onclick = () => { const it = items.find((x) => x.st.symbol === sym); if (it) select(it, true); }; return b; };
     const ok = c ? arr(c.pass) : [], near = c ? arr(c.near) : [], back = c ? arr(c.held_back) : [];
     const idx = A.find((a) => a.kind === "index"), IK = caseOf(idx && cardOf(idx));
-    const nm = (a) => shortName(a.name) || a.symbol, first = (a) => nm(a) + (a.kind === "index" ? " (a fund holding India's 50 largest companies)" : ""), and = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0]);
+    const nm = (a) => shortName(a.name) || a.symbol, first = (a) => nm(a) + (a.kind === "index" ? " index fund (India's 50 largest companies)" : ""), and = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0]);
     const funds = A.filter((a) => cardOf(a) && sigOf(cardOf(a)) === "Buy slowly" && !wordWaits(cardOf(a))).map(first), rare = ok.filter((p) => !back.includes(p.symbol)).map((p) => p.name);
-    const stocks = !c ? "No stock could be judged yet." : rare.length ? `Rare chance: ${and(rare)}, a small part, in three parts.` : ok.length ? `${and(ok.map((p) => p.name))} passes every check, but there is fresh bad news to look at first.` : "No single stock is a rare chance.";
-    const lead = funds.length ? `${and(funds)}, slowly. ${stocks}` : rare.length ? `${stocks} No fund here is a buy.` : `Nothing on this page is a buy. ${stocks}`;     // his real question first; every word from today's data
+    const stocks = !c ? "No stock could be judged yet." : rare.length ? `${and(rare)}: a rare chance, for a small part of your money, bought in three parts.` : ok.length ? `${and(ok.map((p) => p.name))} passes every check, but there is fresh bad news to look at first.` : "No single stock is a buy.";
+    const lead = funds.length ? `${and(funds)}, bought slowly. ${stocks}` : rare.length ? `${stocks} No fund here is a buy.` : c && !ok.length ? "Nothing on this page is a buy." : `Nothing on this page is a buy. ${stocks}`;     // his real question first; every word from today's data
     const was = box.querySelector("details"), open = was ? was.open : ok.length > 0;       // closed, unless there is one to look at
-    box.replaceChildren(h("details", open ? { open: "" } : {}, h("summary", {}, h("h2", {}, "New money today"), h("span", { class: "tx" }, lead)),
+    box.replaceChildren(h("details", open ? { open: "" } : {}, h("summary", {}, h("h2", {}, "Buys today"), h("span", { class: "tx" }, lead)),
       h("div", { class: "cw" }, ...(ok.length ? ok.map((p) => h("p", { class: "tx" }, go(p.symbol, p.name), `. ${p.why}`, back.includes(p.symbol) ? h("b", {}, " Wait: there is fresh bad news to look at first.") : null))
-        : [h("p", { class: "tx" }, c && c.crash ? "The whole market is down, and in a crash no single company qualifies. " : "", "A rare chance is an excellent company whose price fell hard for a reason that can pass. ", c ? "No stock is one today" : "No stock could be judged yet", idx && IK.signal === "Buy slowly" && !IK.wait ? [", so new money goes to an index fund first: ", go(idx.symbol, nm(idx)), "."] : "."),
-          near.length ? h("div", { class: "near" }, ...near.map((p) => h("p", { class: "tx" }, h("span", { class: "dim" }, "Close, but no: "), go(p.symbol, p.name), ". ", p.why,
+        : [h("p", { class: "tx" }, c && c.crash ? "The whole market is down, and in a crash we buy no single stock. " : "", "We buy a single stock only at a rare chance: an excellent company whose price fell hard for a reason that can pass. ", c ? "There is none today" : "No stock could be judged yet", idx && IK.signal === "Buy slowly" && !IK.wait ? [", so new money goes to the ", go(idx.symbol, nm(idx)), " index fund first."] : "."),
+          near.length ? h("div", { class: "near" }, ...near.map((p) => h("p", { class: "tx" }, h("span", { class: "dim" }, "Close to it: "), go(p.symbol, p.name), ". ", p.why,
             p.change ? h("span", { class: "chg" }, "Would change it: ", p.change) : null))) : null,
-          h("p", { class: "cite" }, "A big fall alone is no reason to buy. In a crash of the whole market the answer is always the index fund."),
-          h("details", { class: "drv" }, h("summary", {}, "Why a big fall is not enough"), h("p", { class: "cite" }, "In our own past test of 33 such cases, 11 beat the whole market after 3 years.")),
+          h("p", { class: "cite" }, "A big fall alone is no reason to buy: in our own past test, only 11 of 33 such stocks beat the market after 3 years. In a market crash, buy the index fund."),
           c && c.date ? h("p", { class: "cite" }, `Searched ${longDay(c.date)}. `, c.missed) : null]).filter(Boolean))));
   }
 
@@ -358,8 +356,8 @@
         tags.length ? h("div", { class: "m" }, ...tags) : null),
       h("div", { class: "eqr" },
         owner() ? h("span", { class: "hov" },
-          h("button", { type: "button", class: "ib", "data-a": s.muted ? "unmutestock" : "mutestock", title: s.muted ? "News pings for this stock back on (M)" : "No news pings for this stock (M)" }, s.muted ? "Unmute" : "Mute news"),
-          h("button", { type: "button", class: "ib", "data-a": "review", title: "Ask for a long-term view of this stock in a digest within about 15 minutes (R)" }, "Review")) : null,
+          h("button", { type: "button", class: "ib", "data-a": s.muted ? "unmutestock" : "mutestock", title: s.muted ? "Turn news alerts back on (M)" : "Turn news alerts off (M)" }, s.muted ? "Unmute" : "Mute news"),
+          h("button", { type: "button", class: "ib", "data-a": "review", title: "Ask for a new long-term view, ready in about 15 minutes (R)" }, "Review")) : null,
         h("span", { class: "nums" }, own(cardOf(s) && both(cardOf(s)) ? caseOf(cardOf(s)) : {}),
           h("span", { class: "px", title: `Price, ${asOf(s) || "latest"}` }, money(priceOf(s), m.currency)),
           tip(move(moveOf(s), 1), T1D), tip(move(s.chg_7d_pct, 1), T7D), tip(move(s.chg_1m_pct, 1), T1M, "c1m"))));
@@ -371,13 +369,13 @@
     box.replaceChildren();
     if (!$("#legend")) box.before(h("div", { class: "eqlegend", id: "legend" }));   // an old cached index.html has none
     const how = $("#legend details"), wasOpen = !!(how && how.open);       // a refresh never closes what he opened
-    $("#legend").replaceChildren(h("span", { class: "ln" }, "The word follows the score out of 100: ", ...BANDS.flatMap(([n, w], i) => [i ? " · " : "", h("span", { class: "nw" }, h("b", {}, n), " " + w)]), ". Hold means keep it, don't buy more."),
-      h("details", { class: "drv", open: wasOpen ? "" : null }, h("summary", {}, "How the word is chosen"), h("p", {}, "One company alone needs more than the number for a buy: it must be a rare chance, an excellent company whose price fell hard for a reason that can pass. Under 45 is Reduce only when the business has failed two key checks, has one of the two strongest warnings, or has an open inquiry into its accounts; otherwise the score stops at 45. Some are judged without a score.")));
+    $("#legend").replaceChildren(h("span", { class: "ln" }, "Verdict by score out of 100: ", ...BANDS.flatMap(([n, w], i) => [i ? " · " : "", h("span", { class: "nw" }, h("b", {}, n), " " + w)]), ". Hold means keep it, but don't buy more."),
+      h("details", { class: "drv", open: wasOpen ? "" : null }, h("summary", {}, "How the verdict is chosen"), h("p", {}, "A high score alone does not make a single company a buy. It must also be a rare chance: an excellent company whose price fell hard for a reason that can pass. A score goes below 45 only when the business fails two key checks, has one of the two strongest warnings, or has an open inquiry into its accounts. Some, such as banks and gold, are judged without a score. \u201cWe\u201d and \u201cour\u201d on this page mean these checks, not a broker.")));
     for (const { key, m, stocks } of D.mk) {
       if (!stocks.length) continue;
       const ao = groupAsOf(stocks);                       // the column heads say what each number is
       box.append(h("div", { class: "grp eqgrp", id: "g-" + key },
-        h("span", { class: "gl" }, `${m.name || key} · ${m.open ? "open" : "closed"}`, ao ? h("span", { class: "ao" }, ` · prices ${ao}`) : null, indexMove(m)),
+        h("span", { class: "gl" }, `${m.name || key} · ${m.open ? "open" : "closed"}`, ao ? h("span", { class: "ao" }, ` · ${ao.replace(/^close /, 'closing prices ').replace(/^live /, 'live prices ')}`) : null, indexMove(m)),
         h("span", { class: "cols" }, h("span", { class: "own" }),
           h("span", { title: `Price in ${m.currency || "the market's currency"}, ${ao || "latest"}` }, `Price ${cur(m.currency)}`.trim()),
           h("span", { title: T1D }, "1D"), h("span", { title: T7D }, "7D"), h("span", { title: T1M, class: "c1m" }, "1M"))));
@@ -423,7 +421,7 @@
     const box = $("#alist"), keep = box.scrollTop;
     box.replaceChildren();
     const A = D.A;
-    $("#alegend").replaceChildren(A ? "Only compare scores of the same kind: a fund, a property trust and a company are scored on different checks." : "");
+    $("#alegend").replaceChildren(A ? "Compare scores only within a group, because each group has its own checks." : "");
     let last = null;
     const top = newest(D.assets.map((a) => a.price_date));
     D.assets.forEach((a, i) => {
@@ -479,7 +477,7 @@
     if (!C) return h("div", { class: "acase" }, note || h("p", { class: "dim" }, "No research has been written yet."));
     const S = Object.fromEntries(arr(C.sources).map((q) => [q.id, q]));
     const lines = (title, xs) => (arr(xs).length ? [h("h4", {}, title), h("ul", { class: "sc-p" }, ...arr(xs).map((q) => h("li", {}, q)))] : []);
-    return h("div", { class: "acase" }, ...[note, ...lines("What would change this view", C.change_mind), ...lines("What we could not find or check", C.gaps),
+    return h("div", { class: "acase" }, ...[note, ...lines("What would change the verdict", C.change_mind), ...lines("Gaps in the research", C.gaps),
       ...(arr(C.facts).length ? [h("h4", {}, "Key figures"), h("ul", { class: "cfacts" }, ...arr(C.facts).map((f) => {
         const q = S[f.source_id];
         return h("li", {}, h("span", { class: "fl" }, f.label), h("span", { class: "fv" }, f.value),
@@ -507,7 +505,7 @@
     const sg = a.signal || {}, ch = assetChart(a);
     const blk = h("section", { class: "eqview", "aria-label": "Price check" },
       h("div", { class: "vh" }, h("h3", {}, "Price check")),
-      h("p", { class: "tx pcn" }, "This is about price only. It is not a reason to buy on its own."),
+      h("p", { class: "tx pcn" }, "Price alone is not a reason to buy."),
       h("div", { class: "vs" }, h("span", { class: "stance" }, sg.on ? "Price signal on" : "Price signal off"),
         h("span", { class: "cite" }, sg.on ? `${sg.since ? "since " + when(sg.since) : ""}${sg.held ? ", fading" : ""}` : `It turns on when ${sg.need} of the rules below are on.`)),
       h("ul", { class: "arules" }, ...arr(a.rules).map((r) => h("li", { class: "ar " + (ST[r.state] || "na") },
@@ -526,7 +524,7 @@
     const box = $("#nlist"), keep = box.scrollTop;
     box.replaceChildren();
     if (D.briefs.length) {
-      box.append(h("div", { class: "grp", id: "g-briefs" }, h("span", {}, "Briefs · after each close"), h("span", {}, String(D.briefs.length))));
+      box.append(h("div", { class: "grp", id: "g-briefs" }, h("span", {}, "Daily briefs"), h("span", {}, String(D.briefs.length))));
       for (const { m, b } of D.briefs) {
         box.append(h("div", { class: "eqbrief" },
           h("div", { class: "bh" }, h("span", {}, `${m.name} brief`), b.at ? h("span", {}, when(b.at)) : null),
@@ -548,7 +546,7 @@
     }
     const none = !box.children.length, next = D.mk.map((x) => ({ at: x.m.next_brief_at, name: x.m.name })).filter((x) => x.at && !L(x.at)).sort((a, b) => a.at.localeCompare(b.at))[0];
     if (owner() && next) box.prepend(h("div", { class: "empty" }, `Next brief ${when(next.at)} (${next.name}).`));
-    else if (none) box.append(h("div", { class: "empty" }, "No headlines in the last days."));
+    else if (none) box.append(h("div", { class: "empty" }, "No recent headlines."));
     box.closest(".box").hidden = none && !owner();        // a visitor sees no empty box
     $("#n-news").textContent = D.newsN ? `${D.newsN} in the last 3 days` : "";
     box.scrollTop = keep;
@@ -703,7 +701,7 @@
     svg.append(el("line", { x1: X(p), x2: X(p), y1: 6, y2: 38, class: "px" }));
     const avg = ts.reduce((a, b) => a + b, 0) / ts.length;
     return h("div", { class: "tgtw" }, svg, h("p", { class: "cite" },
-      `${pts.length} analyst targets in 90 days (dots) against today's price (line): `, money(Math.min(...ts), c, 0), " to ",
+      `${pts.length} analyst targets from the last 90 days (dots), with today's price as the line. They run from `, money(Math.min(...ts), c, 0), " to ",
       money(Math.max(...ts), c, 0), ", average ", money(avg, c, 0), ` (${signed(upTo(avg, p), 1)} from today)`));
   }
   const ext = (u, txt) => (typeof u === "string" && /^https?:\/\//.test(u) ? h("a", { href: u, target: "_blank", rel: "noopener" }, txt) : txt);
@@ -711,11 +709,11 @@
     at_risk: "Thesis at risk", broken: "Thesis broken", no_thesis: "No thesis on record" };
   function digestBox(s) {
     const D = s.digest && typeof s.digest === "object" ? s.digest : null;
-    if (!D) return [h("p", { class: "dim" }, s.digest_time ? `No digest yet. Next around ${s.digest_time}.` : "No digest yet.")];
+    if (!D) return [h("p", { class: "dim" }, s.digest_time ? `No digest yet. The next one comes around ${s.digest_time}.` : "No digest yet.")];
     const st = DSTAT[D.status];
     return [
       h("div", { class: "dgh" }, st ? h("span", { class: "dgs" + (/weak|risk|broken/.test(D.status) ? " warn" : "") }, st) : null,
-        D.at ? h("span", { class: "cite" }, when(D.at), s.digest_time ? ` · its time: ${s.digest_time}` : "") : null),      // a visitor's copy has neither
+        D.at ? h("span", { class: "cite" }, when(D.at), s.digest_time ? ` · usually at ${s.digest_time}` : "") : null),      // a visitor's copy has neither
       h("p", { class: "dgt" }, D.title),
       D.take ? h("p", { class: "tx" }, D.take) : null,
       arr(D.points).length ? h("ul", { class: "pts" }, ...arr(D.points).filter((q) => q && q.text).map((q) =>
@@ -764,7 +762,7 @@
     const sub = [s.symbol, L(s.sector) ? s.sector : String(s.sector || "").replace("FMCG", "Everyday goods"), m.name].filter((v) => v && !L(v)).join(" · ");
     const wrap = h("div", { class: "eqd" },
       h("h2", { class: "d-h" }, s.name || s.symbol),
-      h("p", { class: "d-sub" }, sub, ao ? ` · price ${ao}` : ""),
+      h("p", { class: "d-sub" }, sub, ao ? ` · ${ao.replace(/^close /, 'closing price ').replace(/^live /, 'live price ')}` : ""),
       h("div", { class: "eqpx" }, h("span", { class: "big" }, money(priceOf(s), c)),
         h("span", { class: "chg", title: T1D }, h("i", {}, "1D"), move(moveOf(s))),
         h("span", { class: "chg", title: T7D }, h("i", {}, "7D"), move(s.chg_7d_pct)),
@@ -779,9 +777,9 @@
       ...(ranged(s.range52) ? [h("div", { class: "r52row" }, h("i", {}, (s.range52 || {}).closing ? "52 weeks, closing prices" : "52 weeks, day's low to day's high"), h("span", { class: "rng" }, ...range52(s, c)))] : []));
 
     /* a-d: my position now (always open) */
-    const v = viewOf(s), has = held(s), nowT = has ? "My position now" : "Where this stock stands";
+    const v = viewOf(s), has = held(s), nowT = has ? "My position" : "Current view";
     const blk = h("section", { class: "eqview", "aria-label": nowT },
-      h("div", { class: "vh" }, h("h3", {}, nowT), h("span", { class: "nb" }, "Decision support, not advice")),
+      h("div", { class: "vh" }, h("h3", {}, nowT)),
       h("div", { class: "vs" }, C ? null : h("span", { class: "stance " + stanceKind(v.stance) }, v.stance),   // the card's signal is the one word
         v.derived ? h("span", { class: "cite" }, "from my thesis")
           : v.updated ? h("span", { class: "cite" }, "updated ", L(v.updated) ? v.updated : when(v.updated)) : null));
@@ -805,7 +803,7 @@
       blk.append(h("p", { class: "why" }, h("b", {}, "Review asked"), "A digest comes within 15 minutes."));
     }
     const sh = v.shaky.slice().sort(byDate);
-    if (sh.length) blk.append(h("div", { class: "vsec" }, h("h4", {}, "What's become shaky", h("span", { class: "n" }, String(sh.length))),
+    if (sh.length) blk.append(h("div", { class: "vsec" }, h("h4", {}, "Weaker points", h("span", { class: "n" }, String(sh.length))),
       h("ul", { class: "pts" }, ...capped("shaky", sh.map(ptItem)))));
     const er = v.er;
     if (er) blk.append(h("div", { class: "vsec" }, h("h4", {}, er.basis === OWN_TARGET ? "To my own target" : C ? "To the analysts' target" : "Expected return"),
@@ -819,7 +817,7 @@
     const mine = [];                                      // his buttons and note come after the card and the fold
     if (own) {
       const acts = h("div", { class: "acts" },
-        h("button", { type: "button", class: "btn primary", "data-a": "review", title: `Asks for a long-term view of this ${has ? "position" : "stock"} in a digest within about 15 minutes` },
+        h("button", { type: "button", class: "btn primary", "data-a": "review", title: `Ask for a new long-term view of this ${has ? "position" : "stock"}, ready in about 15 minutes` },
           s.review_requested && !(s.review && s.review.view) ? "Review asked" : has ? "Review my position" : "Review this stock", h("kbd", {}, "R")),
         h("button", { type: "button", class: "btn", "data-a": s.muted ? "unmutestock" : "mutestock" },
           s.muted ? "Unmute news for this stock" : "Mute news for this stock", h("kbd", {}, "M")));
@@ -827,10 +825,10 @@
       const ed = h("button", { type: "button", class: "btn", title: has ? "Change your price, quantity, target or thesis for this stock" : "Add a price, quantity, target or thesis for this stock" }, editLabel(s));
       ed.onclick = () => openAdd({ ref: s.ref, stock: s.symbol, market: x.key, name: s.name });
       acts.append(ed);
-      for (const [k, label, tt] of [has ? ["buy", "Buy more", "Record shares you bought: the quantity goes up and your average price is worked out"]
-        : ["buy", "Record a buy", "Record the shares you bought: this stock then counts as yours"],
-        has ? ["sell", "Sell some", "Record shares you sold: the quantity goes down, your average price stays"] : null,
-        ["remove", "Remove", "Take this stock off your list (its thesis is kept under Removed)"]].filter(Boolean))
+      for (const [k, label, tt] of [has ? ["buy", "Buy more", "Record shares you bought"]
+        : ["buy", "Record a buy", "Record shares you bought, so this stock counts as yours"],
+        has ? ["sell", "Sell some", "Record shares you sold"] : null,
+        ["remove", "Remove", "Take this stock off your list. Its thesis is kept."]].filter(Boolean))
         acts.append(h("button", { type: "button", class: "btn" + (k === "remove" ? " warnbtn" : ""), "data-ctl": k, title: tt,
           "aria-expanded": String(!!ctl && ctl.ref === s.ref && ctl.kind === k) }, label));
       acts.querySelectorAll("[data-ctl]").forEach((b) => b.onclick = () => openCtl(x, b.dataset.ctl));
@@ -881,7 +879,7 @@
       rest.push(fold("own", "Why I own it", null,
         h("p", { class: "cite own-by" }, lbl, auth ? [" · ", auth] : null),
         noThesis ? h("p", { class: "dim" }, own ? "No thesis yet." : "No thesis yet.") : pts(T.why_own),
-        T.liked_since ? [h("h4", {}, "When I liked it"), h("p", { class: "tx" }, T.liked_since)] : null,
+        T.liked_since ? [h("h4", {}, "Since when"), h("p", { class: "tx" }, T.liked_since)] : null,
         arr(T.holds).length ? [h("h4", {}, "What still holds"), pts(T.holds)] : null,
         T.sell_if ? [h("h4", {}, "What would make me sell"), h("p", { class: "tx" }, T.sell_if)] : null,
         T.my_note ? [h("h4", {}, "My note"), h("p", { class: "tx" }, T.my_note)] : null,
@@ -949,8 +947,8 @@
     const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
     const f = h("form", { class: "eqform", novalidate: "", autocomplete: "off" },
       h("h2", { class: "d-h", id: "addh" }, "Add a stock"),
-      h("p", { class: "d-sub", id: "addsub" }, "Only the stock is needed."),
-      field("Stock", h("input", { name: "stock", type: "text", maxlength: "80", required: "", placeholder: "Company or ticker: Zomato, ETERNAL, AAPL", spellcheck: "false" })),
+      h("p", { class: "d-sub", id: "addsub" }, "Only the stock name is needed."),
+      field("Stock", h("input", { name: "stock", type: "text", maxlength: "80", required: "", placeholder: "Company or ticker, such as Zomato or AAPL", spellcheck: "false" })),
       h("div", { class: "f" }, h("span", { class: "fl" }, "Market"),
         h("div", { class: "seg", role: "radiogroup", "aria-label": "Market" },
           ...[["", "Auto"], ["india", "India"], ["us", "US"]].map(([v, t]) => h("label", {}, h("input", { type: "radio", name: "market", value: v, checked: v === "" ? "" : null }), h("span", {}, t))))),
@@ -958,8 +956,8 @@
         field("Bought at", h("input", { name: "buy_price", type: "number", inputmode: "decimal", min: "0", step: "any", placeholder: "price per share" })),
         field("Quantity", h("input", { name: "qty", type: "number", inputmode: "decimal", min: "0", step: "any", placeholder: "shares" })),
         field("Bought on", h("input", { name: "buy_date", type: "date", max: today })),
-        field("Holding until", h("input", { name: "target", type: "number", inputmode: "decimal", min: "0", step: "any", placeholder: "my target price" }))),
-      field("My thesis: why I own it", h("textarea", { name: "thesis", rows: "4", maxlength: "1500", placeholder: "In your own words. A blank line starts a new point." })),
+        field("Target price", h("input", { name: "target", type: "number", inputmode: "decimal", min: "0", step: "any", placeholder: "my target price" }))),
+      field("Why I own it", h("textarea", { name: "thesis", rows: "4", maxlength: "1500", placeholder: "A blank line starts a new point" })),
       field("What would make me sell", h("textarea", { name: "sell_if", rows: "2", maxlength: "500", placeholder: "For example: the demerger is called off, or margins fall below 40%" })),
       field("Note", h("input", { name: "note", type: "text", maxlength: "200", placeholder: "One line" })),
       h("div", { class: "acts" },
@@ -994,8 +992,8 @@
     if (edit || F.dataset.mode === "edit") { F.reset(); msg(""); }
     F.dataset.mode = edit ? "edit" : "new";
     $("#addh", F).textContent = edit ? `Edit ${adding.stock}` : "Add a stock";
-    $("#addsub", F).textContent = edit ? `${adding.name || adding.stock}: fill only what you want to change.`
-      : "Only the stock is needed.";
+    $("#addsub", F).textContent = edit ? `${adding.name || adding.stock}. Fill in only what you want to change.`
+      : "Only the stock name is needed.";
     const st = F.querySelector("input[name=stock]");
     st.value = edit ? adding.stock : st.value; st.readOnly = edit;
     F.querySelectorAll("input[name=market]").forEach((r) => { r.disabled = edit; if (edit) r.checked = r.value === adding.market; });
@@ -1020,7 +1018,7 @@
     if (!a.stock) bad.push("Type the company or ticker");
     const mk = (F.querySelector("input[name=market]:checked") || {}).value || "";
     if (mk) a.market = mk;
-    for (const [n, label] of [["buy_price", "Bought at"], ["qty", "Quantity"], ["target", "Holding until"]]) {
+    for (const [n, label] of [["buy_price", "Bought at"], ["qty", "Quantity"], ["target", "Target price"]]) {
       if (!v(n)) continue;
       const x = Number(v(n).replace(/,/g, ""));
       if (!Number.isFinite(x) || x <= 0 || x >= 1e9) bad.push(`${label} must be a positive number`); else a[n] = x;
@@ -1040,7 +1038,7 @@
     if (typeof a === "string") return msg(a, "err");
     const ref = adding ? adding.ref : "stock:new";
     busy(true);
-    msg(ref === "stock:new" ? "Adding… the agent is looking it up." : "Saving…", "wait");
+    msg(ref === "stock:new" ? "Looking up the stock…" : "Saving…", "wait");
     let r = null, j = {};
     try {
       r = await fetch("/api/owner/act", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin",
@@ -1051,15 +1049,15 @@
     if (CLOUD && r.ok && j.queued) {                     // the site: the PC applies it, the result comes with the next state
       waitReq = a.req;
       busy(false);
-      msg("Sent. The agent on the PC is looking it up; the answer shows here in a few seconds.", "wait");
+      msg("Sent. The answer from the PC shows here in a few seconds.", "wait");
       waitT.forEach(clearTimeout);
       waitT = [8000, 20000, 45000].map((ms) => setTimeout(load, ms));      // three reads at most, plus the live push
-      waitT.push(setTimeout(() => { if (waitReq === a.req) { waitReq = null; msg("Still waiting for the PC. It is queued and shows on this page once the PC picks it up.", "wait"); } }, 180000));
+      waitT.push(setTimeout(() => { if (waitReq === a.req) { waitReq = null; msg("The PC has not answered yet. The stock shows here once it does.", "wait"); } }, 180000));
       return;
     }
     busy(false);
     if (r.status === 401) return msg("Sign in again, then add it.", "err");
-    if (r.status === 429) return msg("Too many changes this hour; wait a bit.", "err");
+    if (r.status === 429) return msg("Too many changes this hour. Try again later.", "err");
     done(j, r.ok, j.error || j.detail);
   }
   function done(j, ok, why) {
@@ -1126,31 +1124,31 @@
     cancel.onclick = () => { ctl = null; render(); };
     if (k === "remove") {
       f.append(h("h3", { class: "ctlh" }, `Remove ${s.symbol} from your list?`),
-        h("p", { class: "d-sub" }, "No more pings or digests, and it leaves this page. Its thesis is kept under Removed, so you can add it back. Nothing is sold or ordered."),
+        h("p", { class: "d-sub" }, "It leaves this page and you get no more alerts about it. Its thesis is kept under Removed, so you can add it back. This does not sell any shares."),
         h("div", { class: "fgrid" }, inp("sell_price", "Sold at (optional)", "price per share"), inp("sell_date", "Sold on (optional)", "", "date")),
         err, h("div", { class: "acts" }, h("button", { type: "submit", class: "btn primary warnbtn", "data-go": "1" }, "Remove"), cancel));
       f.onsubmit = (e) => { e.preventDefault(); submitCtl(x, null); };
       return f;
     }
     if (k === "sell" && held == null) {
-      f.append(h("h3", { class: "ctlh" }, "Sell some"), h("p", { class: "addmsg err" }, `No quantity is recorded for ${s.symbol}, so I can't sell some of it. Use "${editLabel(s)}" to enter how many you hold first.`), h("div", { class: "acts" }, cancel));
+      f.append(h("h3", { class: "ctlh" }, "Sell some"), h("p", { class: "addmsg err" }, `No quantity is recorded for ${s.symbol}. First enter how many you hold, with "${editLabel(s)}".`), h("div", { class: "acts" }, cancel));
       return f;
     }
     if (ctl.step === "decide") {
-      const keep = h("button", { type: "button", class: "btn primary", "data-keep": "1" }, "Keep it as a watch"),
-        drop = h("button", { type: "button", class: "btn warnbtn", "data-drop": "1" }, "Remove it too"),
+      const keep = h("button", { type: "button", class: "btn primary", "data-keep": "1" }, "Keep following it"),
+        drop = h("button", { type: "button", class: "btn warnbtn", "data-drop": "1" }, "Remove it"),
         back = h("button", { type: "button", class: "btn", "data-back": "1" }, "Back");
       keep.onclick = () => submitCtl(x, false); drop.onclick = () => submitCtl(x, true);
       back.onclick = () => { ctl.step = "form"; render(); };
       f.append(h("h3", { class: "ctlh" }, `That is all of your ${s.symbol}`),
-        h("p", { class: "d-sub" }, "Keep it on your list as a watch with no quantity, or remove it from your list too (its thesis is kept under Removed)?"),
+        h("p", { class: "d-sub" }, "Do you want to keep following it, or remove it from your list? Its thesis is kept either way."),
         h("div", { class: "acts" }, keep, drop, back));
       return f;
     }
     f.append(h("h3", { class: "ctlh" }, k === "buy" ? `Buy more ${s.symbol}` : `Sell some ${s.symbol}`),
       h("p", { class: "d-sub" }, k === "buy"
-        ? "Record shares you bought. The quantity goes up and your average buy price is worked out from both."
-        : `Record shares you sold. The quantity goes down; your average buy price stays.${held != null ? ` You hold ${fmtQty(held)}.` : ""}`),
+        ? "Record shares you already bought. Your average price is updated."
+        : `Record shares you already sold. Your average price stays the same.${held != null ? ` You hold ${fmtQty(held)}.` : ""}`),
       h("div", { class: "fgrid" }, inp("qty", "Quantity", "shares"), inp("price", `${k === "buy" ? "Bought" : "Sold"} at (${cur(c) || "price"})`, "price per share"),
         inp("date", k === "buy" ? "Bought on" : "Sold on", "", "date")),
       err, h("div", { class: "acts" }, h("button", { type: "submit", class: "btn primary", "data-go": "1" }, k === "buy" ? "Add to my position" : "Record the sale"), cancel));
@@ -1235,7 +1233,7 @@
     if (box.hidden) return box.replaceChildren();
     const open = box.open;
     box.replaceChildren(h("summary", { class: "boxh" }, `Removed `, h("span", {}, list.length ? String(list.length) : "")),
-      h("p", { class: "eqlegend" }, "Off your list: no pings, no digest. Add back keeps the thesis you had."),
+      h("p", { class: "eqlegend" }, "You get no alerts about these. Adding one back restores its thesis."),
       h("div", { class: "list" }, ...list.map((r) => {
         const w = [...waits.values()].find((y) => y.ref === r.ref);
         const add = h("button", { type: "button", class: "btn", "data-restore": r.symbol, disabled: w ? "" : null }, "Add back");
@@ -1243,7 +1241,7 @@
         return h("div", { class: "row eqrow remrow" },
           h("div", {}, h("div", { class: "t" }, h("span", { class: "tk" }, r.symbol), " ", h("span", { class: "nm" }, r.name || "")),
             h("div", { class: "pv" }, [r.market === "us" ? "US" : r.market === "india" ? "India" : "", r.removed ? `removed ${fmtDay(r.removed)}` : ""].filter(Boolean).join(" · ")),
-            w ? h("p", { class: "addmsg wait" }, w.late ? "Still waiting for the PC. It is queued." : "Waiting for the PC")
+            w ? h("p", { class: "addmsg wait" }, w.late ? "Still waiting for the PC" : "Waiting for the PC")
               : stkMsg && stkMsg.ref === r.ref ? h("p", { class: "addmsg " + stkMsg.kind }, stkMsg.text) : null),
           h("div", { class: "eqr" }, add));
       })));

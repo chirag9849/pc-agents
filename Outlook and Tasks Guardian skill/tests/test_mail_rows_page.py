@@ -32,8 +32,8 @@ class MailRows(unittest.TestCase):
         self.assertEqual([m["when"] for m in out["pinned"]], ["10 Dec 2026", "24 Aug 2025", "10 Dec"])
 
     def test_a_visitor_gets_one_line_for_pinned_and_set_aside_mail(self):
-        self.assertEqual(run('visitorLine("pinned", 7)'), "7 emails. Only the owner sees them.")
-        self.assertEqual(run('visitorLine("aside", 1)'), "1 email. Only the owner sees it.")
+        self.assertEqual(run('visitorLine("pinned", 7)'), "Only the owner sees these emails.")
+        self.assertEqual(run('visitorLine("aside", 1)'), "Only the owner sees this email.")
         self.assertEqual(run('[visitorLine("mail", 4), visitorLine("now", 4)]'), ["", ""])
 
 
@@ -46,7 +46,7 @@ class TaskWords(unittest.TestCase):
 
     def test_the_first_section_is_named_after_its_24_hour_rule(self):
         self.assertIn("mins(t.due) < 24 * 60", JS)
-        self.assertIn('"Now · late, next 24 hours and urgent"', JS)
+        self.assertIn('"Late, urgent or due in 24 hours"', JS)
 
     @unittest.skipUnless(shutil.which("node"), "node is not installed")
     def test_a_link_says_where_it_goes(self):

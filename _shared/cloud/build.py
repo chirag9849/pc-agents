@@ -137,21 +137,21 @@ if (HERE / "relay_invites").exists():
 APP_CARDS = [
     # Role Decoder (2026-12-13): the public page that replaced Placement on the site. Free for anyone; deep research by PIN.
     {"name": "Role Decoder", "section": "Jobs", "status": "In use", "href": "/role-decoder/", "needs": HAS_ROLE_DECODER, "color": "var(--sui-grey)",
-     "text": "Paste any job description and see what the role really is, who gets hired and where people go next."},
-    {"name": "Relay", "section": "AI tools", "status": "In use", "href": "/relay/", "needs": HAS_RELAY, "color": "var(--sui-grey)",
-     "text": "Picks the cheapest Claude model for each message."},
-    {"name": "Relay Memory", "section": "AI tools", "status": "In use", "href": "/chat-search/", "needs": HAS_RELAY, "linked": HAS_CHATMAP,
+     "text": "Paste a job description to see what the job is, who gets hired and where people go next."},
+    {"name": "Relay", "section": "AI Tools", "status": "In use", "href": "/relay/", "needs": HAS_RELAY, "color": "var(--sui-grey)",
+     "text": "Every message goes to the cheapest Claude model that can handle it."},
+    {"name": "Relay Memory", "section": "AI Tools", "status": "In use", "href": "/chat-search/", "needs": HAS_RELAY, "linked": HAS_CHATMAP,
      "color": "var(--sui-grey)",
-     "text": ("Searches my chats. Visitors see made-up words."
-              if HAS_CHATMAP else "Searches my past Claude chats.")},
+     "text": ("Search my past Claude chats. Visitors see a version with made-up words."
+              if HAS_CHATMAP else "Search my past Claude chats.")},
     # Friend Suite (2026-12-04, owner: "why is it not on my website? ... similar to how relay I can send from my own
     # website, through pins"). The page /suite/ was built and deployed on 2 Dec but nothing linked to it. Visitors see
     # one line there; the invite tools show only to the signed-in owner. 2026-12-04 23:2x, owner: "make this like the final
     # version": statuses read In use / Invite only (no "being built" or "not released" wording on the homepage).
     # 2026-12-13: the Friend Suite is now called Nova (its page is rebuilt separately); the card keeps /suite/.
-    {"name": "Nova", "section": "AI tools", "status": "Invite only", "href": "/suite/", "needs": HAS_SUITE,
+    {"name": "Nova", "section": "AI Tools", "status": "Invite only", "href": "/suite/", "needs": HAS_SUITE,
      "color": "var(--sui-grey)",
-     "text": "Jarvis, Second Brain and the agents. By invitation."},
+     "text": "Get Jarvis, Second Brain and my agents on your own computer."},
 ]
 _apps = [{k: c[k] for k in ("name", "section", "status", "text", "color")} | ({"href": c["href"]} if c.get("linked", True) else {})
          for c in APP_CARDS if c["needs"]]
@@ -163,8 +163,8 @@ if _apps and _slot in _t and 'id="app-cards"' not in _t:
 # Projects (2026-12-02 as "All Public Repositories"; renamed and made prominent 2026-12-04, owner: "a bigger button ...
 # Maybe write it as 'Portfolio' or something"). Not "Portfolio": on this site that reads as a stock portfolio (Equity, the
 # strategy's "My portfolio"). The page stays at /repos/ (cards with a picture, a short description and a GitHub link).
-# On the homepage: a wide Projects panel after the agents, with three of the page's own pictures (2026-12-13: one heading,
-# the count and one link; the "See my projects" intro button is gone, the panel is the way in). The Health / Costs / Apps
+# On the homepage: the last section, "GitHub Uploads" (owner, 24 Dec 2026; it was "Projects"), a wide panel with three of the
+# page's own pictures, the count and one link. The closed System status
 # block (#sys) comes after it. Copied after the sign-in loop: no sign-in button (nothing on it needs one). Owner's site only:
 # the folder is not in the public copy, so a friend's site has no such page.
 PROJECTS_PICS = ["jarvis-voice", "relay-public", "latest-first-public"]       # slugs of /repos/img pictures on the panel
@@ -180,12 +180,13 @@ if (HERE / "repos_page").exists():
         if _av and _wb:
             _pics.append(f'<picture><source type="image/avif" srcset="/repos/img/{_av.group(1)}">'
                          f'<img src="/repos/img/{_wb.group(1)}" alt="" width="480" height="300" loading="lazy" decoding="async"></picture>')
-    _panel = ('\n<h2>Projects</h2>\n<a href="/repos/" class="sui-panel projects" id="projects">'
-              '<div class="pj-band sui-stepped-blue" aria-hidden="true"></div>'
+    _panel = ('\n<section class="grp" id="s-github-uploads" aria-labelledby="s-github-uploads-h">'
+              '<h2 id="s-github-uploads-h">GitHub Uploads</h2><p>These are the apps I have built and put on GitHub.</p>\n'
+              '<a href="/repos/" class="sui-panel projects" id="projects">'
               '<div class="pj-text">'
-              f'<span class="pj-n">{_count}</span><span class="pj-l">apps on GitHub</span>'
+              f'<span class="pj-n">{_count}</span><span class="pj-l">apps</span>'
               '<span class="sui-btn primary">See all \u203a</span></div>'
-              + (f'<div class="pj-shots" aria-hidden="true">{"".join(_pics)}</div>' if _pics else '') + '</a>')
+              + (f'<div class="pj-shots" aria-hidden="true">{"".join(_pics)}</div>' if _pics else '') + '</a></section>')
     _t = _home.read_text(encoding="utf-8")
     if 'id="projects"' not in _t and _slot in _t:
         _end = _t.index(_slot) + len(_slot)

@@ -101,9 +101,9 @@ try {
     && await r.page.locator('#splits [data-k=india][aria-selected=true]').count() === 1, await selected(r.page));
   const shown = (q) => r.page.evaluate((x) => [...document.querySelectorAll(x)].filter((e) => e.offsetParent).length, q);
   check("a visitor sees no dial, no older page, no key hints, no empty news", await shown("#dialbtn, a[href='/classic.html'], #keys") === 0 && !(await r.page.locator("#news").isVisible()));
-  check("the top line says what the page is", /^One word for each stock and fund I follow, and the reasons\. The word comes from the fixed checks of this page.*Decision support, not advice\.$/.test(await r.page.locator("#sum").innerText()));
+  check("the top line says what the page is", /^What to do with each stock and fund I follow, and why\. Decision support, not advice\.$/.test(await r.page.locator("#sum").innerText()));
   check("the name comes first, the code after it", /^Alpha\s+AAA/.test(await r.page.locator('.eqrow[data-ref="stock:AAA"] .t').innerText()));
-  check("the rare chance box is one line until it is opened", (await r.page.locator("#chance").innerText()).replace(/\s+/g, " ").trim() === "New money today Nothing on this page is a buy. No single stock is a rare chance."
+  check("the rare chance box is one line until it is opened", (await r.page.locator("#chance").innerText()).replace(/\s+/g, " ").trim() === "Buys today Nothing on this page is a buy."
     && await r.page.locator("#chance .near").isHidden(), await r.page.locator("#chance").innerText());
   check("no number is said, with the reason, in the row", /Not scored\s+bank/.test(await r.page.locator('.eqrow[data-ref="stock:ZZZ"]').innerText()), await r.page.locator('.eqrow[data-ref="stock:ZZZ"]').innerText());
   check("every card says what changed", /What changed\s+First scored on 21 Dec 2026\./.test(await r.page.locator("#detail .scard").innerText()), await r.page.locator("#detail .scard").innerText());

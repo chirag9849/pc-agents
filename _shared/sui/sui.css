@@ -238,7 +238,11 @@ canvas.sui-blocks { display: block; width: 100%; height: 100%; }
    names to the coloured key under it */
 .sui-dial.small .hour, .sui-dial.small .lab, .sui-dial.small .lab2, .sui-dial.small .lab3 { font-size: calc(var(--fs) * 1px); }
 .sui-dial.small .lab { letter-spacing: .04em; }
+.sui-dial .lab2.long { font-size: 5.4px; }
+.sui-dial.names .rlabel { font-size: 5.6px; letter-spacing: .1em; opacity: .9; }
 .sui-dial.small .rlabel { display: none; }
+.sui-dial.small.names .rlabel { display: inline; font-size: calc(var(--fs) * .92px); letter-spacing: .03em; }
+.sui-dial.small .lab2.long { font-size: calc(var(--fs) * 1px); }
 .sui-dial .lab3 { font: 5.2px var(--sui-mono, monospace); fill: var(--sui-mute); text-anchor: middle; }
 @media (prefers-reduced-motion: reduce) { .sui-dial .halo { animation: none; } }
 .sui-dial .ping.k-alert { fill: var(--sui-warn); }

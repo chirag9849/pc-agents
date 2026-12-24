@@ -17,16 +17,18 @@
   .intro { margin: 34px 0 26px; }
   .intro h1 { margin: 0; font-weight: 300; font-size: 38px; letter-spacing: -.01em; }
   .intro p { margin: 8px 0 0; color: var(--sui-dim); font-size: 16px; max-width: 620px; }
-  h2 { font: 600 12px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--sui-dim); margin: 34px 0 12px; display: flex; align-items: center; gap: 10px; }
   .rp .sm { display: none; }
-  h2 .nav { margin-left: auto; display: flex; gap: 8px; align-items: center; text-transform: none; letter-spacing: 0; font-weight: 400; }
-  body.bare h2 .nav { display: none; }      /* a visitor: no day, no replay (22 Dec 2026) */
+  /* the dial's own controls sit in the dial's own box, so it is clear which part another day changes (24 Dec 2026) */
+  .dialbox .nav { margin-left: auto; display: flex; gap: 6px; align-items: center; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .dialbox .nav .sui-btn { padding: 4px 8px; white-space: nowrap; }
+  body.bare .dialbox .nav { display: none; }      /* a visitor: no day, no replay (22 Dec 2026) */
 
   /* Right now */
-  .now { display: flex; align-items: center; gap: 14px; padding: 15px 18px; margin: 0 0 6px; border-left: 3px solid #ff3b3b; }
+  .now { display: flex; align-items: center; gap: 14px; padding: 15px 18px; margin: 0 0 4px; border-left: 3px solid #ff3b3b; }
   .now .lab { font: 600 11px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--sui-red-text); white-space: nowrap; }
   .now .txt { font-size: 15.5px; line-height: 1.4; }
   .now .txt .ago { color: var(--sui-dim); font-size: 13px; margin-left: 6px; }
+  body.bare .now { display: none; }      /* a visitor: the line would be one blurred title */
   .now.flash { animation: nowflash 1.4s ease-out; }
   @keyframes nowflash { from { background: rgba(255, 59, 59, .16); } to { background: transparent; } }
 
@@ -46,16 +48,12 @@
 
   /* Today: dial + two columns of boxes (2026-11-22: tasks | mail, classes, stocks); the dial sets the row height */
   .today { display: grid; grid-template-columns: minmax(520px, 640px) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
-  .dialbox { padding: 18px; }
+  .dialin { padding: 18px; }
   /* the boxes beside the dial keep their room while it loads, or when it can't */
   @media (min-width: 901px) { .dialbox { min-height: 440px; } }
   @media (min-width: 1401px) { .dialbox { min-height: 560px; } }
-  .keys { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 12px; font-size: 13px; color: var(--sui-dim); }
-  .keys i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
-  .keys .legend { text-align: center; line-height: 1.7; }
-  .keys .nm { white-space: nowrap; }
-  .keys .nm i { margin-left: 2px; }
-  .keys i.grey { background: var(--sui-mute); }
+  .cant { text-align: center; color: var(--sui-dim); font-size: 13px; }
+  .cant:empty { display: none; }
   .col { position: relative; min-width: 0; }
   .col > .in { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 16px; }
   .bx { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
@@ -64,11 +62,31 @@
   /* no mail: the box takes one line, and the boxes under it get the room */
   #bx-mail:has(> .bl > .empty:only-child) { flex: 0 0 auto; }
   #bx-mail:has(> .bl > .empty:only-child) ~ .bx.small { max-height: none; }
-  .bx > h3 { margin: 0; padding: 12px 16px 10px; font: 600 11.5px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--sui-dim);
-    display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--sui-hair); }
+  .today > .dialbox { overflow: visible; }      /* the ping pop-up may reach over the edge */
+  .bx > h3 { box-sizing: border-box; min-height: 47px; margin: 0; padding: 8px 16px; font: 600 11.5px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--sui-dim);
+    display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--sui-hair); }
   .bx > h3 a { margin-left: auto; color: var(--sui-dim); text-decoration: none; letter-spacing: .04em; text-transform: none; font-weight: 400; }
   .bx > h3 a:hover { color: var(--sui-text); }
   .bx > h3 .c { color: var(--sui-text); font-weight: 400; letter-spacing: 0; }
+  /* a visitor gets counts for the tasks, so that box is short: tasks, mail and stocks share one wide column */
+  @media (min-width: 901px) {
+    body.bare .today { grid-template-columns: minmax(0, 640px) minmax(0, 1fr); grid-template-rows: auto minmax(320px, 1fr); }
+    body.bare .dialbox { grid-row: 1 / 3; }
+    body.bare .col { grid-column: 2; }
+    body.bare .c1 > .in { position: static; }
+    body.bare .c1 .bx { flex: none; }
+    body.bare .c2 > .in { position: absolute; display: flex; }
+    body.bare .c2 .bx { max-height: none; }
+  }
+  @media (min-width: 1401px) {
+    body.bare #mail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-content: start; }
+    body.bare #mail > :not(.it) { grid-column: 1 / -1; }
+  }
+  .figs { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 36px; padding: 10px 0 6px; }
+  .figs b { display: block; font-weight: 300; font-size: 26px; line-height: 1.15; }
+  .figs span { font-size: 12.5px; color: var(--sui-dim); }
+  .figs .warn b { color: var(--sui-orange-text); }
+  .figs .empty { margin-left: auto; padding: 0; }
   .bl { overflow: auto; padding: 2px 16px 8px; min-height: 0; }
   .sec { font: 11px var(--sui-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sui-dim); padding: 12px 0 4px; display: flex; gap: 8px; }
   .sec.warn { color: var(--sui-orange-text); }
@@ -117,20 +135,19 @@
   .htoast.on { opacity: 1; transform: translateX(-50%); pointer-events: auto; }
   .htoast button { background: none; border: 0; font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sui-tag-accent); cursor: pointer; }
 
-  /* Agents */
-  /* sections (22 Dec 2026): a row of links to jump, then a heading, one line and its cards; the cards fill the row */
-  .jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
-  .jump a { text-decoration: none; }
-  .jump a:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 2px; }
-  .agents { display: flex; flex-direction: column; gap: 30px; }
-  .grp { scroll-margin-top: 16px; }
-  .grp > h3 { margin: 0; font-weight: 300; font-size: 24px; letter-spacing: -.01em; }
+  /* Sections (24 Dec 2026, owner): My Day, AI Tools, Money and Investing, Jobs, GitHub Uploads; one heading style, one
+     sentence, then the cards, which fill the row */
+  .grp { margin-top: 34px; scroll-margin-top: 16px; }
+  .now + .grp { margin-top: 22px; }
+  .grp > h2 { margin: 0; font-weight: 300; font-size: 24px; letter-spacing: -.01em; }
   .grp > p { margin: 4px 0 12px; color: var(--sui-dim); font-size: 14px; }
+  .today + .cards { margin-top: 16px; }
+  .cards:empty { display: none; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 16px; }
   .ag { display: flex; flex-direction: column; gap: 10px; padding: 18px; text-decoration: none; color: inherit; border-top: 3px solid var(--c); }
   a.ag:hover { background: linear-gradient(180deg, rgba(30, 108, 255, .08), transparent 70%); }
   .ag .row { display: flex; align-items: center; gap: 8px; }
-  .ag h4 { margin: 0; font-weight: 400; font-size: 19px; }
+  .ag h3 { margin: 0; font-weight: 400; font-size: 19px; }
   .ag .st { margin-left: auto; font-size: 12px; color: var(--sui-dim); display: flex; align-items: center; gap: 6px; }
   .ag .st i { width: 7px; height: 7px; border-radius: 50%; background: #3ad07a; animation: ag-on 2s infinite; }
   .ag .st:not(.off) { color: var(--sui-green-text); }
@@ -138,22 +155,20 @@
   .ag .st.off i { animation: none; }
   .ag .st.off i { background: var(--sui-dim); }
   .ag p { margin: 0; color: var(--sui-dim); font-size: 14px; line-height: 1.45; }
-  .ag .n { display: flex; gap: 22px; margin-top: 2px; }
-  .ag .n b { display: block; font-weight: 300; font-size: 26px; }
-  .ag .n span { font-size: 12px; color: var(--sui-dim); }
-  .ag .open { margin-top: auto; font-size: 13px; color: var(--sui-text); }
+  .ag .cnt { margin-top: auto; color: var(--sui-text); }
+  .ag .sui-tag { margin-left: auto; white-space: nowrap; }
+  /* a card alone in its row is one wide line: the count sits at the end, not under a lot of empty space */
+  @media (min-width: 901px) {
+    .cards > .ag:only-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .cards > .ag:only-child .row { grid-column: 1 / -1; }
+  }
   a.ag:focus-visible, a.projects:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 2px; }
-  /* app cards (Relay, Relay Memory; site only): same card, a plain status word instead of the live dot, no counts */
-  .ag .st.note { color: var(--sui-dim); }
 
-  /* Projects (site only, 2026-12-04): the way into /repos/, wider and brighter than an agent card */
+  /* GitHub Uploads (site only, build.py): the way into /repos/, wider and brighter than an agent card */
   .projects { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; align-items: center;
-    padding: 0; overflow: hidden; text-decoration: none; color: inherit; border-color: var(--sui-blue); }
+    padding: 0; overflow: hidden; text-decoration: none; color: inherit; border-top: 3px solid var(--sui-blue); }
   a.projects:hover { background: linear-gradient(90deg, rgba(30, 108, 255, .10), transparent 70%); }
   .projects .pj-text { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 28px 0 28px 28px; }
-  .projects .pj-band { grid-column: 1 / -1; height: 4px; margin-bottom: -28px; }
-  .projects h3 { margin: 0; font-weight: 300; font-size: 30px; line-height: 1.15; letter-spacing: -.01em; }
-  .projects p { margin: 0; color: var(--sui-dim); font-size: 15px; line-height: 1.5; max-width: 520px; }
   .projects .sui-btn { margin-top: 4px; padding: 9px 14px; font-size: 12px; }
   .projects .pj-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 28px 28px 28px 0; }
   .projects .pj-shots img { display: block; width: 100%; height: auto; aspect-ratio: 8 / 5; object-fit: cover;
@@ -168,12 +183,12 @@
   .wk[aria-current="true"] .d { color: var(--sui-text); text-decoration: underline; text-underline-offset: 4px; }
   footer { margin-top: 40px; color: var(--sui-dim); font-size: 12px; text-align: center; }
 
-  /* a laptop: dial + tasks side by side, mail / classes / stocks in a row below */
+  /* a laptop: dial + tasks side by side, mail and stocks in a row below */
   @media (max-width: 1400px) {
     .wrap { padding: 22px 24px 48px; }
     .today { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .col.c2 { grid-column: 1 / -1; }
-    .col.c2 > .in { position: static; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .col.c2 > .in { position: static; display: grid; grid-template-columns: minmax(0, 2fr); grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
     .col.c2 .bx { max-height: 380px; }
   }
   /* a phone: one column, each box at most 60% of the screen tall */
@@ -186,25 +201,40 @@
     .intro { margin: 22px 0 18px; }
     .intro h1 { font-size: 28px; }
     .now { flex-direction: column; align-items: flex-start; gap: 6px; }
-    h2 { flex-wrap: wrap; }
-    h2 .nav { margin-left: 0; width: 100%; }
+    .dialin { padding: 12px; }
+    /* the dial's five controls get the whole line (a visitor has none, so there the name stays) */
+    body:not(.bare) .dialbox .ttl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .dialbox .nav { flex: 1; flex-wrap: wrap; }
+    .dialbox #prev { margin-left: auto; }
+    .replaying .dialbox #prev, .replaying .dialbox #next { display: none; }      /* the day and time fit on the same line */
+    .replaying .dialbox .sui-tag { margin-left: auto; }
+    .figs .empty { margin-left: 0; }
+    .dialbox { max-height: none !important; }
     .rp .lg { display: none; }
     .rp .sm { display: inline; }
     .wk .col { width: 18px; }
     .cards { gap: 12px; }
     .projects { grid-template-columns: minmax(0, 1fr); gap: 0; }
     .projects .pj-text { padding: 22px 18px 16px; }
-    .projects .pj-band { margin-bottom: 0; }
-    .projects h3 { font-size: 24px; }
     .projects .pj-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 18px 20px; gap: 10px; }
     .projects .pj-shots picture:nth-child(3) { display: none; }
   }
-  /* 2026-12-13 text pass: layout only (no colours). The projects panel is a number and one link; the health block sits
-     under it. */
-  .ag .st { margin-left: auto; }
+  /* the panel is a number and one link (2026-12-13) */
   .projects .pj-n { font-weight: 300; font-size: 56px; line-height: 1; }
   .projects .pj-l { color: var(--sui-dim); font-size: 15px; margin-top: -6px; }
-  #projects + .sui-sys { margin-top: 18px; }
+
+  /* System status: closed; the line itself only says so when something is wrong */
+  .sysbox { margin-top: 34px; border-top: 1px solid var(--sui-hair); }
+  .sysbox > summary { display: inline-flex; align-items: center; gap: 10px; padding: 14px 4px 14px 0; cursor: pointer; font-size: 14px; color: var(--sui-dim); list-style: none; }
+  .sysbox > summary::-webkit-details-marker { display: none; }
+  .sysbox > summary::before { content: "›"; display: inline-block; font-size: 16px; line-height: 1; transition: transform .15s; }
+  .sysbox[open] > summary::before { transform: rotate(90deg); }
+  .sysbox > summary:hover { color: var(--sui-text); }
+  .sysbox > summary:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 2px; }
+  #sys-bad { display: inline-flex; align-items: center; gap: 6px; color: var(--sui-orange-text); }
+  #sys-bad:empty { display: none; }
+  #sys-bad i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .sysbox .sui-sys { margin: 0 0 8px; }
 </style>
 </head>
 <body class="sui-grain">
@@ -226,40 +256,47 @@
     <span class="lab">Now</span><span class="txt" id="now-text">Connecting to the agents…</span>
   </section>
 
-  <h2><span id="dial-day">Today</span>
-    <span class="nav">
-      <button class="sui-btn rp" id="rp-day" aria-pressed="false" aria-label="Replay today">▶ <span class="lg">Replay day</span><span class="sm">Replay</span></button>
-      <button class="sui-btn rp" id="rp-week" aria-pressed="false" aria-label="Replay week">▶ <span class="lg">Replay week</span><span class="sm">7 days</span></button>
-      <button class="sui-btn" id="prev" aria-label="Previous day">‹</button>
-      <span class="sui-tag" id="day"></span>
-      <button class="sui-btn" id="next" aria-label="Next day">›</button>
-    </span>
-  </h2>
-  <div class="today">
-    <div class="sui-panel dialbox">
-      <div id="dial"></div>
-      <div class="bubble" id="bubble"></div>
-      <div class="rpbar"><i id="rpbar"></i></div>
-      <div class="keys" id="keys"></div>
+  <!-- My Day: the dial, the lists and the Guardian card are one section. classic.js SECTIONS has the other sections' names,
+       order and lines; an agent whose section is My Day gets its card in #myday-cards. -->
+  <section class="grp" id="s-my-day" aria-labelledby="s-my-day-h">
+    <h2 id="s-my-day-h">My Day</h2>
+    <p>These are the tasks, mail and alerts that need my attention.</p>
+    <div class="today">
+      <div class="sui-panel bx dialbox">
+        <h3><span class="ttl">Alerts</span>
+          <span class="nav">
+            <button class="sui-btn rp" id="rp-day" aria-pressed="false" aria-label="Replay today">▶ <span class="lg">Replay day</span><span class="sm">Replay</span></button>
+            <button class="sui-btn rp" id="rp-week" aria-pressed="false" aria-label="Replay week">▶ <span class="lg">Replay week</span><span class="sm">7 days</span></button>
+            <button class="sui-btn" id="prev" aria-label="Previous day">‹</button>
+            <span class="sui-tag" id="day"></span>
+            <button class="sui-btn" id="next" aria-label="Next day">›</button>
+          </span></h3>
+        <div class="dialin">
+          <div id="dial"></div>
+          <div class="cant" id="dial-cant"></div>
+          <div class="rpbar"><i id="rpbar"></i></div>
+        </div>
+        <div class="bubble" id="bubble"></div>
+      </div>
+      <div class="col c1"><div class="in">
+        <section class="sui-panel bx grow" id="bx-tasks"><h3>Tasks <span class="c" id="n-tasks"></span><a id="go-tasks">Guardian ›</a></h3><div class="bl" id="tasks"></div></section>
+      </div></div>
+      <div class="col c2"><div class="in">
+        <section class="sui-panel bx grow" id="bx-mail"><h3>Mail today <span class="c" id="n-mail"></span><a id="go-mail">Guardian ›</a></h3><div class="bl" id="mail"></div></section>
+        <!-- shown only when classic.js HIDDEN does not name the Academic agent -->
+        <section class="sui-panel bx small" id="bx-acad" style="display:none"><h3>Classes <span class="c" id="n-acad"></span><a id="go-acad">Academic ›</a></h3><div class="bl" id="acad"></div></section>
+        <section class="sui-panel bx small" id="bx-stocks"><h3>Stocks <span class="c" id="n-stocks"></span><a id="go-stocks">Equity ›</a></h3><div class="bl" id="stocks"></div></section>
+      </div></div>
     </div>
-    <div class="col c1"><div class="in">
-      <section class="sui-panel bx grow" id="bx-tasks"><h3>Tasks <span class="c" id="n-tasks"></span><a id="go-tasks">Guardian ›</a></h3><div class="bl" id="tasks"></div></section>
-    </div></div>
-    <div class="col c2"><div class="in">
-      <section class="sui-panel bx grow" id="bx-mail"><h3>Mail today <span class="c" id="n-mail"></span><a id="go-mail">Guardian ›</a></h3><div class="bl" id="mail"></div></section>
-      <section class="sui-panel bx small" id="bx-acad"><h3>Classes <span class="c" id="n-acad"></span><a id="go-acad">Academic ›</a></h3><div class="bl" id="acad"></div></section>
-      <section class="sui-panel bx small" id="bx-stocks"><h3>Stocks <span class="c" id="n-stocks"></span><a id="go-stocks">Equity ›</a></h3><div class="bl" id="stocks"></div></section>
-    </div></div>
-  </div>
+    <div class="cards" id="myday-cards"></div>
+  </section>
 
-  <!-- The agents and the apps, in named sections (classic.js SECTIONS; the apps come from the site build's #app-cards,
-       the PC homepage has none). The site build puts the Projects panel right after #agents. -->
-  <h2>Agents</h2>
-  <nav class="jump" id="jump" aria-label="Sections"></nav>
+  <!-- The other sections (the apps come from the site build's #app-cards, the PC homepage has none). The site build puts the
+       GitHub Uploads section right after #agents. -->
   <div class="agents" id="agents"></div>
 
-  <!-- Health, costs and the apps' counts: after the Projects panel. Filled by classic.js renderSys. -->
-  <div class="sui-sys" id="sys" hidden></div>
+  <!-- Health, costs and the apps' counts, closed (owner, 24 Dec 2026). Filled by classic.js renderSys. -->
+  <details class="sysbox" id="sys" hidden><summary>System status <span id="sys-bad"></span></summary><div class="sui-sys" id="sys-rows"></div></details>
 
 </div>
 

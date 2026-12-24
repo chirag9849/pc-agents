@@ -138,19 +138,19 @@
     // [key, jump label, hot count?, groups: [label, items, folded?]]
     const list = hid(s) ? [
       ["open", "Open tasks", false, [["Open tasks", tasks.slice().sort((a, b) => pr(a) - pr(b))]]],
-      ["pinned", "Pinned", false, [["Pinned · in Outlook", pinned]]],
-      ["mail", "Mail", true, [["Mail that needs you", imp.sort((a, b) => (reply(b) - reply(a)) || pr(a) - pr(b))]]],
-      ["aside", "Set aside", false, [["Set aside mail · newsletters and notices", mail.filter((m) => !m.important), true]]],
+      ["pinned", "Pinned", false, [["Pinned in Outlook", pinned]]],
+      ["mail", "Mail", true, [["Needs you", imp.sort((a, b) => (reply(b) - reply(a)) || pr(a) - pr(b))]]],
+      ["aside", "Set aside", false, [["Newsletters and notices", mail.filter((m) => !m.important), true]]],
     ] : [
-      ["now", "Now", true, [["Now · late, next 24 hours and urgent", sorted(now, order)]]],
-      ["pinned", "Pinned", false, [["Pinned · in Outlook", pinned]]],
-      ["mail", "Mail", true, [["Mail that needs you", imp.sort((a, b) => (reply(b) - reply(a)) || pr(a) - pr(b))]]],
-      ["coming", "Coming up", false, [["Coming up · has a date", coming]]],
-      ["someday", "Someday", false, [["Someday · no date", someday]]],
-      ["stale", "Stale", false, [["Stale · over a week late: do it or drop it", sorted(tasks.filter(stale), (a, b) => pr(a) - pr(b))]]],
-      ["aside", "Set aside", false, [["Set aside mail · newsletters and notices", mail.filter((m) => !m.important), true]]],
-      ["hidden", "Hidden", false, [["Hidden by you", hidden, true]]],
-      ["done", "Done", false, [["Done · last 14 days", doneRows, true]]],
+      ["now", "Now", true, [["Late, urgent or due in 24 hours", sorted(now, order)]]],
+      ["pinned", "Pinned", false, [["Pinned in Outlook", pinned]]],
+      ["mail", "Mail", true, [["Needs you", imp.sort((a, b) => (reply(b) - reply(a)) || pr(a) - pr(b))]]],
+      ["coming", "Coming up", false, [["Coming up", coming]]],
+      ["someday", "Someday", false, [["Someday, with no date", someday]]],
+      ["stale", "Stale", false, [["Stale, more than a week late", sorted(tasks.filter(stale), (a, b) => pr(a) - pr(b))]]],
+      ["aside", "Set aside", false, [["Newsletters and notices", mail.filter((m) => !m.important), true]]],
+      ["hidden", "Hidden", false, [["Hidden", hidden, true]]],
+      ["done", "Done", false, [["Done in the last 14 days", doneRows, true]]],
     ];
     secOf = new Map();
     for (const [key, , , groups] of list) if (SORTABLE.has(key)) groups[0][1].forEach((t) => secOf.set(t.ref, [key, groups[0][1]]));
@@ -270,7 +270,7 @@
   // visitors: pinned and set-aside mail has nothing left to read, so one line instead of a row reading "Email" for each
   function visitorLine(key, n) {
     if (key !== "pinned" && key !== "aside") return "";
-    return `${n} email${n === 1 ? "" : "s"}. Only the owner sees ${n === 1 ? "it" : "them"}.`;
+    return `Only the owner sees ${n === 1 ? "this email" : "these emails"}.`;
   }
   const isMail = (x) => !!(x && (x._mail || String(x.ref || "").startsWith("mail:")));
 
@@ -430,8 +430,8 @@
   }
   function book(t) {
     if (isMail(t) || !OWNER) return;
-    if (t.booking === "never") return act(t, "book", {}, "Will book time", false);
-    act(t, t.slot ? "nobook" : "book", {}, t.slot ? "Won't book this again" : "Booking time", false);
+    if (t.booking === "never") return act(t, "book", {}, "Time will be booked for this", false);
+    act(t, t.slot ? "nobook" : "book", {}, t.slot ? "This will not be booked again" : "Booking time", false);
   }
 
   /* ---------------- reorder (owner / PC only): action "move" {after: ref of the task above, "" = top} ---------------- */
@@ -572,7 +572,7 @@
     const edit = mode === "edit", L = lists(), pre = !edit && x && x.parent ? x.parent : null;      // "Add subtask" presets the parent
     const f = h(`<form class="tkform" novalidate autocomplete="off"><h2 class="d-h"></h2><p class="d-sub"></p></form>`);
     f.querySelector("h2").textContent = edit ? "Edit task" : pre ? "Add a subtask" : "Add a task";
-    f.querySelector(".d-sub").textContent = edit ? titleOf(x) : pre ? `Under “${titleOf(pre)}”` : "Only the task is needed.";
+    f.querySelector(".d-sub").textContent = edit ? titleOf(x) : pre ? `Under “${titleOf(pre)}”` : "Only the task name is needed.";
     const inp = (html, set) => { const e = h(html); if (set) set(e); return e; };
     f.append(fld("Task", inp(`<input name="task" type="text" maxlength="160" required placeholder="What needs doing" spellcheck="true">`, (e) => { if (edit) e.value = x.title || ""; })));
     const date = inp(`<input name="date" type="date" min="2000-01-01" max="2100-12-31">`, (e) => { if (edit && x.due && !locked(x.due)) e.value = x.due.slice(0, 10); });
@@ -642,7 +642,7 @@
         adds.push({ req: a.req, title: task, due: mkDue(date, time), t: Date.now() });
         ["task", "date", "time", "notes"].forEach((n) => { f.elements[n].value = ""; }); f.elements.time.disabled = true;
         f.elements.task.focus();
-        fmsg(f, LOCAL ? "Added." : "Sent. The PC adds it in a few seconds; it shows in the list as “Adding” until then.", "ok");
+        fmsg(f, LOCAL ? "Added." : "Sent. It shows as “Adding” until the PC has saved it.", "ok");
         render(); later();
       } else {
         const cur = { task: x.title || "", date: x.due && !locked(x.due) ? x.due.slice(0, 10) : "", time: hhmm(x.due), notes: x.details && !locked(x.details) ? x.details : "" };
@@ -664,7 +664,7 @@
           o.reqs.push(req); Object.assign(o.patch, { list_id: to, list: nm }); o.match.list_id = to; ov.set(x.ref, o); render();
           await post({ agent: AGENT, ref: x.ref, action: "movetask", args: { list: to, req, title: titleOf(x) } });
         }
-        closeForm(); toast(LOCAL ? "Saved" : "Saved; the PC applies it in a few seconds", false); render(); later();
+        closeForm(); toast(LOCAL ? "Saved" : "Saved. The PC applies it in a few seconds", false); render(); later();
       }
     } catch (e) {
       if (mode === "edit") { ov.delete(x.ref); render(); }

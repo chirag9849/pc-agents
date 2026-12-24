@@ -117,6 +117,7 @@
       const multi = rings.length > 1, step = multi ? (R_OUT - R_IN) / (rings.length - 1) : 0;
       const radius = {}; rings.forEach((id, i) => (radius[id] = multi ? R_OUT - i * step : 90));
       const dotR = multi ? Math.min(4.2, step * 0.42) : 4.6;
+      host.classList.toggle("names", multi && step >= 14);      // room between the rings: larger names, on a phone too (no key repeats them)
       const free = o.untimed === true, spot = new Map();       // no times: each ring's pings share it evenly, clear of its name
       if (free) for (const id of [...rings, null]) {
         const on = evs.filter((e) => isPing(e) && (radius[e.agent] ? e.agent : null) === id);
@@ -126,7 +127,7 @@
       const muted = (e) => multi && isNews(e);      // news is background only next to other agents
       // face, hour ticks and labels (outside every ring)
       el("circle", { r: 117, class: "face" }, svg);
-      if (!free) el("path", { d: arc(R_BOOK, 9 * 60, 22 * 60 + 30), class: "work" }, svg);    // working hours band
+      if (!free) el("title", {}, el("path", { d: arc(R_BOOK, 9 * 60, 22 * 60 + 30), class: "work" }, svg)).textContent = "Working hours";
       for (const r of [R_BOOK, 50]) el("circle", { r, class: "track" }, svg);
       for (let h = free ? 24 : 0; h < 24; h++) {
         const [x0, y0] = pt(116, h * 60), [x1, y1] = pt(h % 3 ? 113.5 : 111, h * 60);
@@ -203,7 +204,7 @@
         line(y0 + 22, "lab2", `${c.handled} handled`); line(y0 + 33, "lab2", `${c.open} open`);
         if (news) line(y0 + 44, "lab3", c.news === c.pings ? "all news" : `(${c.news} news)`);
       } else {
-        line(-4, "big", c.pings); line(8, "lab", word); line(18.5, "lab2", `${c.handled} handled · ${c.open} open`);
+        line(-4, "big", c.pings); line(8, "lab", word); const s = `${c.handled} handled · ${c.open} open`; line(18.5, "lab2" + (s.length > 18 ? " long" : ""), s);
         if (news) line(27.5, "lab3", among("stock news"));
       }
       svg.setAttribute("aria-label", `${free ? "" : o.day + ": "}${c.pings} alert${c.pings === 1 ? "" : "s"}${multi && c.news ? ` (${among("stock news")})` : ""}, ${c.handled} handled, ${c.open} open`);

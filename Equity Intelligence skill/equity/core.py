@@ -2498,7 +2498,7 @@ def add_args(args: dict, t: datetime) -> tuple[dict | None, str]:
     elif mk not in ("india", "us"):
         return None, "Market must be India or US (or left blank)."
     f = {"stock": q, "market": mk, "buy_price": _num(args.get("buy_price"), "Bought at", errs),
-         "qty": _num(args.get("qty"), "Quantity", errs), "target": _num(args.get("target"), "Holding until", errs)}
+         "qty": _num(args.get("qty"), "Quantity", errs), "target": _num(args.get("target"), "Target price", errs)}
     d = str(args.get("buy_date") or "").strip()
     f["buy_date"] = None
     if d:

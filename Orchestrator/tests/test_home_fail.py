@@ -27,9 +27,10 @@ const GO = __ANSWERS__;
 globalThis.fetch = async (u) => { const k = Object.keys(GO).find((x) => u.startsWith(x)); return { ok: !!k, status: 500, json: async () => GO[k] }; };
 """
 OUT = r"""
-setTimeout(() => { const t = (s) => get(s).textContent, groups = get("#agents").kids, cards = groups.flatMap((g) => g.kids[g.kids.length - 1].kids);
+const links = () => { const out = []; const go = (n) => { if (n.attrs.href) out.push(n.attrs.href); if (n.href) out.push(n.href); n.kids.forEach(go); }; Object.values(els).forEach(go); return out; };
+setTimeout(() => { const t = (s) => get(s).textContent, groups = get("#agents").kids, cards = [...get("#myday-cards").kids, ...groups.flatMap((g) => g.kids[g.kids.length - 1].kids)];
   console.log(JSON.stringify({ now: t("#now-text"), tasks: t("#tasks"), mail: t("#mail"), acad: t("#acad"), stocks: t("#stocks"),
-    n: t("#n-tasks"), nmail: t("#n-mail"), keys: t("#keys"), cards: cards.map((c) => c.textContent),
+    n: t("#n-tasks"), nmail: t("#n-mail"), cant: t("#dial-cant"), sys: t("#sys-rows"), bad: t("#sys-bad"), links: links(), page: Object.values(els).map((e) => e.textContent).join(" "), cards: cards.map((c) => c.textContent),
     groups: groups.map((g) => [g.kids[0].textContent, g.kids[1].textContent]),
     dots: cards.map((c) => c.kids[0].kids[1].attrs.title) })); }, 60);
 """
@@ -48,16 +49,16 @@ def state(home=HOME, off=()):
 
 @unittest.skipUnless(shutil.which("node"), "needs node")
 class Failed(unittest.TestCase):
-    def page(self, **answers):
+    def page(self, js=None, **answers):
         go = {"/pages.json": PAGES, **{{"st": "/api/state", "led": "/api/ledger"}[k]: v for k, v in answers.items()}}
-        src = PAGE.replace("__ANSWERS__", json.dumps(go)) + JS.read_text(encoding="utf-8") + OUT
+        src = PAGE.replace("__ANSWERS__", json.dumps(go)) + (js or JS.read_text(encoding="utf-8")) + OUT
         r = subprocess.run(["node", "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
         return json.loads(r.stdout)
 
     def test_no_state(self):
         o = self.page(led=LEDGER)
-        for box in ("tasks", "mail", "acad", "stocks"):
+        for box in ("tasks", "mail", "stocks"):
             self.assertEqual(o[box], "Can't load this right now.")
         self.assertEqual(o["n"], "")
         self.assertEqual(len(o["cards"]), 2)
@@ -66,17 +67,16 @@ class Failed(unittest.TestCase):
 
     def test_no_state_and_no_log(self):
         o = self.page()
-        # only the sections that have a card, each with its line, in the page's order
-        self.assertEqual(o["groups"], [["Money and investing", "Which stocks to watch, and why."],
-                                       ["My day", "Mail and tasks, handled for me."]])
+        # only the sections that have a card, each with its line, in the page's order; My Day (index.html) holds its own card
+        self.assertEqual(o["groups"], [["Money and Investing", "See which stocks to watch."]])
         self.assertEqual(len(o["cards"]), 2)
-        for c, name in zip(o["cards"], ("Equity Intelligence", "Outlook & Tasks Guardian")):
+        for c, name in zip(o["cards"], ("Outlook & Tasks Guardian", "Equity Intelligence")):
             self.assertIn(name, c)
             self.assertIn("Can't load today's counts.", c)
             self.assertNotRegex(c, r"\b0\b")
         self.assertEqual(set(o["dots"]), {"Status can't load"})
         self.assertIn("Can't load", o["now"])
-        self.assertIn("Can't load", o["keys"])
+        self.assertIn("Can't load", o["cant"])
 
     def test_no_log_only(self):
         o = self.page(st=state())
@@ -86,8 +86,8 @@ class Failed(unittest.TestCase):
 
     def test_an_agent_that_is_not_running_is_not_all_clear(self):
         empty = {"tasks": {"overdue": [], "today": [], "next": []}, "mail": [], "mail_other": 0, "mail_rest": [], "academic": [], "equity": []}
-        o = self.page(st=state(empty, off=("guardian", "academic")), led=LEDGER)
-        for box in ("tasks", "mail", "acad"):
+        o = self.page(st=state(empty, off=("guardian",)), led=LEDGER)
+        for box in ("tasks", "mail"):
             self.assertIn("is not running, so this can't load.", o[box])
             self.assertNotIn("Nothing", o[box])
         o = self.page(st=state(empty), led=LEDGER)

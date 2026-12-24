@@ -132,7 +132,7 @@ class VisitorPages(unittest.TestCase):
                     clocks = [c for c in re.findall(r"(?<!\d)\d{1,2}:\d{2}(?!\d)", text) if c not in KEPT + FIXED.get(name, ())]
                     self.assertEqual(clocks, [])
                     self.assertEqual(re.findall(r"Invalid Date|NaN|undefined|null|\[object", text), [])
-                    self.assertEqual(re.findall(r"(?i)\b\d+ (?:min|h|d) ago|just now|yesterday|mail today|today's dial|replay(?! )|next brief|\bits time\b|checked (?!11:08)\d", text), [])
+                    self.assertEqual(re.findall(r"(?i)\b\d+ (?:min|h|d) ago|just now|yesterday|mail today|today's dial|replay(?! )|next brief|\b(?:its time|usually at)\b|checked (?!11:08)\d", text), [])
                     self.assertEqual(page.evaluate(EMPTY), [])
                     self.assertEqual(page.evaluate("() => document.querySelectorAll('.sui-dial .hour, .sui-dial .now, .sui-dial .work').length"), 0)
                     self.assertTrue(page.evaluate("() => document.documentElement.scrollWidth <= innerWidth"), "sideways scroll")
