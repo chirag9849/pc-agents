@@ -119,7 +119,7 @@ HAS_ROLE_DECODER = (HERE / "role_decoder_page").exists()
 if HAS_ROLE_DECODER:
     shutil.copytree(HERE / "role_decoder_page", PUB / "role-decoder")
 # Owner sign-in (a design rule, LOGIN_CONTRACT.md): every public page (homepage + agent pages) gets the
-# "Sign in" button, the visitors' notice and the blur safety net for hidden values. Not /demo.
+# "Sign in" button, the visitors' notice and the blur safety net for hidden values.
 for page in PUB.rglob("*.html"):
     t = page.read_text(encoding="utf-8")
     if "/_shared/sui/owner.js" not in t and "</body>" in t:
@@ -131,15 +131,16 @@ if (HERE / "relay_invites").exists():
 # Relay and Relay Memory as cards among the agents (2026-12-04, owner: "show Relay and this Relay memory thing also as an
 # agent only, so it's simpler to understand"). ONE place for their names, lines and links. Relay Memory is Chat Search being
 # merged into Relay; until the merge lands its card opens the chat map page (made-up words for visitors; his own map stays
-# owner-only). When the merge lands, change "name" / "href" / "text" here only. classic.js draws them after the agents.
+# owner-only). When the merge lands, change "name" / "href" / "text" here only. classic.js draws each in the section
+# its "section" names (classic.js SECTIONS has the order and the line under each name).
 # A card whose page is not in this build has no link (the chat map is built only with SUI_CHAT_MAP on).
 APP_CARDS = [
     # Role Decoder (2026-12-13): the public page that replaced Placement on the site. Free for anyone; deep research by PIN.
-    {"name": "Role Decoder", "status": "In use", "href": "/role-decoder/", "needs": HAS_ROLE_DECODER, "color": "var(--sui-grey)",
+    {"name": "Role Decoder", "section": "Jobs", "status": "In use", "href": "/role-decoder/", "needs": HAS_ROLE_DECODER, "color": "var(--sui-grey)",
      "text": "Paste any job description and see what the role really is, who gets hired and where people go next."},
-    {"name": "Relay", "status": "In use", "href": "/relay/", "needs": HAS_RELAY, "color": "var(--sui-grey)",
+    {"name": "Relay", "section": "AI tools", "status": "In use", "href": "/relay/", "needs": HAS_RELAY, "color": "var(--sui-grey)",
      "text": "Picks the cheapest Claude model for each message."},
-    {"name": "Relay Memory", "status": "In use", "href": "/chat-search/", "needs": HAS_RELAY, "linked": HAS_CHATMAP,
+    {"name": "Relay Memory", "section": "AI tools", "status": "In use", "href": "/chat-search/", "needs": HAS_RELAY, "linked": HAS_CHATMAP,
      "color": "var(--sui-grey)",
      "text": ("Searches my chats. Visitors see made-up words."
               if HAS_CHATMAP else "Searches my past Claude chats.")},
@@ -148,11 +149,11 @@ APP_CARDS = [
     # one line there; the invite tools show only to the signed-in owner. 2026-12-04 23:2x, owner: "make this like the final
     # version": statuses read In use / Invite only (no "being built" or "not released" wording on the homepage).
     # 2026-12-13: the Friend Suite is now called Nova (its page is rebuilt separately); the card keeps /suite/.
-    {"name": "Nova", "status": "Invite only", "href": "/suite/", "needs": HAS_SUITE,
+    {"name": "Nova", "section": "AI tools", "status": "Invite only", "href": "/suite/", "needs": HAS_SUITE,
      "color": "var(--sui-grey)",
-     "text": "Jarvis, Second Brain and the agents. One PIN."},
+     "text": "Jarvis, Second Brain and the agents. By invitation."},
 ]
-_apps = [{k: c[k] for k in ("name", "status", "text", "color")} | ({"href": c["href"]} if c.get("linked", True) else {})
+_apps = [{k: c[k] for k in ("name", "section", "status", "text", "color")} | ({"href": c["href"]} if c.get("linked", True) else {})
          for c in APP_CARDS if c["needs"]]
 _t = _home.read_text(encoding="utf-8")
 if _apps and _slot in _t and 'id="app-cards"' not in _t:
@@ -232,27 +233,7 @@ for page in PUB.rglob("*.html"):
     s = re.sub(r'((?:src|href)="/[^"?#]+\.(?:js|css))"', lambda m: f'{m.group(1)}?v={VER}"', s)
     page.write_text(s, encoding="utf-8")
 (PUB / "pages.json").write_text(json.dumps(pages), encoding="utf-8")
-# /demo: the frozen copy for the recorded demo (built by Demo Drill/build_demo.py)
-DEMO = ROOT / "Demo Drill" / "site"
-if DEMO.exists():
-    shutil.copytree(DEMO, PUB / "demo")
-    # A design rule (2026-11-21): the demo's frozen data is real (his tasks, contacts, roles, position, theses).
-    # Serve only the public (blurred) version of it, like the live site shows visitors.
-    import redact
-    dd = PUB / "demo" / "data"
-    eq = dd / "state_equity.json"
-    if eq.exists():
-        redact.note_positions(json.loads(eq.read_text(encoding="utf-8")))
-    for f in dd.glob("state_*.json"):
-        f.write_text(json.dumps(redact.public_state(f.stem[6:], json.loads(f.read_text(encoding="utf-8"))),
-                                ensure_ascii=False), encoding="utf-8")
-    lf = dd / "ledger.json"
-    if lf.exists():
-        led = json.loads(lf.read_text(encoding="utf-8"))
-        if isinstance(led, dict) and isinstance(led.get("events"), list):
-            led["events"] = [redact.public_event(e) for e in led["events"]]
-            led["redacted"] = True
-            lf.write_text(json.dumps(led, ensure_ascii=False), encoding="utf-8")
+# /demo (the frozen November copy for a recording) is off the site since 22 Dec 2026, owner's message 336.
 (PUB / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")   # viewable by link, not indexed
 # Portfolio images carry a content hash in their name (name.<8 hex>.avif|webp), so browsers may keep them a year. Pages applies
 # _headers to static files itself; /repos/img/* never reaches pages/_worker.js (its _routes.json includes only /api/*).
@@ -270,7 +251,7 @@ NOT_FOUND = """<!doctype html>
 </head>
 <body class="sui-grain">
 <header class="top sui-mark-bar">__MARK__</header>
-<main class="sui-panel" style="max-width:560px;margin:12vh auto;padding:28px 32px">
+<main class="sui-panel" style="box-sizing:border-box;width:min(560px,calc(100% - 32px));margin:12vh auto;padding:28px 32px">
 <h1 style="margin:0 0 10px;font-weight:500">This page does not exist</h1>
 <p style="margin:0 0 20px;color:var(--sui-dim)">Check the address, or go back to the homepage.</p>
 <a class="sui-btn" href="/" style="text-decoration:none">Back to the homepage</a>

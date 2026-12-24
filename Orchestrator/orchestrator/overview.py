@@ -23,8 +23,8 @@ INFO = {
                  "what": "Reads Outlook mail and Google Tasks, decides what matters, books focus blocks in the calendar and nudges five minutes before each one.",
                  "when": "Every 2 min, 09:00–22:30 · digests 08:00 and 21:30 · quiet 23:30–07:30"},
     "equity": {"port": 8784, "page": "/equity/",
-               "what": "Watches my India and US stocks; pings when news changes how a stock is valued, and sends a daily brief per market.",
-               "when": "News every 15 min · India brief 18:30 IST · US brief 18:30 New York (05:00 IST)"},
+               "what": "Watches my India and US stocks; pings when news changes how a stock is valued, and writes a digest per stock.",
+               "when": "News every 15 min · stock digests after each close"},
 }
 
 
@@ -120,7 +120,7 @@ def _ping_handled(e, evs) -> bool:
 def _count(evs):
     """handled = quiet work done (mail, tasks, blocks...; Jarvis reads this). pings_handled /
     pings_open = pings the owner has dealt with or not; routine = low-priority stock news."""
-    pings = [e for e in evs if e.get("channels")]
+    pings = [e for e in evs if ledger.is_ping(e)]
     hd = sum(1 for e in pings if _ping_handled(e, evs))
     return {"pings": len(pings), "handled": sum(1 for e in evs if e["kind"] in HANDLED), "events": len(evs),
             "pings_handled": hd, "pings_open": len(pings) - hd,
@@ -145,7 +145,7 @@ def build(now: datetime | None = None, fetch=fetch_state) -> dict:
         a = (st or {}).get("agent") or {}
         mine = [e for e in shown if e["agent"] == aid]
         live = [e for e in mine if e.get("origin", "live") == "live"]
-        pings = [e for e in mine if e.get("channels")]
+        pings = [e for e in mine if ledger.is_ping(e)]
         last = pings[-1] if pings else None
         n = needs_for(aid, st, now)
         for x in n:
@@ -153,6 +153,7 @@ def build(now: datetime | None = None, fetch=fetch_state) -> dict:
         needs += n
         agents.append({
             "id": aid, "num": meta["num"], "name": meta["name"], "short": meta["short"], "color": meta["color"],
+            "section": str(extra.get("section") or ""),            # an added agent's homepage section (classic.js)
             "port": info["port"], "online": st is not None,
             "status": a.get("status") or ("Running" if st else "Paused"),
             "status_level": (a.get("status_level") or "ok") if st else "off",
@@ -268,7 +269,8 @@ def _learned_mail(home: dict, model: dict, now: datetime, guardian: dict | None 
 # "" / null. Each part is wrapped, so one agent's odd state never breaks the overview.
 PRI = {"P1": 0, "P2": 1, "P3": 2}
 WD = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-HOME_EMPTY = {"tasks": {"overdue": [], "today": [], "next": []}, "mail": [], "mail_other": 0, "mail_rest": [], "academic": [], "equity": []}
+HOME_EMPTY = {"tasks": {"overdue": [], "today": [], "next": []}, "mail": [], "mail_other": 0, "mail_rest": [], "academic": [], "equity": [],
+              "equity_waiting": True}
 
 
 def _day_label(d, today) -> str:
@@ -372,6 +374,8 @@ def home_tasks(st, now) -> dict:
         seen.add(it["ref"])
     nxt.sort(key=lambda kv: (kv[0], PRI.get(kv[1]["priority"], 3)))
     out["next"] = [x for _, x in nxt][:6]
+    # is any open task due or booked after today, however far off? The page says "Nothing after today." only when not
+    out["after_today"] = any((_due_date(t.get("due")) or today) > today or (_slot(t)[0] or now).date() > today for t in tasks)
     return out
 
 
@@ -537,6 +541,12 @@ def home_equity(st, now) -> list[dict]:
     return out[:6]
 
 
+def home_equity_waiting(st, now) -> bool:
+    """True while Equity has given no stocks yet (off, or just started): the page then says "Waiting for Equity", since
+    "No big moves today" would be a claim nobody checked."""
+    return not (isinstance(st, dict) and st.get("markets"))
+
+
 def home(states: dict, now: datetime, usd_inr=None) -> dict:
     """The `home` block. states: {agent id: its /api/state or None}; usd_inr: the rupee rate in costs."""
     def safe(fn, st, key):
@@ -550,6 +560,7 @@ def home(states: dict, now: datetime, usd_inr=None) -> dict:
             "mail_rest": [{k: v for k, v in m.items() if k != "away"} for m in safe(home_mail_rest, states.get("guardian"), "mail_rest")],
             "academic": safe(home_academic, states.get("academic"), "academic"),
             "equity": safe(home_equity, states.get("equity"), "equity"),
+            "equity_waiting": home_equity_waiting(states.get("equity"), now),
             "usd_inr": usd_inr}
 
 
@@ -563,7 +574,7 @@ def _home_safe(states, now, rate) -> dict:
 def _handled_pings(evs) -> dict:
     out: dict[str, int] = {}
     for e in evs:
-        if e.get("channels") and _ping_handled(e, evs):
+        if ledger.is_ping(e) and _ping_handled(e, evs):
             out[e["agent"]] = out.get(e["agent"], 0) + 1
     return out
 

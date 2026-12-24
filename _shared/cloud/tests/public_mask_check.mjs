@@ -9,6 +9,9 @@ import { createHash } from "node:crypto";
 import { loadWorker, makeSite } from "./worker_harness.mjs";
 
 const PUSH = "test-push-token-0123456789", PASSWORD = "owner-password-for-tests";
+// a visitor gets the current day's list only: "now" is the evening of the fixture's day
+const RealDate = Date, FIXED = RealDate.parse("2026-11-25T23:59:00+05:30");
+globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [FIXED])); } static now() { return FIXED; } };
 const LOCK = "⁣", END = "⁤";
 const m = (s) => LOCK + s.replace(/[^\s]/g, "x") + END;          // a masked value, as redact.py writes it
 let failed = 0;
@@ -135,7 +138,7 @@ check(!/zork|zqkw|jywk/i.test(live), "live socket clean");
 const tagged = (r, head) => typeof r === "string" && new RegExp(`^${head}:[0-9a-f]{12}$`).test(r);
 const A = pubState.academic;
 check(tagged(A.subjects[0].ref, "course") && tagged(A.subjects[0].assessments[0].ref, "assess"), "academic refs: prefix + 12 hex");
-check(A.due_next[0].ref === A.subjects[0].ref, "a class row still matches its course");
+check(A.due_next.length === 0 && A.how_many.classes_7d >= 0, "the class rows sorted by time are a count (Hide the times, 2026-12-22)");
 check(A.subjects[0].ref !== A.subjects[1].ref && A.subjects[0].assessments[0].ref !== A.subjects[1].assessments[0].ref, "different refs stay different");
 check(led.events[0].ref === A.subjects[0].assessments[0].ref, "a ledger ping matches its item on the agent page");
 check(Object.keys(A.notes)[0] === A.subjects[0].assessments[0].ref, "notes keyed by ref follow the same tag");
@@ -151,12 +154,12 @@ check(Object.values(A.agent.bridge.portals).some((p) => p.signed_in === true) &&
 check(Object.keys(pubState.placement.agent.bridge.portals).sort().join() === "portal-1,portal-2,portal-3", "placement portals renamed");
 const P = pubState.placement;
 check(P.roles[0].ref === "role:" + P.roles[0].ref.split(":")[1] && P.roles[0].id !== UUID_A && /^[0-9a-f]{12}$/.test(P.roles[0].id), "role id and ref tagged");
-check(P.events[0].ref === led.events[2].ref, "a role deadline matches between state and ledger");
+check(P.events[0].ref === led.events[2].ref && !P.events[0].at, "a role deadline matches between state and ledger, without its time");
 const G = pubState.guardian;
-check(G.next_notification.task_id === G.tasks[0].id && G.next_notification.agent === "guardian", "task_id = the task's tagged id; agent ids stay");
+check(G.next_notification === null && /^[0-9a-f]{12}$/.test(G.tasks[0].id), "the task id is tagged; the next reminder is not sent (Hide the times, 2026-12-22)");
 check(G.connections[0].id === "outlook", "code-name ids stay (connection health)");
 check(pubState.orchestrator.agents[0].id === "guardian" && pubState.orchestrator.agents[1].id === "extra-agent", "agent ids stay (homepage links)");
-check(pubState.orchestrator.home.tasks.next[0].ref === G.tasks[0].ref, "homepage task matches the Guardian page's task");
+check(pubState.orchestrator.home.tasks.next.length === 0 && pubState.orchestrator.how_many.tasks_next === 1, "homepage tasks are counts (2026-12-22)");
 check(led.agents.guardian.name === "Outlook & Tasks Guardian", "the agents list is unchanged");
 
 // ---- keyed, not a plain hash: a guesser who knows the slug cannot recompute it
@@ -224,8 +227,8 @@ check(bs.outline_only === true && bs.name === "Placement" && bs.number === 2 && 
 const bl = await call("/api/ledger?day=2026-11-25");
 check(bl.status === 200, "a broken mask: the ledger is not a 500");
 const blj = leaks("ledger with a broken mask", await bl.text());
-const e6 = blj.events.find((e) => e.ts === "2026-11-25T11:00:00+05:30");
-check(e6 && e6.outline_only === true && e6.id === null && e6.agent === "placement" && !("ref" in e6), "a new event with a broken mask is an outline");
+const e6 = blj.events.find((e) => e.outline_only === true);
+check(blj.events.filter((e) => e.outline_only).length === 1 && e6.ts === "" && e6.untimed === true && e6.id === null && e6.agent === "placement" && !("ref" in e6), "a new event with a broken mask is an outline");
 for (const msg of sockets.viewer) leaks("live socket with a broken mask", msg);
 mod.Hub.prototype.masker = realMasker;
 await push({ agent: "placement", state: placementFull, public: placementPub });

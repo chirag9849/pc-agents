@@ -543,7 +543,7 @@ class OwaMail:
                         "tag": "Outlook", "title": "Outlook needs you to sign in again",
                         "body": ("Mail checks are paused. On the PC run: python -m guardian owa-signin (in the Guardian "
                                  "folder), sign in with your code, close the window." if headless else
-                                 "Automatic sign-in didn't finish. Open Outlook once in Brave on your PC and sign in."),
+                                 "Automatic sign-in didn't finish. Open Outlook once in your browser on your PC and sign in."),
                         "actions": ["Open"], "link": OWA_URL, "ref": key, "agent": "guardian"}))
             elif r["result"] == "no_answer":
                 self.store.log(now, "outlook", "Outlook read via browser: the Portal Bridge didn't answer; next try next half hour")

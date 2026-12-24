@@ -2,6 +2,7 @@
   "id": "orchestrator",
   "title": "Orchestrator",
   "about": "The home page for all agents, with health checks and restarts.",
+  "icon": "suite.ico",
   "python": "3.12",
   "requirements": "requirements.txt",
   "setup": [],
@@ -23,7 +24,8 @@
     {
       "env": "ANTHROPIC_API_KEY",
       "need": "optional",
-      "why": "Used only for the weekly wording of the learning note."
+      "shared": "claude",
+      "why": "Writes the weekly learning note. Everything else works without it."
     }
   ],
   "at_sign_in": true,

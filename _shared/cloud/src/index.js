@@ -56,6 +56,8 @@
 // Secrets: PUSH_TOKEN, SITE_PASSWORD, NTFY_TOPIC, RELAY_MANAGE_KEY, SUITE_MANAGE_KEY.
 import { DurableObject } from "cloudflare:workers";
 import { setup as jobsSetup, isJobsApi, jobsRoute, jobsIntake } from "./jobs.js";
+import { visitorOf } from "./visitor.js";
+import { hideTimes, hideEventTimes, untimedLast } from "./times.js";   // design note: "Hide the times"
 import { setup as rdSetup, isRdApi, isRdPage, rdRoute, rdPage } from "./roledecoder.js";
 
 // no-store + private: several answers depend on the owner cookie, none may sit in a shared cache
@@ -472,6 +474,8 @@ function maskState(o, agent, key = "", top = true) {
 //   ids   -> 12 hex, the same keyed hash; single-word code names (agent ids, "outlook", "calendar") stay
 //   keys  -> keys under `portals` and keys that look like host names become portal-1, portal-2... (order by keyed
 //            hash, so the real names leave no trace); ref-like keys get the ref hash; other odd keys "k-<12 hex>"
+//   times -> gone ("Hide the times", design note): how many meetings, tasks and deadlines, never when; nor when a
+//            mail arrived, a ping was sent (its day too) or Guardian last looked (times.js)
 //   agents this file does not know (a new agent) -> only an outline: name, number, status level, list counts
 // The key is HMAC-SHA256(PUSH_TOKEN, "sui public mask v1"): an existing secret, never published. A plain hash of a
 // guessable slug could be reversed by guessing; a keyed one cannot. The owner's answers are never touched.
@@ -635,6 +639,9 @@ function outlineState(agent, st, registry) {
   };
 }
 
+// Guardian's state is pushed when it has read his mail, so for a visitor its publish time is a "last checked" time
+const publicStamp = (agent, at) => (agent === "guardian" ? null : at);
+
 // The hard safety: what a visitor gets when the walk fails. Built only from the agents list and list lengths.
 function safeOutline(agent, raw, reg) {
   const base = { agent: { status_level: null }, name: null, number: null, counts: {}, outline_only: true };
@@ -643,7 +650,7 @@ function safeOutline(agent, raw, reg) {
     try { const s = JSON.parse(raw); st = s.state; at = typeof s.at === "string" ? s.at.slice(0, 40) : null; } catch (_) {}
     let registry = {};
     try { registry = JSON.parse(reg); } catch (_) {}
-    return JSON.stringify({ ...outlineState(agent, st, registry), published_at: at, readonly: true, redacted: true });
+    return JSON.stringify({ ...outlineState(agent, st, registry), published_at: publicStamp(agent, at), readonly: true, redacted: true });
   } catch (_) {
     return JSON.stringify({ ...base, readonly: true, redacted: true });
   }
@@ -652,7 +659,7 @@ function safeEvent(r, ids) {
   let e = {};
   try { e = JSON.parse(r.body ?? r.pub) || {}; } catch (_) {}
   const word = (v) => typeof v === "string" && WORD_ID.test(v) ? v : null;
-  return { id: null, ts: typeof e.ts === "string" && /^\d{4}-\d\d-\d\dT[\d:.+-]{8,20}$/.test(e.ts) ? e.ts : null,
+  return { id: null, ts: "", untimed: true,
     agent: typeof e.agent === "string" && ids && ids.has(e.agent) ? e.agent : null, kind: word(e.kind), outline_only: true };
 }
 
@@ -846,9 +853,10 @@ export class Hub extends DurableObject {
     let out;
     try {
       const s = JSON.parse(raw), registry = JSON.parse(reg);
-      const pub = !PUBLIC_AGENTS.has(agent) ? outlineState(agent, s.state, registry)   // deny by default: a new agent
-        : s.public || maskState(s.state, agent);    // pushed before the login existed: mask here
-      out = JSON.stringify({ ...publicView(pub, this.masker(), this.agentIds(registry)), published_at: s.at, readonly: true, redacted: true });
+      const m = this.masker(), ids = this.agentIds(registry), view = (x) => publicView(x, m, ids);
+      const pub = !PUBLIC_AGENTS.has(agent) ? view(outlineState(agent, s.state, registry))   // deny by default: a new agent
+        : hideTimes(agent, s.public || maskState(s.state, agent), view, !!s.public);    // no public copy (pushed before the login existed): mask here
+      out = JSON.stringify({ ...pub, published_at: publicStamp(agent, s.at), readonly: true, redacted: true });
     } catch (_) {
       out = safeOutline(agent, raw, reg);
     }
@@ -862,7 +870,7 @@ export class Hub extends DurableObject {
     let e = this.evCache.get(key);
     if (e) return e;
     try {
-      e = publicView(r.pub != null ? JSON.parse(r.pub) : maskEvent(JSON.parse(r.body)), m, ids);
+      e = publicView(hideEventTimes(r.pub != null ? JSON.parse(r.pub) : maskEvent(JSON.parse(r.body))), m, ids);
     } catch (_) {
       e = safeEvent(r, ids);
     }
@@ -872,7 +880,7 @@ export class Hub extends DurableObject {
   }
   publicEvents(rows, ids = this.agentIds()) {
     const m = this.safeMasker();
-    return rows.map((r) => this.publicEvent(r, m, ids));
+    return untimedLast(rows.map((r) => this.publicEvent(r, m, ids)));
   }
   publicAgents() {
     const raw = this.kvRaw("agents") || "{}";
@@ -887,7 +895,7 @@ export class Hub extends DurableObject {
   async login(req) {
     const real = this.env.SITE_PASSWORD || "";
     if (!real || !this.env.PUSH_TOKEN) return json({ error: "login not set up" }, 503);
-    const ip = req.headers.get("cf-connecting-ip") || "?";
+    const ip = visitorOf(req);          // an IPv6 /64 is one visitor
     const now = Math.floor(Date.now() / 1000);
     this.sql.exec(`DELETE FROM logins WHERE t < ?`, now - 3600);
     const mine = this.sql.exec(`SELECT COUNT(*) AS n FROM logins WHERE ip = ?`, ip).toArray()[0].n;
@@ -933,7 +941,7 @@ export class Hub extends DurableObject {
   }
 
   async act(req, url) {
-    const ip = req.headers.get("cf-connecting-ip") || "?";
+    const ip = visitorOf(req);          // an IPv6 /64 is one visitor
     // Only bad tokens use up the tap budget: junk from many addresses can no longer block a genuine tap.
     // A genuine token is signed and single use (its nonce), so it cannot be replayed to flood the queue.
     const p = await verifyAct(url.searchParams.get("t") || "", this.env.PUSH_TOKEN || "");
@@ -1192,30 +1200,31 @@ export class Hub extends DurableObject {
     }
 
     if (p === "/api/ledger") {
-      const now = istNow();
-      const day = (url.searchParams.get("day") || now.slice(0, 10)).slice(0, 10);
+      const now = istNow(), owner = await this.isOwner(req);
+      // a visitor gets the current list only and no day's name: which day a ping went out is private
+      const day = ((owner && url.searchParams.get("day")) || now.slice(0, 10)).slice(0, 10);
       const agent = url.searchParams.get("agent");
       const retired = retiredAgents(this.env);
       const rows = (agent
         ? this.sql.exec(`SELECT body, pub, agent FROM events WHERE day = ? AND agent = ? AND ts <= ? ORDER BY ts`, day, agent, now).toArray()
         : this.sql.exec(`SELECT body, pub, agent FROM events WHERE day = ? AND ts <= ? ORDER BY ts`, day, now).toArray())
         .filter((r) => !retired.has(r.agent));
-      const days = this.sql.exec(`SELECT DISTINCT day FROM events WHERE ts <= ? ORDER BY day`, now).toArray().map((r) => r.day);
+      const days = owner ? this.sql.exec(`SELECT DISTINCT day FROM events WHERE ts <= ? ORDER BY day`, now).toArray().map((r) => r.day) : [];
       if (!days.includes(now.slice(0, 10))) days.push(now.slice(0, 10));
-      const owner = await this.isOwner(req);
       if (owner) return json({ day, days, agents: withoutRetired(this.kvGet("agents", {}), retired), now, events: rows.map((r) => JSON.parse(r.body)), redacted: false });
       let registry = {};
       try { registry = JSON.parse(this.kvRaw("agents") || "{}"); } catch (_) {}
-      return json({ day, days, agents: withoutRetired(this.publicAgents(), retired), now, events: this.publicEvents(rows, this.agentIds(registry)), redacted: true });
+      return json({ day: "", days: [], agents: withoutRetired(this.publicAgents(), retired), now, events: this.publicEvents(rows, this.agentIds(registry)),
+        times_hidden: true, redacted: true });
     }
 
     if (p === "/api/health") {
       // Signed out: only what the publisher (login_set) and the PC's supervisor (last_push, viewers) read.
       // Whether the owner is signed in right now, and the PC's live link and tap queue, are his alone.
       const h = { ok: true, last_push: this.kvGet("last_push"), viewers: this.ctx.getWebSockets("viewer").length,
-        login_set: !!this.env.SITE_PASSWORD, events: this.sql.exec(`SELECT COUNT(*) AS n FROM events`).toArray()[0].n };
-      if (!(await this.ownerOrPush(req))) return json(h);
-      return json({ ...h, last_poll: this.kvGet("last_poll"), owners: this.ctx.getWebSockets("owner").length,
+        login_set: !!this.env.SITE_PASSWORD };
+      if (!(await this.ownerOrPush(req))) return json(h);           // no count of events: it would give away each ping's minute
+      return json({ ...h, events: this.sql.exec(`SELECT COUNT(*) AS n FROM events`).toArray()[0].n, last_poll: this.kvGet("last_poll"), owners: this.ctx.getWebSockets("owner").length,
         pc_connected: this.ctx.getWebSockets("pc").length > 0,
         acts_waiting: this.sql.exec(`SELECT COUNT(*) AS n FROM acts WHERE state = 'queued'`).toArray()[0].n });
     }
@@ -1266,7 +1275,7 @@ export default {
       if (req.method !== "POST") return json({ error: "POST only" }, 405);   // a design rule: owner cookie checked in the Hub
     } else if (p === "/api/login" || p === "/api/logout") {
       if (req.method !== "POST") return json({ error: "POST only" }, 405);     // a design rule: the owner's sign-in
-    } else if (isJobsApi(p) || isRdApi(p)) {                                  // Jobs portal, Role Decoder: checked in the Hub
+    } else if (isJobsApi(p) || isRdApi(p)) {                    // Jobs portal, Role Decoder: checked in the Hub
       if (req.method !== "GET" && req.method !== "POST") return json({ error: "GET or POST only" }, 405);
     } else if (Object.hasOwn(INVITE_ROUTES, p)) {                             // Relay / Suite invites: owner cookie checked in the Hub
       if (req.method !== INVITE_ROUTES[p].method) return json({ error: `${INVITE_ROUTES[p].method} only` }, 405);

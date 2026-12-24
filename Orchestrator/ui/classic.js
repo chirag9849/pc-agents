@@ -21,24 +21,47 @@
   const lk = (v) => window.SUI && SUI.locked && SUI.locked(v);         // a hidden value (public site) passes through, drawn blurred
   const hm = (iso) => (lk(iso) ? iso : iso ? iso.slice(11, 16) : "");
   const HANDLED = ["mail", "task", "merge", "block", "replan", "done"];
-  const isPing = (e) => e.channels && e.channels.length;
+  const isPing = (e) => SUI.isPing(e);
   const isNews = (e) => SUI.isNews(e);                             // stock news: the grey outer ring, background
   const pc = (evs) => SUI.pingCounts(evs);
   const fmtDay = (d) => (lk(d) ? d : new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }));
   const CLOUD = !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname) || new URLSearchParams(location.search).has("live");
 
   const ABOUT = {
-    guardian: { text: "Sorts my mail and books time for tasks.", page: "/guardian/", port: 8781 },
-    equity: { text: "My India and US stocks.", page: "/equity/", port: 8784 },
+    guardian: { text: "Sorts my mail and books time for tasks.", page: "/guardian/", section: "My day", port: 8781 },
+    equity: { text: "My India and US stocks.", page: "/equity/", section: "Money and investing", port: 8784 },
   };
 
+  // an agent added on the PC describes itself in its own words; on the page a visitor's words win
+  const SAYS = {};
+
+  // The homepage's sections, in the order shown, one line each. Each card
+  // names its section in ONE field, `section`: ABOUT / SAYS here, an added agent's own entry, build.py APP_CARDS. A new name
+  // gets its own section after these; no name at all goes to DEFAULT_SECTION.
+  const SECTIONS = {
+    "Money and investing": "Which stocks to watch, and why.",
+    "Jobs": "Know what a role really is before you apply.",
+    "AI tools": "Assistants and tools that get more out of AI.",
+    "My day": "Mail and tasks, handled for me.",
+  };
+  const DEFAULT_SECTION = "My day";
+
+  // A failed load says so and never looks like "all clear" (2026-12-22). The last good answer stays on the page.
+  let badO = false, badT = false;                                  // the last try for the overview / today's log failed
+  const CANT = "Can't load this right now.";
   let O = null, pages = null, T = null, L = null, dialObj = null;
   const SYS = { orchestrator: { short: "System", name: "System", color: "#ffb547" } };   // supervisor lines (not a ledger agent)
+  // names, order and colours while neither the overview nor the log has loaded (the same as ledger.py AGENTS)
+  const FALL = {
+    guardian: { num: 1, name: "Outlook & Tasks Guardian", short: "Guardian", color: "#1e6cff" },
+    equity: { num: 4, name: "Equity Intelligence", short: "Equity", color: "#7fd6a0" },
+  };
   const seen = new Set();
   let replay = null, weekData = [], bubbleT = null, lastNowId = null;
-  const DID = { ping: "pinged me", digest: "sent my digest", alert: "flagged something urgent", mail: "sorted an email",
+  const DID = { ping: "alerted me", digest: "sent my digest", alert: "flagged something urgent", mail: "sorted an email",
     task: "added a task", merge: "merged two duplicate tasks", block: "booked time in my calendar",
     replan: "moved a booked block", done: "closed a task", restart: "restarted a service", health: "checked the system" };
+  const SYSTEM = { restart: "The system restarted a part that had stopped", health: "The system checked itself" };
   const did = (e) => DID[e.kind] || "logged an update";
   const mins = (iso) => +iso.slice(11, 13) * 60 + +iso.slice(14, 16);
   const pad = (n) => String(Math.floor(n)).padStart(2, "0");
@@ -60,11 +83,12 @@
   // ---- data
   async function loadOverview() {
     try {
-      if (!CLOUD) O = await getJSON("/api/overview");
-      else {
-        try { O = await getJSON("/api/state?agent=orchestrator"); }
-        catch (_) { O = { agents: [], needs_you: [] }; }
-        if (SUI.acts) SUI.acts.notes("*", O.notes);           // the homepage's state carries every agent's notes
+      if (!CLOUD) {
+        try { O = await getJSON("/api/overview"); badO = false; } catch (e) { badO = true; renderAgents(); renderHome(); throw e; }
+      } else {
+        try { O = await getJSON("/api/state?agent=orchestrator"); badO = false; }
+        catch (_) { badO = true; }
+        if (SUI.acts && O) SUI.acts.notes("*", O.notes);           // the homepage's state carries every agent's notes
         if (!pages) { try { pages = await getJSON("/pages.json"); } catch (_) { pages = {}; } }
       }
       if (!CLOUD) setLive(true);
@@ -82,21 +106,40 @@
     a.style.textDecoration = "none";
     right.prepend(a);
   }
-  async function loadToday() { T = await getJSON("/api/ledger"); renderAgents(); renderNow(); return T; }
+  async function loadToday() {
+    try { T = await getJSON("/api/ledger"); badT = false; } catch (e) { badT = true; renderAgents(); throw e; }
+    renderAgents(); renderNow(); return T;
+  }
+
+  // A visitor's copy says how many alerts and mails, never when (owner, 22 Dec 2026): no day, no replay, no "x min ago".
+  const bare = () => !!(T && T.times_hidden === true);
+  const word = (el, t) => { if (el && el.firstChild && el.firstChild.data !== t) el.firstChild.data = t; };
+  function wording() {
+    const b = bare();
+    document.body.classList[b ? "add" : "remove"]("bare");
+    word($("#now .lab"), b ? "Latest" : "Now"); word($("#bx-mail h3"), b ? "Mail " : "Mail today ");
+    if (b) word($("#dial-day"), "Alerts");
+  }
 
   // ---- Right now: one plain line on the latest thing that happened
   function renderNow() {
-    const evs = (T && T.events) || [];
-    const key = evs.filter((x) => !isNews(x) && x.kind !== "ack");
+    wording();
+    const finished = (x) => ["done", "ack", "replan"].includes(x.kind) && !(x.channels && x.channels.length);
+    const evs = ((T && T.events) || []).filter((x) => (bare() ? !finished(x) : !x.untimed));      // a visitor's finished items come last, in no order
+    // stock news stays out of this line, unless it is urgent (2026-12-22: an urgent alert was skipped for a system check)
+    const key = evs.filter((x) => (!isNews(x) || x.priority === "high") && x.kind !== "ack");
     const e = key[key.length - 1] || evs[evs.length - 1];
     const running = ((O && O.agents) || []).filter((a) => a.online).length;
-    const tail = O && O.agents && O.agents.length ? ` · ${running} of ${ids().length} active` : "";
+    const tail = O && O.agents && O.agents.length ? ` · ${running} of ${ids().length} active` : !O && badO ? " · can't load the agents' status" : "";
     const box = $("#now-text");
-    if (!e) { box.replaceChildren(`All quiet so far today${tail}.`); return; }
-    const gap = Math.max(0, Math.round((mins(T.now) - mins(e.ts))));
-    const ago = gap < 1 ? "just now" : gap < 60 ? `${gap} min ago` : `at ${hm(e.ts)}`;
-    box.replaceChildren(h("b", { style: "font-weight:500" }, `${short(e.agent)} ${did(e)}`), ": ", txt(e.title || ""),
-      h("span", { class: "ago" }, ago + tail));
+    if (!e) { box.replaceChildren(`All quiet so far${bare() ? "" : " today"}${tail}.`); return; }
+    const gap = bare() ? 0 : Math.max(0, Math.round((mins(T.now) - mins(e.ts))));
+    const ago = bare() ? "" : gap < 1 ? "just now" : gap < 60 ? `${gap} min ago` : `at ${hm(e.ts)}`;
+    // a system line says what happened; a visitor, whose title is hidden, gets one plain sentence and no blur
+    const own = SYSTEM[e.kind], b = (...x) => h("b", { style: "font-weight:500" }, ...x);
+    box.replaceChildren(...(own ? (e.title && !SUI.locked(e.title) ? [b("System"), ": ", e.title] : [b(own)])
+      : [b(`${short(e.agent)} ${did(e)}`), ": ", txt(e.title || "")]),
+      h("span", { class: "ago" }, ago ? ago + tail : tail.replace(/^ · /, "")));
     if (lastNowId && lastNowId !== e.id) { $("#now").classList.remove("flash"); void $("#now").offsetWidth; $("#now").classList.add("flash"); }
     lastNowId = e.id;
   }
@@ -104,8 +147,8 @@
   // ---- pop-up on the dial next to the ping that just happened
   function showBubble(e) {
     const b = $("#bubble"), box = $(".dialbox");
-    b.style.setProperty("--c", meta(e.agent).color || "#1e6cff");
-    b.replaceChildren(h("div", { class: "bt" }, h("i"), `${hm(e.ts)} · ${short(e.agent)} ${did(e)}`), h("div", {}, e.title));
+    b.style.setProperty("--c", tint(e.agent) || "#1e6cff");
+    b.replaceChildren(h("div", { class: "bt" }, h("i"), `${e.ts ? hm(e.ts) + " · " : ""}${short(e.agent)} ${did(e)}`), h("div", {}, e.title));
     const br = box.getBoundingClientRect(), n = document.querySelector("#dial .ping.newest");
     let x = br.width / 2 - 125, y = 16;
     if (n) {
@@ -120,13 +163,17 @@
     bubbleT = setTimeout(() => b.classList.remove("show"), replay ? 1700 : 7000);
   }
 
+  // the section's heading: on another day only the dial moves, the boxes beside it stay today's
+  const dayHead = (today, day) => { const t = bare() ? "Alerts" : today ? "Today" : `Dial: ${fmtDay(day)} · lists: today`, el = $("#dial-day");
+    if (el && el.textContent !== t) el.textContent = t; };
   async function loadDial(day) {
     if (replay) return;
     try {
       L = day && T && day === T.day ? T : await getJSON("/api/ledger" + (day ? `?day=${day}` : ""));
-      const opts = { events: L.events, agents: L.agents, day: L.day, now: L.now, onPick: pick };
+      const opts = { events: L.events, agents: L.agents, day: L.day, now: L.now, onPick: pick, untimed: L.times_hidden === true };
       dialObj ? dialObj.update(opts) : (dialObj = SUI.dial($("#dial"), opts));
       $("#day").textContent = L.day === L.now.slice(0, 10) ? "Today" : fmtDay(L.day);
+      dayHead(L.day === L.now.slice(0, 10), L.day);
       if (!replay) $("#rp-day").setAttribute("aria-label", dayLabel());
       const i = L.days.indexOf(L.day);
       $("#prev").disabled = i <= 0;
@@ -136,15 +183,18 @@
   }
 
   // the shipped agents (ABOUT) plus any the overview lists, e.g. one added with the suite's "Add an agent"
-  const known = (x) => !!ABOUT[x] || ((O && O.agents) || []).some((o) => o.id === x);
+  const known = (x) => !!ABOUT[x] || (O ? (O.agents || []).some((o) => o.id === x) : !!SAYS[x]);
   const ids = () => {
     const a = (T && T.agents) || (L && L.agents) || {};
     const k = Object.keys(a).filter(known);
     for (const o of (O && O.agents) || []) if (o.id && !k.includes(o.id)) k.push(o.id);
-    const num = (x) => (a[x] || {}).num || ov(x).num || 9;
-    return (k.length ? k : Object.keys(ABOUT)).sort((x, y) => num(x) - num(y));
+    const num = (x) => (a[x] || {}).num || ov(x).num || (FALL[x] || {}).num || 9;
+    // nothing loaded: the agents this copy of the site has a page for, so none goes missing
+    const all = Object.keys(FALL).filter((x) => (pages && Object.keys(pages).length ? pages[x] : ABOUT[x]));
+    return (k.length ? k : all).sort((x, y) => num(x) - num(y));
   };
-  const meta = (id) => ((T && T.agents) || (L && L.agents) || {})[id] || SYS[id] || {};
+  const meta = (id) => ((T && T.agents) || (L && L.agents) || {})[id] || SYS[id] || FALL[id] || {};
+  const tint = (id) => SUI.agentColor(meta(id).color);
   const ov = (id) => ((O && O.agents) || []).find((a) => a.id === id) || {};
   const name = (id) => meta(id).name || id;
   const short = (id) => meta(id).short || id;
@@ -157,14 +207,14 @@
     const sep = (i) => (i < inner.length - 1 ? ", " : "");
     $("#keys").replaceChildren(h("span", { class: "legend" },
       order.includes("equity") ? [h("i", { class: "grey" }), "Outer ring: stock news · "] : null,
-      "inner rings: ", ...inner.map((id, i) => h("span", { class: "nm" }, h("i", { style: `background:${meta(id).color}` }), short(id), sep(i))),
-      " · bars: booked time"));
+      "inner rings: ", ...inner.map((id, i) => h("span", { class: "nm" }, h("i", { style: `background:${tint(id)}` }), short(id), sep(i))),
+      bare() ? "" : " · wide band: working hours", L && L.redacted === true ? "" : " · bright bars: booked time"));      // a visitor's dial has no booked times
   }
   // a ping that just happened pops up on the dial (the ping list beside the dial made way for the boxes, 2026-11-22)
   function bubbleFresh() {
     const list = L.events.filter(isPing);
     const first = !seen.size;
-    const fresh = !first && !replay && T && L.day === T.day
+    const fresh = !first && !replay && !bare() && T && L.day === T.day
       && list.filter((e) => !isNews(e) && !seen.has(e.id) && mins(T.now) - mins(e.ts) < 15).pop();
     list.forEach((e) => seen.add(e.id));
     if (fresh) setTimeout(() => showBubble(fresh), 50);
@@ -176,32 +226,63 @@
     if (!CLOUD) { const o = ov(id); return o.online ? (o.url_local || `http://127.0.0.1:${(ABOUT[id] || o).port}/`) : null; }
     return pages && pages[id] ? pages[id] : null;
   }
-  // App cards (Relay, Relay Memory, Nova). The site's build.py writes them as JSON into #app-cards (name, text, status, href,
-  // color); the PC homepage has no such slot, so none show. 2026-12-13 (owner: "it says apps and agents again ... a lot of
-  // text dumping"): one grid with the agents, after them; one status dot (its word is the dot's title), no "Open" link (the card is the link).
+  // App cards (a site's own extra pages). The site's build.py writes them as JSON into #app-cards (name, text, status, href,
+  // color, section); the PC homepage has no such slot, so none show. 2026-12-13 (owner: "it says apps and agents again ... a lot of
+  // text dumping"): one kind of card for both; one status dot (its word is the dot's title), no "Open" link (the card is the link).
   const APPS = (() => {
     try { const j = JSON.parse((document.getElementById("app-cards") || {}).textContent || "[]"); return Array.isArray(j) ? j : []; }
     catch (_) { return []; }
   })();
   const dot = (word, off) => h("span", { class: "st" + (off ? " off" : ""), title: word, "aria-label": word, role: "img" }, h("i"));
   const appCard = (a) => h(a.href ? "a" : "div", { class: "sui-panel ag app", href: a.href || null, style: `--c:${a.color || "var(--sui-grey)"}` },
-    h("div", { class: "row" }, h("h3", {}, String(a.name || "")), a.status ? dot(String(a.status), /invite|paus/i.test(String(a.status))) : null),
+    h("div", { class: "row" }, h("h4", {}, String(a.name || "")), a.status ? dot(String(a.status), /invite|paus/i.test(String(a.status))) : null),
     h("p", {}, String(a.text || "")));
+  const sectionOf = (v) => (typeof v === "string" && v && !lk(v) ? v : DEFAULT_SECTION);
+  const slug = (s) => "s-" + s.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  let jumped = false;
   function renderAgents() {
     const evs = (T && T.events) || [];
-    $("#agents").replaceChildren(...ids().map((id) => {
+    const agentCards = ids().map((id) => {
       const o = ov(id), mine = evs.filter((e) => e.agent === id);
+      const unsure = !O && badO;                               // no answer about it: a grey dot, never "Active"
       const on = o.online !== false && !(o.status || "").toLowerCase().includes("paus");
       const c = pc(mine);
       const link = pageFor(id);
-      return h(link ? "a" : "div", { class: "sui-panel ag", href: link, style: `--c:${meta(id).color || "#1e6cff"}` },
-        h("div", { class: "row" }, h("h3", {}, name(id)), dot(on ? "Active" : "Paused", !on)),
-        h("p", {}, (ABOUT[id] || {}).text || ov(id).what || ""),
-        h("div", { class: "n" },
-          h("div", {}, h("b", {}, c.pings), h("span", {}, c.news && c.news < c.pings ? `Pings · ${c.news} news` : c.news ? "News" : "Pings")),
+      const sec = (ABOUT[id] || {}).section || (SAYS[id] || {}).section || ov(id).section;
+      return [sec, h(link ? "a" : "div", { class: "sui-panel ag", href: link, style: `--c:${tint(id) || "#1e6cff"}` },
+        h("div", { class: "row" }, h("h4", {}, name(id)), dot(unsure ? "Status can't load" : on ? "Active" : "Paused", unsure || !on)),
+        h("p", {}, (ABOUT[id] || {}).text || (SAYS[id] || {}).text || ov(id).what || ""),
+        !T ? h("p", {}, badT ? "Can't load today's counts." : "Loading today's counts…") : h("div", { class: "n" },
+          h("div", {}, h("b", {}, c.pings), h("span", {}, c.news && c.news === c.pings ? "News" : `${c.pings === 1 ? "Alert" : "Alerts"}${c.news ? `, ${c.news} of them news` : ""}`)),
           h("div", {}, h("b", {}, c.handled), h("span", {}, "Handled")),
-          h("div", {}, h("b", { class: c.open ? "open" : "" }, c.open), h("span", {}, "Open"))));
-    }), ...APPS.map(appCard));
+          h("div", {}, h("b", { class: c.open ? "open" : "" }, c.open), h("span", {}, "Open"))))];
+    });
+    renderSections([...APPS.map((a) => [a.section, appCard(a)]), ...agentCards]);
+  }
+  // [section, card] pairs into named sections, and the row of links that jumps to each
+  function renderSections(cards) {
+    const by = new Map(Object.keys(SECTIONS).map((s) => [s, []]));
+    for (const [sec, el] of cards) {
+      const s = sectionOf(sec);
+      if (!by.has(s)) by.set(s, []);
+      by.get(s).push(el);
+    }
+    const used = [...by].filter(([, els]) => els.length);
+    $("#agents").replaceChildren(...used.map(([s, els]) =>
+      h("section", { class: "grp", id: slug(s), "aria-labelledby": slug(s) + "-h" },
+        h("h3", { id: slug(s) + "-h" }, s), SECTIONS[s] ? h("p", {}, SECTIONS[s]) : null, h("div", { class: "cards" }, els))));
+    // the links are rebuilt only when the names change, so a keyboard user's place in the row survives a refresh
+    const nav = $("#jump"), key = used.map(([s]) => s).join("|");
+    if (nav.dataset.key !== key) {
+      nav.dataset.key = key;
+      nav.replaceChildren(...used.map(([s]) => h("a", { class: "sui-btn", href: "#" + slug(s) }, s)));
+    }
+    // an address that names a section (/#s-jobs): the section is built here, after the browser looked for it
+    if (!jumped && used.length) {
+      jumped = true;
+      const t = location.hash.startsWith("#s-") && document.getElementById(location.hash.slice(1));
+      if (t) t.scrollIntoView();
+    }
   }
 
   // ---- health + costs: two slim lines; since 2026-12-13 below the Projects panel (owner: "why can't that
@@ -251,7 +332,7 @@
         ...(hl.agents || []).map((a) => h("span", { class: "hs" + (a.up ? "" : paused(a) ? " paused" : " down"), title: a.last_check ? `Checked ${hm(a.last_check)}` : "" },
           h("i"), a.short, a.up ? null : paused(a) ? " paused" : " down")),
         push ? h("span", { class: "dim" }, `updated ${agoTxt(agoMin(push))}`) : null,
-        ...open.map((i) => h("span", { class: "warn" }, `${i.title} · since ${since(i.since)}`))));
+        ...open.map((i) => h("span", { class: "warn" }, i.title + (i.since ? ` · since ${since(i.since)}` : "")))));
     }
     if (co) {
       if (typeof co.usd_inr === "number" && co.usd_inr > 0) fx = co.usd_inr;
@@ -267,7 +348,7 @@
 
   // ---- week
   async function loadWeek() {
-    if (!T) return;
+    if (!T || bare()) return;              // a visitor's list has no other days
     const days = T.days.filter((d) => d <= T.day).slice(-7);
     const sets = await Promise.all(days.map((d) => (d === T.day ? T : getJSON(`/api/ledger?day=${d}`).catch(() => null))));
     weekData = days.map((d, i) => ({ day: d, events: (sets[i] && sets[i].events) || [] }));
@@ -281,7 +362,7 @@
   const HOME_ACAD_DAYS = 7;
   const linkTo = (id) => pageFor(id) || null;
   const row = (link, kids, cls = "") => h(link ? "a" : "div", { class: "it" + cls, href: link }, ...kids);
-  const pr = (p) => (p ? h("span", { class: "pr" + (p === "P1" ? " p1" : "") }, p) : null);
+  const pr = (p) => (lk(p) ? h("span", { class: "pr" }, p) : p === "P1" ? h("span", { class: "pr p1", title: "High priority" }, "High") : null);
   const sec = (label, n, warn) => h("div", { class: "sec" + (warn ? " warn" : "") }, label, h("b", {}, n));
   function head(id, n, page) {
     $("#n-" + id).textContent = n == null ? "" : n;
@@ -353,7 +434,7 @@
     const el = row(link, [
       h("span", { class: "tt" }, m.important ? h("i", { class: "imp", title: "Important" }) : null, m.pinned ? h("span", { class: "pin", title: "Pinned in Outlook" }, "📌") : null,
         m.sender ? h("span", { class: "from" }, m.sender) : null, m.subject),
-      h("span", { class: "w" }, hm(m.received)),
+      m.received ? h("span", { class: "w" }, hm(m.received)) : null,       // a visitor's copy has no arrival time
       m.preview ? h("span", { class: "sub" }, m.preview) : null,
       // the learned order (owner's yes, 3 Dec: "you can reorder them"): one plain line saying why this mail moved
       m.learned_note ? h("span", { class: "sub why" }, m.learned_note) : null], (m.handled ? " done" : "") + (low ? " low" : ""));
@@ -365,16 +446,19 @@
   function renderHome() {
     const H = (O && O.home) || null;
     // a box shows only when its agent is here: a copy without the Academic agent has no Classes box (2026-12-02)
+    // an agent that is not running gives empty lists: the box says so, never "nothing due"
+    const quiet = (id, t) => empty(ov(id).online === false ? `${short(id)} is not running, so this can't load.` : t);
     const here = (id) => !O || !O.agents || O.agents.some((a) => a.id === id);
     $("#bx-acad").style.display = here("academic") ? "" : "none";
     if (!H) {
       // an older overview without the home block: show what needs me, so the boxes are never blank
       const n = (O && O.needs_you) || [];
+      const wait = O && Array.isArray(O.needs_you) ? "" : O || badO ? CANT : "Connecting…";
       head("tasks", n.length || "", "guardian"); head("mail", "", "guardian"); head("acad", "", "academic"); head("stocks", "", "equity");
       $("#tasks").replaceChildren(...(n.length ? n.map((x) => row(linkTo(x.agent), [h("span", { class: "tt" }, x.title),
         h("span", { class: "w" + (x.level === "warn" ? " warn" : "") }, x.when || ""),
-        x.learned && x.learned.note ? h("span", { class: "sub why" }, x.learned.note) : null])) : [empty(O ? "Nothing waiting." : "Connecting…")]));
-      ["#mail", "#acad", "#stocks"].forEach((s) => $(s).replaceChildren(empty(O ? "–" : "Connecting…")));
+        x.learned && x.learned.note ? h("span", { class: "sub why" }, x.learned.note) : null])) : [empty(wait || "Nothing waiting.")]));
+      ["#mail", "#acad", "#stocks"].forEach((s) => $(s).replaceChildren(empty(wait || "–")));
       return;
     }
     if (typeof H.usd_inr === "number" && H.usd_inr > 0) fx = H.usd_inr;
@@ -384,36 +468,48 @@
     const g = linkTo("guardian");
     const trow = (t, warn, section) => addChoices(row(g, [h("span", { class: "tt" }, pr(t.priority), t.title),
       h("span", { class: "w" + (warn ? " warn" : "") }, t.when || "")]), t, TASK_CHOICES(t, section), "Choices for this task");
-    head("tasks", od.length + td.length, "guardian");
+    head("tasks", od.length + td.length + nx.length || "", "guardian");   // every row below it
     const tl = [];
     if (od.length) tl.push(sec("Overdue", od.length, true), ...od.map((t) => trow(t, true, "overdue")));
-    tl.push(sec("Today", td.length), ...(td.length ? td.map((t) => trow(t, false, "today")) : [empty("Nothing due today.")]));
-    tl.push(sec("Up next", nx.length), ...(nx.length ? nx.map((t) => trow(t, false, "next")) : [empty("Nothing booked next.")]));
+    tl.push(sec("Today", td.length), ...(td.length ? td.map((t) => trow(t, false, "today")) : [quiet("guardian", "Nothing due today.")]));
+    if (nx.length || ov("guardian").online !== false) tl.push(sec("Up next", nx.length), ...(nx.length ? nx.map((t) => trow(t, false, "next")) : [empty(tk.after_today === false ? "Nothing after today." : "Nothing more in the next 3 days.")]));
     $("#tasks").replaceChildren(...tl);
-    // Mail today: only the important ones (overview), open first; the rest is just counted
+    // Mail today: the important ones (overview), open first, then the rest; the number is all of today's mail
     const ml = (H.mail || []).filter((m) => !gone.has(m.ref));
-    head("mail", ml.length || "", "guardian");
     // the rest of today's mail sits below, dimmed (blurred for visitors), so the box is never empty
     const rest = (H.mail_rest || []).filter((m) => !gone.has(m.ref));
-    const other = Math.max(H.mail_other || 0, rest.length);
-    $("#mail").replaceChildren(...(ml.length ? [sec("Important", ml.length), ...ml.map((m) => mailRow(m, g))] : [empty(other ? "No important mail yet today." : "No mail yet today.")]),
+    const other = Math.max(H.mail_other || 0, rest.length), ofToday = O.times_hidden === true ? "" : " today";
+    head("mail", ml.length + other || "", "guardian");
+    $("#mail").replaceChildren(...(ml.length ? [sec("Important", ml.length), ...ml.map((m) => mailRow(m, g))] : [other ? empty(`No important mail yet${ofToday}.`) : quiet("guardian", `No mail yet${ofToday}.`)]),
       ...(rest.length ? [sec("Other", other), ...rest.map((m) => mailRow(m, g, true))]
-        : other ? [h("div", { class: "more" }, `${other} other ${other === 1 ? "mail" : "mails"} today, not important`)] : []));
+        : other ? [h("div", { class: "more" }, `${other} other ${other === 1 ? "mail" : "mails"}${ofToday}, not important`)] : []));
     // Classes: due in the next week
     const ac = H.academic || [];
     head("acad", ac.length || "", "academic");
     $("#acad").replaceChildren(...(ac.length ? ac.map((a) => row(linkTo("academic"), [
       h("span", { class: "tt" }, a.course ? h("span", { class: "from" }, a.course) : null, a.title),
       h("span", { class: "w" }, a.when || hm(a.due))]))
-      : [empty(`Nothing due in the next ${HOME_ACAD_DAYS} days.`)]));
+      : [quiet("academic", `Nothing due in the next ${HOME_ACAD_DAYS} days.`)]));
     // Stocks: only big or worrying moves on what I own
     const sk = H.equity || [];
     head("stocks", sk.length || "", "equity");
     const pct = (v) => (typeof v === "number" ? (v > 0 ? "+" : "") + v.toFixed(1) + "%" : "");
     $("#stocks").replaceChildren(...(sk.length ? sk.map((e) => row(linkTo("equity"), [
       h("span", { class: "tt" }, h("span", { class: "sym" }, e.symbol), e.title),
-      h("span", { class: "chg " + (e.level || "") }, pct(e.chg_pct))]))
-      : [empty("No big moves today.")]));
+      h("span", { class: "chg" + (e.chg_pct > 0 ? " good" : e.chg_pct < 0 ? " bad" : "") }, pct(e.chg_pct))]))
+      : [empty(H.equity_waiting ? "Waiting for Equity." : "No big moves today.")]));
+    if (O.times_hidden === true) renderCounts(O.how_many || {}, quiet);
+  }
+  // "Hide the times": a visitor's overview has counts where the task and class lists were. The PC lists at
+  // most 8 overdue, 8 of today, 6 up next and 5 assessments (overview.py), so a full list reads "8+".
+  function renderCounts(c, quiet) {
+    const n = (v) => (Number.isInteger(v) && v > 0 ? v : 0), cap = (v, max) => (n(v) >= max ? `${max}+` : String(n(v)));
+    const od = n(c.tasks_overdue), td = n(c.tasks_today), nx = n(c.tasks_next), due = n(c.academic_7d);
+    head("tasks", od + td + nx ? od + td + nx + (od >= 8 || td >= 8 || nx >= 6 ? "+" : "") : "", "guardian");
+    $("#tasks").replaceChildren(...(od + td + nx ? [od ? sec("Overdue", cap(od, 8), true) : null, sec("Today", cap(td, 8)), sec("Up next", cap(nx, 6)),
+      empty("Sign in to see the times.")].filter(Boolean) : [quiet("guardian", "Nothing due today.")]));
+    head("acad", due ? cap(due, 5) : "", "academic");
+    if (due) $("#acad").replaceChildren(empty(`${cap(due, 5)} due in the next ${HOME_ACAD_DAYS} days.`));
   }
 
   // ---- controls + live updates
@@ -423,8 +519,10 @@
   let replay0 = null;
   // the day on the dial
   const dayLabel = () => (!L || !T || L.day === T.day ? "Replay today" : `Replay ${fmtDay(L.day)}`);
+  // the long words on a wide screen, the short ones on a phone, where all five controls share one line (index.html, .lg / .sm)
+  const rpText = (id, lg, sm) => $(id).replaceChildren("▶ ", h("span", { class: "lg" }, lg), h("span", { class: "sm" }, sm));
   function startReplay(mode) {
-    if (!T) return;
+    if (!T || bare()) return;
     const sel = L && L.day !== T.day ? { day: L.day, events: L.events } : { day: T.day, events: T.events };
     const days = mode === "day" || !weekData.length ? [sel] : weekData;
     replay0 = sel.day;                        // Stop brings the dial back to this day
@@ -440,11 +538,11 @@
     replay = null;
     document.body.classList.remove("replaying");
     $("#rp-day").setAttribute("aria-pressed", "false");
-    $("#rp-week").setAttribute("aria-pressed", "false"); $("#rp-week").textContent = "▶ Week"; $("#rp-week").setAttribute("aria-label", "Replay week");
+    $("#rp-week").setAttribute("aria-pressed", "false"); rpText("#rp-week", "Replay week", "7 days"); $("#rp-week").setAttribute("aria-label", "Replay week");
     $("#bubble").classList.remove("show");
     const back = replay0 || (T && T.day);
     replay0 = null;
-    $("#rp-day").textContent = "▶ Day";
+    rpText("#rp-day", "Replay day", "Replay");
     if (restore && back) loadDial(back);
     else $("#rp-day").setAttribute("aria-label", dayLabel());
   }
@@ -454,9 +552,10 @@
     const start = RP_START, end = d.day === T.day ? Math.max(RP_START + 1, mins(T.now)) : RP_END;
     const m = Math.min(1439, start + frac * Math.max(1, end - start));
     const iso = `${d.day}T${pad(m / 60)}:${pad(m % 60)}:00+05:30`;
-    const evs = d.events.filter((e) => e.ts <= iso);
+    const evs = d.events.filter((e) => e.untimed || e.ts <= iso);
     dialObj.update({ events: evs, agents: T.agents, day: d.day, now: iso, onPick: pick });
     $("#day").textContent = `${d.day === T.day ? "Today" : fmtDay(d.day)} · ${iso.slice(11, 16)}`;
+    dayHead(d.day === T.day, d.day);
     $("#rpbar").style.width = ((r.i + frac) / r.days.length) * 100 + "%";
     if (evs.length !== r.lastCount) {
       r.lastCount = evs.length;
@@ -526,7 +625,10 @@
   (async () => {
     loadOverview(); loadSiteHealth();
     try { await loadToday(); await loadDial(T.day); loadWeek(); }
-    catch (_) { $("#now-text").replaceChildren("Can't reach the agents right now."); }
+    catch (_) {
+      $("#now-text").replaceChildren(T ? "Can't load the dial right now." : "Can't load today's alerts right now.");
+      if (!dialObj) { $("#day").textContent = "Today"; $("#keys").replaceChildren("Can't load the dial right now."); }
+    }
     live();
     poll(() => { loadOverview(); refreshToday(); }, CLOUD ? 30000 : 15000);
     poll(loadSiteHealth, CLOUD ? 5 * 60000 : 60000);

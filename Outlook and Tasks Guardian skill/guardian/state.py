@@ -42,14 +42,14 @@ def _browser_conn(s: dict, now: datetime) -> dict:
     tail = f" · {last}" if last else ""
     c = {"id": "outlook", "name": "Outlook mail", "via": "browser", "last_read": s.get("last_read")}
     if s.get("result") == "signed_out":
-        return dict(c, status="needs_auth", detail="Signed out of Outlook in Brave: mail not checked" + tail)
+        return dict(c, status="needs_auth", detail="Signed out of Outlook in your browser: mail not checked" + tail)
     if not s.get("online") or (s.get("result") == "no_answer" and not s.get("reading")):
         return dict(c, status="waiting", detail="Waiting for the Portal Bridge" + tail)
     if s.get("result") == "error":
         return dict(c, status="error", detail=f"Last read failed: {s.get('detail') or 'unknown'}"[:140] + tail)
     if s.get("reading"):
-        return dict(c, status="ok", detail="Reading Outlook in your Brave now" + tail)
-    return dict(c, status="ok", detail="Read through your Brave (Portal Bridge) every 30 min"
+        return dict(c, status="ok", detail="Reading Outlook in your browser now" + tail)
+    return dict(c, status="ok", detail="Read through your browser (Portal Bridge) every 30 min"
                 + (tail or " · first read at the next half hour"))
 
 

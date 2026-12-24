@@ -15,12 +15,12 @@
   <header class="top">
     <div class="ttl">
       <h1>Equity Intelligence</h1>
-      <p class="sum" id="sum">Loading prices and news…</p>
+      <p class="sum" id="sum">One word for each stock and fund I follow, and the reasons. Decision support, not advice.</p>
     </div>
     <div class="links right">
       <button type="button" class="addbtn" id="addbtn" hidden aria-expanded="false" title="Add a stock you own (A)">+ Add stock</button>
-      <button type="button" class="lk" id="dialbtn" aria-expanded="false" aria-controls="day">Today's dial</button>
-      <a href="/classic.html" class="lk">Classic view</a>
+      <button type="button" class="lk mineonly" id="dialbtn" aria-expanded="false" aria-controls="day">Today's dial</button>
+      <a href="/classic.html" class="lk mineonly">Classic view</a>
     </div>
   </header>
 
@@ -30,9 +30,11 @@
 
   <section class="box eqaddbox" id="addbox" hidden aria-label="Add a stock"></section>
 
+  <section class="box eqchance" id="chance" hidden aria-label="Rare chance"></section>
+
   <main class="pane">
     <div class="lcol">
-      <section class="box" aria-labelledby="h-hold"><h2 class="boxh" id="h-hold">Holdings <span id="n-hold"></span></h2>
+      <section class="box" aria-labelledby="h-hold"><h2 class="boxh" id="h-hold">Stocks I follow <span id="n-hold"></span></h2>
         <p class="eqlegend" id="legend"></p>
         <div class="list" id="list"></div></section>
       <details class="box eqremoved" id="removedbox" hidden></details>
@@ -45,8 +47,8 @@
     <section class="detail box" id="detail" aria-live="polite"></section>
   </main>
 
-  <p class="keys" id="keys">
-    <span><kbd>J</kbd><kbd>K</kbd> move</span><span class="own"><kbd>R</kbd> review my position</span>
+  <p class="keys mineonly" id="keys">
+    <span><kbd>J</kbd><kbd>K</kbd> move</span><span class="own"><kbd>R</kbd> review a stock</span>
     <span class="own"><kbd>M</kbd> mute news</span><span class="own"><kbd>N</kbd> note</span><span class="own"><kbd>A</kbd> add a stock</span><span><kbd>1</kbd>–<kbd>4</kbd> jump to a section</span>
   </p>
 </div>

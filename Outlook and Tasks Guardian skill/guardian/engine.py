@@ -12,6 +12,7 @@ import threading
 from datetime import datetime, timedelta
 
 from . import SHARED, hub, notify, planner
+from .gtasks import refused, same_words
 from .owamail import public_title, sender_org
 from .store import Store, conv_of
 
@@ -163,6 +164,12 @@ class Guardian:
         mirrors = {t["gtask_id"]: t for t in self.store.tasks("gtask_id IS NOT NULL")}
         # a "Not done" from the page that Google hasn't taken yet: its old "completed" must not close the task again
         reopening = {x["gid"] for x in (self.store.get("gtasks_outbox", []) or []) if x.get("op") == "reopen"}
+        box = self.store.get("gtasks_outbox", []) or []
+        closing = {x["gid"] for x in box if x.get("op") == "complete"}
+        editing = {x["gid"] for x in box if x.get("op") in ("edit", "set_due")}   # his newer words wait for Google
+        adding = [x.get("args") or {} for x in box if x.get("op") == "add"]
+        if full_due and since:
+            self._follow_moves(items, now)
         for g in items:
             pos = {k: g[k] or None for k in ("position", "parent") if k in g}
             if g["id"] in mirrors:                    # a task we mirrored from Outlook
@@ -171,6 +178,8 @@ class Guardian:
                     self.store.update_task(m["id"], now, **pos)
                 if (g["done"] or g["deleted"]) and m["status"] != "done" and g["id"] not in reopening:
                     self._finish(m, now, "Done in Google Tasks")
+                elif not g["done"] and m["status"] == "done" and g["id"] not in closing:
+                    self._reopened(m, g, now)
                 continue
             if g["deleted"]:
                 row = self.store.tasks("source='gtasks' AND source_id=?", (g["id"],))
@@ -179,18 +188,83 @@ class Guardian:
                 continue
             fields = dict(list_id=g["list_id"], title=g["title"], notes=g["notes"], due=g["due"], link=g["link"], **pos)
             prev = self.store.tasks("source='gtasks' AND source_id=?", (g["id"],))
-            if prev and prev[0]["due"] and len(prev[0]["due"]) > 10 and g["due"] == prev[0]["due"][:10]:
+            if not prev and any(same_words(g["title"], g["notes"], a.get("title"), a.get("notes")) for a in adding):
+                continue                              # maybe an add whose answer was lost: flush_gtasks_outbox decides
+            if prev and g["id"] in editing:
+                fields = dict(list_id=g["list_id"], link=g["link"], **pos)
+            elif prev and prev[0]["due"] and len(prev[0]["due"]) > 10 and g["due"] == prev[0]["due"][:10]:
                 fields["due"] = prev[0]["due"]        # Google keeps dates only; keep the time a mail gave
             row, created = self.store.upsert_task(now, "gtasks", g["id"], **fields)
-            if g["done"] and row["status"] != "done" and g["id"] not in reopening:
+            if prev and "due" in fields:
+                self.follow_due(prev[0], fields["due"])
+            if not g["done"] and row["status"] == "done" and g["id"] not in closing:
+                self._reopened(row, g, now)
+            elif g["done"] and row["status"] != "done" and g["id"] not in reopening:
                 # an old finished task first seen by the hourly full read: stored as done, no "done" line today
                 self._finish(row, now, "Done in Google Tasks", quiet=created and full_due and bool(since))
             elif created and not g["done"]:
                 self.store.log(now, "task", f"New from Google Tasks ({g['list']}): {g['title']}")
                 self._ev(now, "task", g["title"], f"Picked up from Google Tasks ({g['list']})", ref=f"task:{row['id']}")
         self.store.put("gtasks_since", now.isoformat(timespec="seconds"))
+        if full_due and since:
+            self._close_deleted({g["id"] for g in items}, now)
         if full_due or not since:
             self.store.put("gtasks_full_at", now.isoformat(timespec="seconds"))
+
+    def _reopened(self, t: dict, g: dict, now):
+        """He un-ticked it in Google Tasks after it was done here: open again (until 2026-12-22 it stayed done)."""
+        if not _later(g.get("updated"), t["done_at"]):
+            return
+        self.store.update_task(t["id"], now, status="open", done_at=None)
+        self.store.log(now, "reopen", f"Not done after all in Google Tasks: {t['title'][:60]}")
+        self._ev(now, "replan", t["title"], "Marked not done in Google Tasks", ref=f"task:{t['id']}", agent=t["agent"] or "guardian")
+
+    def _missing(self, have: set[str]) -> list[dict]:
+        """Open tasks that live in a watched Google list but weren't in a full read of those lists."""
+        watched = set(getattr(self.gtasks, "list_order", None) or [])
+        if not watched:
+            return []
+        if not self.cfg["google"]["lists"]:           # every list is watched: a list that vanished took its tasks along
+            watched |= {t["list_id"] for t in self.store.tasks("status!='done' AND list_id IS NOT NULL")}
+        return [t for t in self.store.tasks("status!='done' AND (source='gtasks' OR gtask_id IS NOT NULL)")
+                if self._gref(t)[1] not in have and (t["list_id"] or "@default") in watched]
+
+    def _follow_moves(self, items: list[dict], now):
+        """A task that got a new id when it changed list keeps its row here (priority, time, reminder, booking)
+        instead of being closed and picked up again as a new one (2026-12-22)."""
+        fresh = [g for g in items if not g["done"] and not g["deleted"]
+                 and not self.store.tasks("source_id=? OR gtask_id=?", (g["id"], g["id"]))]
+        for t in self._missing({g["id"] for g in items}) if fresh else ():
+            hit = [g for g in fresh if g["list_id"] != t["list_id"]
+                   and same_words(g["title"], g["notes"] if t["source"] == "gtasks" else "", t["title"],
+                                  t["notes"] if t["source"] == "gtasks" else "")]
+            if len(hit) != 1 or not self.gtasks.gone(*self._gref(t)):
+                continue
+            fresh.remove(hit[0])
+            self.store.update_task(t["id"], now, list_id=hit[0]["list_id"],
+                                   **{"source_id" if t["source"] == "gtasks" else "gtask_id": hit[0]["id"]})
+
+    def _close_deleted(self, have: set[str], now):
+        """Tasks he deleted in Google Tasks are closed here too. Google leaves them out of its lists, so until
+        2026-12-22 they stayed open here for good. Each one is looked up by its id first; no answer closes nothing."""
+        if not hasattr(self.gtasks, "gone"):
+            return
+        for t in self._missing(have):
+            if self.gtasks.gone(*self._gref(t)):
+                self._finish(t, now, "Deleted in Google Tasks", quiet=True)
+
+    def follow_due(self, t: dict, due: str | None):
+        """A reminder he asked for on a task's own date moves when that date moves (one he snoozed to another time
+        stays)."""
+        req = self.store.get("requested_reminders", {}) or {}
+        tid = str(t["id"])
+        if tid not in req or req[tid] != t["due"] or req[tid] == due:
+            return
+        if due:
+            req[tid] = due
+        else:
+            req.pop(tid)
+        self.store.put("requested_reminders", req)
 
     def mail_src(self):
         """Graph when linked; until college IT approves it, Outlook read through his
@@ -205,7 +279,8 @@ class Guardian:
             return
         since = self.store.get("mail_since")
         since = datetime.fromisoformat(since) if since else now - timedelta(hours=self.cfg["outlook"]["first_sync_hours"])
-        msgs = sorted(src.new_mail(since - timedelta(minutes=2)), key=lambda m: m["received"])
+        msgs = sorted(({k: _whole(v) for k, v in m.items()} for m in src.new_mail(since - timedelta(minutes=2))),
+                      key=lambda m: m["received"])
         if not hasattr(src, "read_done"):             # Graph: the call itself is the read
             self._flow("mail_read")
         newest = since
@@ -420,14 +495,19 @@ class Guardian:
             self._notify(now, key, n, force=soon)
 
     def _mirror(self, row, now):
-        if not (self.cfg["google"]["mirror_mail_tasks"] and self._on(self.gtasks)):
+        if not self.cfg["google"]["mirror_mail_tasks"] or self.gtasks is None:
+            return
+        if not self._on(self.gtasks):
+            if self.store.get("gtasks_ok_at"):        # it worked before: only offline or signed out for now
+                self.queue_add(row, now, None, None, "Google Tasks isn't signed in")
             return
         try:
-            lid, gid = self.gtasks.add(row["title"], notes=f"{row.get('why') or ''}\n{row.get('link') or ''}".strip(),
-                                       due=row.get("due"), list_id=self._agent_list())
+            lid, gid = self.gtasks.add(row["title"], notes=_mirror_notes(row), due=row.get("due"), list_id=self._agent_list())
             self.store.update_task(row["id"], now, gtask_id=gid, list_id=lid)
-        except Exception as e:
-            self.errors.setdefault("google", f"mirror: {e}"[:200])
+        except Exception as e:  # noqa: BLE001
+            # until 2026-12-22 it was tried once: a mail task made while Google was away never reached Google Tasks,
+            # or stood here twice when only Google's answer was lost
+            self.queue_add(row, now, None, None, str(e))
 
     def sync_flagged(self, now):
         if not self._on(self.outlook):                # Graph only (the browser list has no flag dates)
@@ -603,6 +683,8 @@ class Guardian:
         d = note_date(text, now)
         if d and t["status"] != "done" and (t["due"] or "")[:10] != d:
             self.store.update_task(t["id"], now, due=d)
+            self.follow_due(t, d)
+            self.gtask_change(t, "set_due", now, due=d)   # else the hourly full read puts Google's old date back
             self.store.log(now, "due", f"Due {d} (your note): {t['title'][:60]}")
             self._ev(now, "replan", t["title"], f"Due {d} from your note", ref=f"task:{t['id']}",
                      agent=t["agent"] or "guardian")
@@ -674,6 +756,49 @@ class Guardian:
             log.warning("Google Tasks %s failed for %s, queued: %s", op, t.get("id"), e)
             return False
 
+    def queue_add(self, t: dict, now, lid: str | None, parent: str | None, why: str):
+        """A new task Google hasn't confirmed: kept in the outbox and sent (or found) by flush_gtasks_outbox. The row
+        here is already real. gid = "new:<row id>" until Google gives it one."""
+        mail = t["source"] == "outlook"
+        box = [x for x in (self.store.get("gtasks_outbox", []) or []) if x["gid"] != f"new:{t['id']}"]
+        box.append({"op": "add", "lid": lid, "gid": f"new:{t['id']}", "task": t["id"], "title": (t.get("title") or "")[:80],
+                    "args": {"title": t["title"], "notes": _mirror_notes(t) if mail else (t.get("notes") or ""),
+                             "due": t.get("due"), "parent": parent, "mail": mail},
+                    "at": now.isoformat(timespec="seconds"), "tries": 1, "error": why[:200]})
+        self.store.put("gtasks_outbox", box)
+        self.errors.setdefault("google", f"queued add: {why}"[:200])
+        log.warning("Google Tasks add failed for %s, queued: %s", t["id"], why[:200])
+
+    def _add_now(self, x: dict, now):
+        """Send one queued add. First look whether the earlier try arrived after all (only its answer was lost), so the
+        task is never made twice; then bring it up to date with what he changed here meanwhile."""
+        t, a = self.store.task(x["task"]), x["args"]
+        if not t:
+            return
+        if not self._on(self.gtasks):
+            raise RuntimeError("Google Tasks isn't signed in")
+        lid = self._agent_list() if a.get("mail") else x["lid"]
+        since = datetime.fromisoformat(x["at"]) - timedelta(minutes=10)      # room for a PC clock that runs ahead
+        found = [i for i in self.gtasks.find_new(lid, a["title"], a["notes"], since)
+                 if not self.store.tasks("source_id=? OR gtask_id=?", (i, i))]
+        words = {"title": t["title"], "notes": a["notes"] if a.get("mail") else (t["notes"] or ""), "due": t["due"]}
+        if found:
+            gid, lid = found[0], lid or "@default"
+        elif t["status"] == "done":
+            return                                    # finished here before Google ever had it
+        else:
+            kw = {"parent": a["parent"]} if a.get("parent") else {}
+            lid, gid = self.gtasks.add(words["title"], notes=words["notes"], due=words["due"], list_id=lid, **kw)
+        own = {"gtask_id": gid} if a.get("mail") else {"source": "gtasks", "source_id": gid, "link": "https://tasks.google.com/"}
+        self.store.update_task(t["id"], now, list_id=lid, **own)
+        t = self.store.task(t["id"])
+        ch = {k: v for k, v in words.items() if (v or "")[:10 if k == "due" else None] !=
+              (a.get(k) or "")[:10 if k == "due" else None]} if found else {}
+        if ch:
+            self.gtask_change(t, "edit", now, **ch)
+        if t["status"] == "done":
+            self.gtask_change(t, "complete", now)
+
     def _agent_list(self):
         """The "From my agents" list id (None = his default list, only when Google can't make the list)."""
         try:
@@ -711,17 +836,36 @@ class Guardian:
         box = list(self.store.get("gtasks_outbox", []) or [])
         if not box:
             return
-        left = []
+        done, retry = [], {}
         for x in box:
+            key = (x["op"], x["gid"])
             try:
-                self._gdo(x["op"], x["lid"], x["gid"], x.get("args") or {})
+                if x["op"] == "add":
+                    self._add_now(x, now)
+                else:
+                    t = self.store.task(x.get("task")) or {}
+                    lid, gid = self._gref(t) or (x["lid"], x["gid"])          # it may have changed list since
+                    self._gdo(x["op"], lid, gid, x.get("args") or {})
+                done.append(key)
                 self.store.log(now, "google", f"Google Tasks caught up: {x['op']} {x.get('title', '')[:60]}")
                 log.info("Google Tasks outbox: %s done for %s", x["op"], x.get("task"))
             except Exception as e:  # noqa: BLE001
                 x["tries"] = int(x.get("tries") or 0) + 1
                 x["error"] = str(e)[:200]
-                left.append(x)
-        self.store.put("gtasks_outbox", left)
+                if refused(e):                        # Google has no such task (deleted, or moved to another list)
+                    if x["op"] == "add" and hasattr(self.gtasks, "_agent_lid"):
+                        self.gtasks._agent_lid = None          # the agents' list itself may be gone: look again
+                    if x["tries"] <= 3:
+                        self.store.put("gtasks_full_at", None)       # read every task again: finds its new place
+                    else:                             # kept for ever it hid every later "not syncing" alarm
+                        log.warning("Google Tasks %s given up for %s: %s", x["op"], x.get("task"), x["error"])
+                        self.store.log(now, "google", f"Google Tasks has no such task any more: {x.get('title', '')[:60]}")
+                        done.append(key)
+                        continue
+                retry[key] = x
+        # read again: _add_now can queue an edit of the task it just sent
+        self.store.put("gtasks_outbox", [retry.get((x["op"], x["gid"]), x) for x in
+                                         (self.store.get("gtasks_outbox", []) or []) if (x["op"], x["gid"]) not in done])
 
     GTASKS_ALARM_MIN = 30
     GTASKS_ASLEEP_MIN = 10                            # a gap this long between checks = the PC was asleep or off
@@ -1013,10 +1157,12 @@ class Guardian:
         except ValueError:
             last = None
         off = last if last and now - last > timedelta(minutes=5) else None
-        for t in self.store.tasks("status!='done' AND due IS NOT NULL AND due != ''"):   # reminders
+        for t in self.store.tasks("status!='done'"):   # reminders
             if only_req and str(t["id"]) not in req:
                 continue                              # he didn't ask to be reminded about this one
-            due = req.get(str(t["id"])) or t["due"]
+            due = req.get(str(t["id"])) or t["due"]    # a snoozed mail task has no due date, only the time he chose
+            if not due:
+                continue
             try:
                 if len(due) > 10:
                     d = datetime.fromisoformat(due)
@@ -1032,11 +1178,14 @@ class Guardian:
                     "actions": ["Done", "Snooze 15m"], "task_id": t["id"], "link": t.get("link") or "",
                     "due_at": d.isoformat()}, force=True)
                 continue
-            if timedelta(0) <= d - now <= lead:
+            snoozed = (t.get("snoozed_until") or "")[:16] == due[:16] and len(due) > 10
+            early, late = (timedelta(0), timedelta(minutes=5)) if snoozed else (lead, timedelta(0))
+            if -late <= d - now <= early:             # a snooze comes back when it ends, not before
                 self._notify(now, f"due:{t['id']}:{due}", {
                     "tag": f"Due · {d:%H:%M}", "title": t["title"], "body": t.get("why") or "Reminder you set",
                     "actions": ["Done", "Snooze 15m"], "task_id": t["id"], "link": t.get("link") or "",
-                    "agent": t["agent"] or "guardian", "urgent": True})
+                    "agent": t["agent"] or "guardian", "urgent": True},
+                    force=str(t["id"]) in req)        # a time he chose himself: quiet hours used to swallow it
         for d in ("morning", "evening"):
             h, m = map(int, self.cfg["notify"][f"{d}_digest"].split(":"))
             at = now.replace(hour=h, minute=m, second=0, microsecond=0)
@@ -1093,7 +1242,7 @@ class Guardian:
             self._ev(now, "done", t["title"], why, ref=f"task:{t['id']}", agent=t["agent"] or "guardian")
 
     def act(self, tid, verb, minutes=None) -> bool:
-        """minutes: snooze length (phone "Snooze 1 h" sends 60). A snooze with minutes also asks
+        """minutes: snooze length (phone "Snooze 1 h" sends 60; none = 15, the pop-up). A snooze also asks
         for the reminder again when it ends (he tapped Snooze, so he wants it back)."""
         with self.lock:
             now = self.now_fn()
@@ -1109,7 +1258,7 @@ class Guardian:
                 self.store.update_task(tid, now, snoozed_until=after.isoformat(timespec="seconds"),
                                        slot_start=None, slot_end=None)
                 said = (f"Snoozed {mins // 60} h" if mins % 60 == 0 else f"Snoozed {mins} min")
-                if verb == "snooze" and minutes:
+                if verb == "snooze":                  # the pop-up's "Snooze 15m" sends no length: it never came back
                     req = self.store.get("requested_reminders", {}) or {}
                     req[str(tid)] = after.isoformat(timespec="minutes")
                     self.store.put("requested_reminders", req)
@@ -1121,6 +1270,24 @@ class Guardian:
                 self.store.log(now, "start", f"Started: {t['title'][:60]}")
             self.version += 1
             return True
+
+
+def _whole(v):
+    """Text safe to store and send: half an emoji (Outlook cuts a preview in the middle of one) can't be written as
+    UTF-8, and one such mail stopped that read and every later one."""
+    return v.encode("utf-16", "surrogatepass").decode("utf-16", "replace") if isinstance(v, str) else v
+
+
+def _later(a, b) -> bool:
+    """Is Google's time `a` after our time `b`? False when either is missing or unreadable."""
+    try:
+        return datetime.fromisoformat(str(a).replace("Z", "+00:00")) > datetime.fromisoformat(str(b))
+    except (TypeError, ValueError):
+        return False
+
+
+def _mirror_notes(t: dict) -> str:
+    return f"{t.get('why') or ''}\n{t.get('link') or ''}".strip()
 
 
 def _short(mid: str) -> str:

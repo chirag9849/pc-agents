@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import _sandbox  # noqa: E402,E702  no real data, network or key
 from equity import core  # noqa: E402
 FIX = Path(__file__).resolve().parent / "fixtures"     # made-up settings, never the owner's config.json
 core.CONFIG = FIX / "config.json"
@@ -62,6 +63,45 @@ class Feeds(unittest.TestCase):
         self.assertTrue(core.mentions(ntpc, "NTPC Q2 profit rises 8% on higher power generation"))
         self.assertFalse(core.mentions(ntpc, "RRB NTPC UG CBTST Admit Card 2026 Out, Download Hall Ticket"))
         self.assertFalse(core.mentions(ntpc, "Nvidia stock skyrockets 30% after Jensen Huang becomes CEO again"))
+
+    WRONG = [("M&M", "M&M Beef and Steak Opens Storefront in Omaha"),              # his page, 22 Dec 2026
+             ("M&M", "2026 Generation Next winner Gregory Krikorian (M&M Food Market)"),
+             ("VBL", 'VBL (@vblgoldfix): "Gold and Silver: Coiled for a Christmas Breakout"'),
+             ("NTPC", "RRB Chandigarh NTPC (G) Result 2026 Released")]
+    TRUE = [("M&M", "Mahindra & Mahindra rises Monday, outperforms competitors"),
+            ("M&M", "Mahindra & Mahindra receives Rs 1349.95 crore LNTP from Ministry of Defence for Navy IADS project"),
+            ("M&M", "M&M to hike SUV prices from January"),
+            ("ITC", "ITC Poised to Benefit from Thailand\u2019s Pet Food Export Boom as Maybank Lifts Target Price"),
+            ("ITC", "Cigarette Sold Above MRP: Aligarh Consumer Commission Holds ITC Liable For Retailer's Unfair Trade..."),
+            ("ITC", "Godfrey, VST Industries, ITC \u2014 Tobacco Stocks Tumble On Fear Of Possible GST Hike On Cigarettes"),
+            ("HDFCBANK", "HDFC Bank Names Former World Bank CFO Anshula Kant, Two Others As Directors"),
+            ("HDFCBANK", "HDFC Bank Reviews Senior Management, Branch Network And Work Culture"),
+            ("NTPC", "Ge Power wins Rs 32.75 crore order from NTPC and Hindustan Zinc"),
+            ("NTPC", "NTPC cuts SOx emissions 22%, boosts renewable energy use in FY26"),
+            ("VBL", "Dairibord-Varun Beverages deal collapses"),
+            ("VBL", "PNB Housing, Varun Beverages Set For Market Debut"),
+            ("MAPLELEAF", "Maple Leaf Hotels receives tax demand order of Rs. 28,93,350"),
+            ("MAPLELEAF", "Maple Leaf Signs McLeodganj and Madurai Hotels")]
+
+    def test_other_companies_and_no_real_story_lost(self):
+        st = {**STOCK, "MAPLELEAF": {**STOCK["MAPLELEAF"], "aliases": ["Maple Leaf"]}}
+        for sym, title in self.WRONG:
+            self.assertFalse(core.mentions(st[sym], title), title)
+        for sym, title in self.TRUE:
+            self.assertTrue(core.mentions(st[sym], title), title)
+        self.assertFalse(core.mentions(st["MAPLELEAF"], "How to prune a maple leaf tree in winter"))
+
+    def test_stored_wrong_rows_are_hidden(self):
+        row = lambda i, t: {"id": i, "title": t, "source": "x", "url": "", "at": "2026-12-22T07:00:00+05:30"}  # noqa: E731
+        stocks = [{"symbol": "M&M", "news": [row("a", self.WRONG[0][1]), row("b", self.TRUE[0][1])]}]
+        us = [{"symbol": "META", "news": [row("c", "Zuckerberg opens a school")]}]
+        state = {"markets": {"india": {"stocks": stocks}, "us": {"stocks": us}}}
+        with mock.patch.object(core, "cfg", return_value={**CFG, "markets": REAL["markets"]}), \
+                mock.patch.object(core, "load", side_effect=lambda p, d: state if p == core.STATE else d):
+            m = core.public_state()["markets"]
+        ids = lambda k, sym: [n["id"] for s in m[k]["stocks"] if s["symbol"] == sym for n in s["news"]]  # noqa: E731
+        self.assertEqual(ids("india", "M&M"), ["b"])
+        self.assertEqual(ids("us", "META"), ["c"])               # the US has no name-in-title rule
 
     def test_stock_feed_queries_filters_and_dedupes(self):
         calls = []
@@ -229,7 +269,7 @@ class Pings(Base):
             its, vs = per_market.get(key, ([], {}))
             return {"name": key, "currency": mk.get("currency"), "stocks": [], "benchmark": {"last": 1}, "_items": its,
                     "_verdicts": vs, "_judged_now": True, "highlights": {"at": NOW.isoformat()}, "open": True}
-        conf = dict(CFG, markets={"us": {"name": "US", "currency": "USD", "tz": "America/New_York", "report": "18:30",
+        conf = dict(CFG, assets={"enabled": False}, markets={"us": {"name": "US", "currency": "USD", "tz": "America/New_York", "report": "18:30",
                                          "rss": "", "stocks": [{"symbol": "MSFT", "name": "Microsoft"}]},
                                   "india": dict(IND, report="18:30")})
         with mock.patch.object(core, "cfg", return_value=conf), mock.patch.object(core, "market_snapshot", side_effect=snap):

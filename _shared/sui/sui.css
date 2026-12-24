@@ -157,7 +157,7 @@ body {
 }
 .sui-chip.blue { border-color: var(--sui-blue); color: var(--sui-blue-hi); }
 .sui-chip.solid { background: var(--sui-blue); border-color: var(--sui-blue); color: #fff; }
-.sui-chip.warn { border-color: var(--sui-warn); color: var(--sui-warn); }
+.sui-chip.warn { border-color: var(--sui-warn); color: var(--sui-orange-text); }
 
 /* ---- buttons ------------------------------------------------------------------------ */
 
@@ -234,6 +234,11 @@ canvas.sui-blocks { display: block; width: 100%; height: 100%; }
 .sui-dial .ping.open { filter: drop-shadow(0 0 2.4px var(--sui-glow)); }
 .sui-dial .halo { fill: none; stroke-width: 1; opacity: .7; animation: sui-halo 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes sui-halo { from { opacity: .8; transform: scale(.7); } to { opacity: 0; transform: scale(1.5); } }
+/* a small dial (a phone): dial.js sets --fs to 12.5 screen px, splits the centre's counts into lines and leaves the ring
+   names to the coloured key under it */
+.sui-dial.small .hour, .sui-dial.small .lab, .sui-dial.small .lab2, .sui-dial.small .lab3 { font-size: calc(var(--fs) * 1px); }
+.sui-dial.small .lab { letter-spacing: .04em; }
+.sui-dial.small .rlabel { display: none; }
 .sui-dial .lab3 { font: 5.2px var(--sui-mono, monospace); fill: var(--sui-mute); text-anchor: middle; }
 @media (prefers-reduced-motion: reduce) { .sui-dial .halo { animation: none; } }
 .sui-dial .ping.k-alert { fill: var(--sui-warn); }
@@ -284,7 +289,7 @@ canvas.sui-blocks { display: block; width: 100%; height: 100%; }
 .sui-sys .hs.paused { color: var(--sui-dim); }
 .sui-sys .hs.paused i { background: var(--sui-mute); }
 .sui-sys .dim { color: var(--sui-dim); }
-.sui-sys .warn { color: var(--sui-warn); }
+.sui-sys .warn { color: var(--sui-orange-text); }
 
 /* ---- Locked values + sign in (site login, a design rule, 2026-11-21) -----------------------------
    A hidden value is drawn blurred (SUI.text / owner.js): a visitor sees that something is there,
@@ -309,7 +314,7 @@ svg .sui-locked-svg { filter: blur(3px); }
 .sui-signin .who::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #3ad07a; }
 .sui-signin .sui-btn { white-space: nowrap; }
 .sui-signin-fixed { position: fixed; top: 10px; right: 12px; z-index: 30; }
-.sui-hidden-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 0; padding: 7px 12px;
+.sui-hidden-note { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0 16px; padding: 7px 12px;
   border: 1px solid var(--sui-line); border-left: 3px solid var(--sui-blue); border-radius: var(--sui-radius);
   background: var(--sui-panel); color: var(--sui-dim); font-size: 13px; line-height: 1.35; }
 .sui-hidden-note svg { flex: none; }
@@ -326,7 +331,7 @@ dialog.sui-login::backdrop { background: var(--sui-scrim); }
 .sui-login input { font: 15px var(--sui-font-reg); color: var(--sui-text); background: var(--sui-bg); border: 1px solid var(--sui-line);
   border-radius: 2px; padding: 9px 10px; width: 100%; }
 .sui-login input:focus { outline: none; border-color: var(--sui-blue); }
-.sui-login .err { min-height: 18px; font-size: 13px; color: var(--sui-warn); }
+.sui-login .err { min-height: 18px; font-size: 13px; color: var(--sui-orange-text); }
 .sui-login .sui-btn.primary { padding: 9px 10px; }
 .sui-login .sui-btn[disabled] { opacity: .6; cursor: wait; }
 
@@ -358,7 +363,7 @@ html.sui-owner .sui-actrow.sui-actpad, html.sui-local .sui-actrow.sui-actpad { p
 .sui-acted-done, .sui-acted-dim { opacity: .5; transition: opacity .2s; }
 .sui-acted-dim { filter: grayscale(1); }
 .sui-off { opacity: .5; filter: grayscale(1); }      /* the state says so (not interested, muted) */
-.sui-statetag { display: none; font: 10.5px var(--sui-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--sui-warn);
+.sui-statetag { display: none; font: 10.5px var(--sui-mono); letter-spacing: .04em; text-transform: uppercase; color: var(--sui-orange-text);
   border: 1px solid rgba(255, 112, 80, .4); border-radius: 2px; padding: 0 6px; }
 html.sui-owner .sui-statetag, html.sui-local .sui-statetag { display: inline-block; }
 .sui-owneronly { display: none; }                      /* owner-only bits: the Hidden list, "tap Book time" hints */
@@ -449,7 +454,9 @@ html[data-theme="light"] {
   color-scheme: light;
 }
 html[data-theme="light"] .sui-grain::after { display: none; }
-html[data-theme="light"] .sui-dial .rlabel { stroke: var(--sui-black); }
+/* ring names are text: a darker tint of the agent's colour (4.5:1 on the face); the rings and dots keep the pure colour */
+html[data-theme="light"] .sui-dial .rlabel { stroke: var(--sui-black); opacity: 1; }
+html[data-theme="light"] .sui-dial .rlabel:not(.news) { fill: color-mix(in srgb, var(--rc, var(--sui-blue)) 52%, var(--sui-white)); }
 html[data-theme="light"] .sui-dial .ping.open { filter: drop-shadow(0 0 2.4px var(--sui-glow)); }
 html[data-theme="light"] .sui-locked { color: inherit; }
 /* Dark ink on a light page reads thinner than light ink on a dark one, so light mode thickens every glyph a little: a
@@ -494,6 +501,8 @@ h1.sui-mark-h { margin: 0; font: inherit; flex: none; }
 @media (max-width: 560px) {
   .top > .sui-mark, .ap-top > .sui-mark { flex-basis: 100%; border-right: 0; padding-right: 0; margin: 0 0 4px; }
   .sui-mark-main { font-size: 19px; }
+  .sui-mark-by, .sui-mark-h .sui-mark-by { font-size: 12px; letter-spacing: .12em; }
+  .sui-btn { font-size: 12px; }
   .sui-mark-h .sui-mark-main { font-size: 24px; }
   .sui-mark-h .sui-mark-glyph { width: 32px; height: 16px; }
   .top:has(> h1.sui-mark-h) { margin-bottom: 20px; }

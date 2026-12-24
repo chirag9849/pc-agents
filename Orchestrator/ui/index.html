@@ -18,10 +18,12 @@
   .intro h1 { margin: 0; font-weight: 300; font-size: 38px; letter-spacing: -.01em; }
   .intro p { margin: 8px 0 0; color: var(--sui-dim); font-size: 16px; max-width: 620px; }
   h2 { font: 600 12px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--sui-dim); margin: 34px 0 12px; display: flex; align-items: center; gap: 10px; }
+  .rp .sm { display: none; }
   h2 .nav { margin-left: auto; display: flex; gap: 8px; align-items: center; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  body.bare h2 .nav { display: none; }      /* a visitor: no day, no replay (22 Dec 2026) */
 
   /* Right now */
-  .now { display: flex; align-items: center; gap: 14px; padding: 15px 18px; margin: -8px 0 6px; border-left: 3px solid #ff3b3b; }
+  .now { display: flex; align-items: center; gap: 14px; padding: 15px 18px; margin: 0 0 6px; border-left: 3px solid #ff3b3b; }
   .now .lab { font: 600 11px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--sui-red-text); white-space: nowrap; }
   .now .txt { font-size: 15.5px; line-height: 1.4; }
   .now .txt .ago { color: var(--sui-dim); font-size: 13px; margin-left: 6px; }
@@ -45,6 +47,9 @@
   /* Today: dial + two columns of boxes (2026-11-22: tasks | mail, classes, stocks); the dial sets the row height */
   .today { display: grid; grid-template-columns: minmax(520px, 640px) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
   .dialbox { padding: 18px; }
+  /* the boxes beside the dial keep their room while it loads, or when it can't */
+  @media (min-width: 901px) { .dialbox { min-height: 440px; } }
+  @media (min-width: 1401px) { .dialbox { min-height: 560px; } }
   .keys { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 12px; font-size: 13px; color: var(--sui-dim); }
   .keys i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
   .keys .legend { text-align: center; line-height: 1.7; }
@@ -56,6 +61,9 @@
   .bx { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
   .bx.grow { flex: 1 1 0; }
   .bx.small { flex: 0 1 auto; max-height: 32%; }
+  /* no mail: the box takes one line, and the boxes under it get the room */
+  #bx-mail:has(> .bl > .empty:only-child) { flex: 0 0 auto; }
+  #bx-mail:has(> .bl > .empty:only-child) ~ .bx.small { max-height: none; }
   .bx > h3 { margin: 0; padding: 12px 16px 10px; font: 600 11.5px var(--sui-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--sui-dim);
     display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--sui-hair); }
   .bx > h3 a { margin-left: auto; color: var(--sui-dim); text-decoration: none; letter-spacing: .04em; text-transform: none; font-weight: 400; }
@@ -63,20 +71,20 @@
   .bx > h3 .c { color: var(--sui-text); font-weight: 400; letter-spacing: 0; }
   .bl { overflow: auto; padding: 2px 16px 8px; min-height: 0; }
   .sec { font: 11px var(--sui-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--sui-dim); padding: 12px 0 4px; display: flex; gap: 8px; }
-  .sec.warn { color: var(--sui-warn); }
+  .sec.warn { color: var(--sui-orange-text); }
   .sec b { font-weight: 400; color: var(--sui-text); }
-  .sec.warn b { color: var(--sui-warn); }
+  .sec.warn b { color: var(--sui-orange-text); }
   .it { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--sui-hair);
     color: inherit; text-decoration: none; font-size: 14px; line-height: 1.35; }
   a.it:hover .tt { color: var(--sui-blue-hi); }
   .it:last-child { border-bottom: 0; }
   .it .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .it .w { font: 12px var(--sui-mono); color: var(--sui-dim); white-space: nowrap; text-align: right; }
-  .it .w.warn { color: var(--sui-warn); }
+  .it .w.warn { color: var(--sui-orange-text); }
   .it .sub { grid-column: 1 / -1; font-size: 12.5px; color: var(--sui-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -2px; }
   .it .sub.why { font-style: italic; }
   .it .pr { font: 10.5px var(--sui-mono); color: var(--sui-dim); margin-right: 6px; }
-  .it .pr.p1 { color: var(--sui-warn); }
+  .it .pr.p1 { color: var(--sui-orange-text); }
   .it.done .tt { color: var(--sui-dim); }
   .it .imp { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #1e6cff; margin-right: 7px; vertical-align: 1px; }
   .it .from { color: var(--sui-dim); font-size: 12.5px; margin-right: 6px; }
@@ -110,11 +118,19 @@
   .htoast button { background: none; border: 0; font: 11px var(--sui-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--sui-tag-accent); cursor: pointer; }
 
   /* Agents */
-  .agents { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  /* sections (22 Dec 2026): a row of links to jump, then a heading, one line and its cards; the cards fill the row */
+  .jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+  .jump a { text-decoration: none; }
+  .jump a:focus-visible { outline: 2px solid var(--sui-blue); outline-offset: 2px; }
+  .agents { display: flex; flex-direction: column; gap: 30px; }
+  .grp { scroll-margin-top: 16px; }
+  .grp > h3 { margin: 0; font-weight: 300; font-size: 24px; letter-spacing: -.01em; }
+  .grp > p { margin: 4px 0 12px; color: var(--sui-dim); font-size: 14px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 16px; }
   .ag { display: flex; flex-direction: column; gap: 10px; padding: 18px; text-decoration: none; color: inherit; border-top: 3px solid var(--c); }
   a.ag:hover { background: linear-gradient(180deg, rgba(30, 108, 255, .08), transparent 70%); }
   .ag .row { display: flex; align-items: center; gap: 8px; }
-  .ag h3 { margin: 0; font-weight: 400; font-size: 19px; }
+  .ag h4 { margin: 0; font-weight: 400; font-size: 19px; }
   .ag .st { margin-left: auto; font-size: 12px; color: var(--sui-dim); display: flex; align-items: center; gap: 6px; }
   .ag .st i { width: 7px; height: 7px; border-radius: 50%; background: #3ad07a; animation: ag-on 2s infinite; }
   .ag .st:not(.off) { color: var(--sui-green-text); }
@@ -163,16 +179,19 @@
   /* a phone: one column, each box at most 60% of the screen tall */
   @media (max-width: 900px) {
     .wrap { padding: 16px 16px 40px; }
-    .today, .agents { grid-template-columns: minmax(0, 1fr); }
+    .today { grid-template-columns: minmax(0, 1fr); }
     .col > .in, .col.c2 > .in { position: static; display: flex; flex-direction: column; }
     .bx, .bx.grow, .bx.small, .col.c2 .bx { flex: 0 0 auto; max-height: 60vh; }
+    .it .tt { white-space: normal; overflow-wrap: anywhere; }     /* a task's name is read whole, on two lines if needed */
     .intro { margin: 22px 0 18px; }
     .intro h1 { font-size: 28px; }
     .now { flex-direction: column; align-items: flex-start; gap: 6px; }
     h2 { flex-wrap: wrap; }
-    h2 .nav { margin-left: 0; flex-wrap: wrap; width: 100%; }
+    h2 .nav { margin-left: 0; width: 100%; }
+    .rp .lg { display: none; }
+    .rp .sm { display: inline; }
     .wk .col { width: 18px; }
-    .agents { gap: 12px; }
+    .cards { gap: 12px; }
     .projects { grid-template-columns: minmax(0, 1fr); gap: 0; }
     .projects .pj-text { padding: 22px 18px 16px; }
     .projects .pj-band { margin-bottom: 0; }
@@ -180,10 +199,8 @@
     .projects .pj-shots { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 18px 20px; gap: 10px; }
     .projects .pj-shots picture:nth-child(3) { display: none; }
   }
-  @media (max-width: 1180px) and (min-width: 901px) { .agents { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  /* 2026-12-13 text pass: layout only (no colours). Agents and apps share one grid of three; the projects panel is a number
-     and one link; the health block sits under it. */
-  @media (min-width: 1181px) { .agents { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* 2026-12-13 text pass: layout only (no colours). The projects panel is a number and one link; the health block sits
+     under it. */
   .ag .st { margin-left: auto; }
   .projects .pj-n { font-weight: 300; font-size: 56px; line-height: 1; }
   .projects .pj-l { color: var(--sui-dim); font-size: 15px; margin-top: -6px; }
@@ -209,10 +226,10 @@
     <span class="lab">Now</span><span class="txt" id="now-text">Connecting to the agents…</span>
   </section>
 
-  <h2>Today
+  <h2><span id="dial-day">Today</span>
     <span class="nav">
-      <button class="sui-btn rp" id="rp-day" aria-pressed="false" aria-label="Replay today">▶ Day</button>
-      <button class="sui-btn rp" id="rp-week" aria-pressed="false" aria-label="Replay week">▶ Week</button>
+      <button class="sui-btn rp" id="rp-day" aria-pressed="false" aria-label="Replay today">▶ <span class="lg">Replay day</span><span class="sm">Replay</span></button>
+      <button class="sui-btn rp" id="rp-week" aria-pressed="false" aria-label="Replay week">▶ <span class="lg">Replay week</span><span class="sm">7 days</span></button>
       <button class="sui-btn" id="prev" aria-label="Previous day">‹</button>
       <span class="sui-tag" id="day"></span>
       <button class="sui-btn" id="next" aria-label="Next day">›</button>
@@ -235,9 +252,10 @@
     </div></div>
   </div>
 
-  <!-- The agents, then the apps (Relay, Relay Memory, Nova) in the same grid: classic.js adds them from the site build's
-       #app-cards (the PC homepage has none). The site build puts the Projects panel right after this grid. -->
+  <!-- The agents and the apps, in named sections (classic.js SECTIONS; the apps come from the site build's #app-cards,
+       the PC homepage has none). The site build puts the Projects panel right after #agents. -->
   <h2>Agents</h2>
+  <nav class="jump" id="jump" aria-label="Sections"></nav>
   <div class="agents" id="agents"></div>
 
   <!-- Health, costs and the apps' counts: after the Projects panel. Filled by classic.js renderSys. -->

@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import _sandbox  # noqa: E402,E702  no real data, network or key
 from equity import core  # noqa: E402
 
 META = {"gmtoffset": 19800, "regularMarketPrice": 10, "currency": "INR", "regularMarketTime": 1764700000}

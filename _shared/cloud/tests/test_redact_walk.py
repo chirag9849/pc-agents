@@ -71,7 +71,7 @@ class SignedOutWalk(unittest.TestCase):
         self.assertTrue(sub["ref"].startswith("course:h"))
         a = sub["assessments"][0]
         self.assertTrue(a["ref"].startswith("assess:h"))
-        self.assertEqual(a["due"], "2026-12-04T10:00:00+05:30")            # the outline stays
+        self.assertEqual(a["due"], "")                                      # "Hide the times"
         self.assertEqual(list(out["notes"]), [a["ref"]])                    # the note still pairs with its item
         self.assertEqual(len(out["agent"]["bridge"]["portals"]), 1)         # something was there, unreadable
 

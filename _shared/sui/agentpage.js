@@ -26,9 +26,9 @@
   const fmtDay = (d) => (lk(d) ? d : new Date(d + "T12:00:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }));
   const mins = (iso) => +iso.slice(11, 13) * 60 + +iso.slice(14, 16);
   const pad = (n) => String(Math.floor(n)).padStart(2, "0");
-  const isPing = (e) => e.channels && e.channels.length;
+  const isPing = (e) => (e.channels && e.channels.length) || e.unsent;      // the same rule as SUI.isPing (dial.js)
   const isLow = (e) => e.priority === "low";        // routine stock news (roundups, briefs): listed last, no pop-up
-  const DID = { ping: "pinged me", digest: "sent my digest", alert: "flagged something urgent", mail: "sorted an email",
+  const DID = { ping: "alerted me", digest: "sent my digest", alert: "flagged something urgent", mail: "sorted an email",
     task: "added a task", merge: "merged duplicate tasks", block: "booked time", replan: "moved a booked block", done: "closed a task" };
   // Plain groups for the list beside the dial. An event may name its own group (e.group).
   const GROUPS = ["Urgent", "Deadlines", "Reminders", "New", "News", "Summaries ready", "Booked time", "Emails", "Tasks", "Done", "Updates", "Routine news"];
@@ -120,12 +120,15 @@
   // ---- day panel ---------------------------------------------------------------------
   function dayPanel(host, opts) {
     const agent = opts.agent;
-    const head = h("h2", {}, "Today",
+    const title = document.createTextNode("Today");
+    const head = h("h2", {}, title,
       h("span", { class: "right" },
         h("button", { class: "sui-btn rp", "aria-pressed": "false" }, "▶ Replay today"),
         h("button", { class: "sui-btn", "aria-label": "Previous day" }, "‹"),
         h("span", { class: "sui-tag" }, ""),
         h("button", { class: "sui-btn", "aria-label": "Next day" }, "›")));
+    // a visitor's list says what kinds of alert there were, never when (owner, 22 Dec 2026): no day, no replay, no times
+    const untimed = () => !!(L && L.times_hidden === true);
     const [rpBtn, prevBtn, dayTag, nextBtn] = head.querySelector(".right").children;
     const dialEl = h("div"), bubble = h("div", { class: "bubble" }), keys = h("div", { class: "keys" });
     const list = h("div", { class: "sui-panel pings", "aria-live": "polite" });
@@ -133,11 +136,11 @@
 
     let L = null, today = null, dial = null, replay = null, bubbleT = null;
     const seen = new Set();
-    const color = () => ((L && L.agents && L.agents[agent]) || {}).color || "#1e6cff";
+    const color = () => SUI.agentColor(((L && L.agents && L.agents[agent]) || {}).color) || "#1e6cff";
 
     function showBubble(e) {
       bubble.style.setProperty("--c", color());
-      bubble.replaceChildren(h("div", { class: "bt" }, `${hm(e.ts)} · ${DID[e.kind] || "update"}`), h("div", {}, e.title));
+      bubble.replaceChildren(h("div", { class: "bt" }, `${e.ts ? hm(e.ts) + " · " : ""}${DID[e.kind] || "update"}`), h("div", {}, e.title));
       const box = bubble.parentElement.getBoundingClientRect(), n = dialEl.querySelector(".ping.newest");
       let x = box.width / 2 - 125, y = 14;
       if (n) { const r = n.getBoundingClientRect(); x = r.right - box.left + 10; y = r.top - box.top - 12; if (x + 255 > box.width) x = r.left - box.left - 262; }
@@ -149,6 +152,8 @@
     }
     // The day's events in plain groups (Deadlines, Reminders, New, Summaries ready, ...), newest first.
     function renderList(evs, isLive) {
+      const bare = untimed();
+      if (bare) isLive = false;                                               // no "it just came in"
       const rows = evs.filter((e) => e.kind !== "ack").slice().reverse();     // acks only mark their ping "handled"
       const first = !seen.size;
       const fresh = isLive && !first && rows.find((e) => isPing(e) && !isLow(e) && !seen.has(e.id) && mins(L.now) - mins(e.ts) < 15);
@@ -159,10 +164,10 @@
         if (!list_.length) continue;
         out.push(h("div", { class: "gh" }, h("b", {}, g), h("span", {}, String(list_.length))));
         for (const e of list_.slice(0, 12)) {
-          const isNew = !first && !seen.has(e.id); seen.add(e.id);
+          const isNew = !first && !bare && !seen.has(e.id); seen.add(e.id);
           const low = isLow(e), done = SUI.isHandled && SUI.isHandled(e, evs);
-          const row = h("div", { class: "pg" + (isNew ? " fresh" : "") + (isPing(e) ? " ping" : "") + (low ? " low" : "") + (done ? " done" : ""), id: `pg-${e.id}` },
-            h("span", { class: "tm" }, hm(e.ts)),
+          const row = h("div", { class: "pg" + (bare ? " bare" : "") + (isNew ? " fresh" : "") + (isPing(e) ? " ping" : "") + (low ? " low" : "") + (done ? " done" : ""), id: `pg-${e.id}` },
+            bare ? null : h("span", { class: "tm" }, e.untimed ? "" : hm(e.ts)),
             h("div", {}, h("div", { class: "ti" }, sentence(e), done ? h("span", { class: "tag ok" }, "handled") : null),
               e.detail && !low ? h("div", { class: "k" }, e.detail) : null));
           // the owner's menu on a ping: Done / Snooze / Stop pinging me about this / Note, on the ping's ref
@@ -171,7 +176,7 @@
         }
       }
       rows.forEach((e) => seen.add(e.id));
-      list.replaceChildren(...(out.length ? out : [h("div", { class: "empty" }, "Nothing yet today.")]));
+      list.replaceChildren(...(out.length ? out : [h("div", { class: "empty" }, bare ? "Nothing yet." : "Nothing yet today.")]));
       if (fresh) setTimeout(() => showBubble(fresh), 50);
     }
     function pick(e) {
@@ -179,7 +184,7 @@
       if (row) { row.scrollIntoView({ block: "nearest", behavior: "smooth" }); row.classList.add("hl"); setTimeout(() => row.classList.remove("hl"), 1500); }
     }
     function draw(evs, now) {
-      const o = { events: evs, agents: L.agents, day: L.day, now, onPick: pick, rings: [agent] };      // only this agent's ring, in its own colour
+      const o = { events: evs, agents: L.agents, day: L.day, now, onPick: pick, rings: [agent], untimed: untimed() };      // only this agent's ring, in its own colour
       dial ? dial.update(o) : (dial = SUI.dial(dialEl, o));
     }
     async function load(day) {
@@ -190,12 +195,14 @@
         L = await getJSON("/api/ledger?" + qs);
         L.events = L.events.filter((e) => !e.agent || e.agent === agent);      // some local servers send every agent
         if (!day || day === L.now.slice(0, 10)) today = L;
+        title.data = untimed() ? "Alerts" : "Today";
+        head.lastChild.hidden = untimed();
         draw(L.events, L.now);
         dayTag.textContent = L.day === L.now.slice(0, 10) ? "Today" : fmtDay(L.day);
         const i = L.days.indexOf(L.day);
         prevBtn.disabled = i <= 0; nextBtn.disabled = i < 0 || i >= L.days.length - 1;
         const c = SUI.pingCounts(L.events);
-        keys.textContent = `${c.pings} pings · ${c.handled} handled · ${c.open} open` + (c.news && c.news < c.pings ? ` · ${c.news} stock news` : "") +
+        keys.textContent = `${c.pings} alert${c.pings === 1 ? "" : "s"} · ${c.handled} handled · ${c.open} open` + (c.news && c.news < c.pings ? ` · ${c.news} stock news` : "") +
           ` · ${c.quiet} done quietly`;
         renderList(L.events, L.day === L.now.slice(0, 10));
       } catch (_) { /* restarting */ }
@@ -208,7 +215,7 @@
     }
     rpBtn.addEventListener("click", () => {
       if (replay) return stop();
-      if (!today) return;
+      if (!today || untimed()) return;
       const d = today, first = d.events.length ? mins(d.events[0].ts) : 360, start = Math.min(360, first), end = mins(d.now);
       replay = { t0: performance.now(), shown: new Set(), last: -1 };
       rpBtn.textContent = "■ Stop"; rpBtn.setAttribute("aria-pressed", "true");
@@ -216,7 +223,7 @@
         const frac = Math.min(1, (performance.now() - replay.t0) / 14000);
         const m = Math.min(1439, start + frac * Math.max(1, end - start));
         const iso = `${d.day}T${pad(m / 60)}:${pad(m % 60)}:00+05:30`;
-        const evs = d.events.filter((e) => e.ts <= iso);
+        const evs = d.events.filter((e) => e.untimed || e.ts <= iso);
         L = d; draw(evs, iso); dayTag.textContent = "Today · " + iso.slice(11, 16);
         if (evs.length !== replay.last) {
           replay.last = evs.length; renderList(evs, false);

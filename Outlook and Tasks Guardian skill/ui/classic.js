@@ -55,10 +55,10 @@
     return SUI.actions ? SUI.actions(row, { agent: "guardian", ref: SUI.acts.ref.task(t), set: "task", item: t, title: t.title }) : row;
   }
   function mailRow(m) {
-    const mwhen = (x) => x.when || (x.received ? hm(x.received) : "");
+    const mwhen = (x) => x.when || (x.received && !/T00:00(:00)?([+Z]|$)/.test(x.received) ? hm(x.received) : "");   // a day only: no "00:00"
     const row = h("div", { class: "item" },
       h("div", { class: "t" }, m.subject || ((m.important ? "Important email" : "Email") + (m.sender_org ? " from " + m.sender_org : ""))),
-      h("div", { class: "m" }, m.from ? h("span", {}, m.from) : null, h("span", {}, mwhen(m)),
+      h("div", { class: "m" }, m.from ? h("span", {}, m.from) : null, mwhen(m) ? h("span", {}, mwhen(m)) : null,
         m.important ? h("span", { class: "hot" }, m.label || "Needs me") : h("span", {}, m.label || "FYI"),
         m.priority && m.important ? h("span", {}, m.priority) : null,
         m.task_id ? h("span", { class: "ok" }, "Task created") : null));
@@ -72,19 +72,23 @@
   }
 
   function render() {
-    const k = S.kpis, b = buckets();
     $("#checked").textContent = S.agent.last_sync ? `Checked ${hm(S.agent.last_sync)}` : "";
+    if (S.times_hidden === true) return renderCounts();
+    $("#board").style.setProperty("--cols", 4);              // after signing in on this page
+    const k = S.kpis, b = buckets();
     const focus = k.focus_min ? `${Math.floor(k.focus_min / 60)}h ${k.focus_min % 60}m` : "0";
     $("#stats").replaceChildren(
       h("div", {}, h("b", {}, k.open), h("span", {}, "Open tasks")),
-      h("div", { class: k.overdue ? "warn" : "" }, h("b", {}, k.overdue), h("span", {}, "Overdue")),
+      // late and stale apart, as the new view and the lists below: it said "12 Overdue" over a list of one (22 Dec 2026)
+      h("div", { class: b.overdue.length ? "warn" : "" }, h("b", {}, b.overdue.length), h("span", {}, "Late")),
+      h("div", {}, h("b", {}, b.stale.length), h("span", {}, "Stale")),
       h("div", {}, h("b", {}, b.today.length), h("span", {}, "For today")),
-      h("div", {}, h("b", {}, focus), h("span", {}, `Booked in ${k.blocks} blocks`)),
+      h("div", {}, h("b", {}, focus), h("span", {}, `Booked in ${k.blocks} block${k.blocks === 1 ? "" : "s"}`)),
       ...(k.next_nudge_at ? [h("div", {}, h("b", {}, hm(k.next_nudge_at)), h("span", {}, `Next reminder · ${k.next_nudge_what || ""}`))] : []));
     $("#open-n").textContent = `${k.open} open`;
     $("#board").replaceChildren(
       bucket("Today", "#ff5a5a", b.today, "booked or due today"),
-      bucket("Overdue", "#ffb02e", b.overdue, "past due"),
+      bucket("Late", "#ffb02e", b.overdue, "past due"),
       bucket("This week", "#1e6cff", b.week, "next 7 days"),
       bucket("Later", "var(--sui-mute)", b.later, "no date or further out"));
     // tasks he hid: signed in only, each with "Show again" in its menu
@@ -92,6 +96,21 @@
     const hidBox = hid.length ? bucket("Hidden", "var(--sui-mute)", hid, "not in my lists, no pings", "details") : null;
     if (hidBox) hidBox.classList.add("sui-owneronly");
     $("#board2").replaceChildren(...[bucket("Stale", "var(--sui-mute-2)", b.stale, "over a week late: do it or drop it", "details"), hidBox].filter(Boolean));  // replaceChildren(null) writes the word "null"
+    renderMail();
+  }
+  // "Hide the times": a visitor's state carries counts and no due dates or slots, so one list, not four by date
+  function renderCounts() {
+    const c = S.how_many || {}, n = (v) => +v || 0, open = S.tasks.filter((t) => t.status !== "done");
+    const stat = (v, one, many = one, cls = "") => h("div", { class: cls }, h("b", {}, n(v)), h("span", {}, n(v) === 1 ? one : many));
+    $("#stats").replaceChildren(stat(c.open, "Open task", "Open tasks"), stat(c.late, "Late", "Late", n(c.late) ? "warn" : ""), stat(c.stale, "Stale"),
+      stat(c.due_today, "Due today"), stat(c.booked, "Booked time", "Booked times"), stat(c.meetings_today, "Meeting today", "Meetings today"));
+    $("#open-n").textContent = `${n(c.open)} open`;
+    $("#board").style.setProperty("--cols", 1);
+    $("#board").replaceChildren(bucket("Open tasks", "#1e6cff", open, "sign in to see the times"));
+    $("#board2").replaceChildren();
+    renderMail();
+  }
+  function renderMail() {
     const outlook = (S.connections || []).find((c) => c.id === "outlook");
     // On the public site mail items carry no subject or sender: headline only.
     $("#mail").replaceChildren(...(S.mail.length ? S.mail.slice(0, 12).map(mailRow)

@@ -1,7 +1,7 @@
 /* Public-site clean-up for the agent pages: plain section names and a red LIVE badge that
    reflects the real-time connection (/api/live). Injected by _shared/cloud/build.py. */
 (() => {
-  const NAMES = { "Day dial": "Pings", "Task register": "Tasks", "Outlook triage": "Mail", "Agent activity": "Activity",
+  const NAMES = { "Day dial": "Alerts", "Task register": "Tasks", "Outlook triage": "Mail", "Agent activity": "Activity",
     "Next notifications": "Coming up", "Connections": "Status", "Monitoring": "Status", "Events & changes": "Updates",
     "Synopsis": "Summary", "Full analysis queue": "Analysis queue", "Today's lectures": "Lectures",
     "Announcements & changes": "Updates", "Deadline radar": "Deadlines", "Ask my courses": "Questions" };

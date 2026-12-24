@@ -53,6 +53,18 @@ class DamagedLines(unittest.TestCase):
         ev = ledger.record("guardian", "task", "Draft the note", ref="task:2")
         self.assertEqual([e["id"] for e in ledger.read()], [ev["id"]])
 
+    def test_a_ping_whose_phone_push_failed_is_still_one_ping_in_plain_words(self):
+        """22 Dec 2026: "Urgent 1" beside "0 pings", and the line said "Phone push failed: SSLError"."""
+        ledger.record("equity", "ping", "NVDA", "Stock alert \u00b7 Curbs. \u00b7 Phone push failed: SSLError", channels=[], ref="stock:X")
+        ledger.record("placement", "ping", "Role", "New \u00b7 Phone push failed: ntfy answered HTTP 500", channels=["popup"])
+        ledger.record("placement", "ping", "Quiet", "Not sent: you muted this", channels=[], outcome="muted")
+        a, b, c = ledger.read()
+        self.assertEqual(a["detail"], "Stock alert \u00b7 Curbs. \u00b7 It did not reach your phone.")
+        self.assertEqual(b["detail"], "New \u00b7 It did not reach your phone.")
+        self.assertEqual([ledger.is_ping(e) for e in (a, b, c)], [True, True, False])
+        self.assertTrue(a["unsent"])
+        self.assertNotIn("unsent", b)
+
     def test_a_torn_last_line_and_odd_channels(self):
         ev = ledger.record("guardian", "ping", "Kept", channels=["popup"])
         self.write(json.dumps({"ts": "2026-12-02T11:00:00+05:30", "title": "odd", "channels": [1, None, "phone"]}))

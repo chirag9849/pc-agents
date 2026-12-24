@@ -486,7 +486,7 @@ class Live:
                 site = "the portal"
                 r = {"key": f"signin-{now:%Y-%m-%d}", "tag": self.agent.title(),
                      "title": f"Signed out of {site}",
-                     "body": f"Automatic sign-in didn't finish. Open {site} once in Brave on your PC and sign in.",
+                     "body": f"Automatic sign-in didn't finish. Open {site} once in your browser on your PC and sign in.",
                      "link": f"https://{site}/"}
                 why, _ = self.gate(r, now_ist())
                 if why == "muted":

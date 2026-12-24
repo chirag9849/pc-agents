@@ -27,6 +27,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import re
 import sys
 import threading
@@ -634,7 +635,10 @@ def sync_acts(pub: "Publisher") -> int:
             log.warning("tap %s on %s dropped", it.get("action"), it.get("ref"), exc_info=True)
         applied.append(it["id"])
         done.append(it["id"])
-    APPLIED.write_text(json.dumps(applied[-300:]), encoding="utf-8")
+        # at once, not after the batch: stopped half way, the taps already applied ran a second time
+        tmp = APPLIED.with_suffix(".tmp")
+        tmp.write_text(json.dumps(applied[-300:]), encoding="utf-8")
+        os.replace(tmp, APPLIED)
     if done:
         pub.s.post(pub.url + "/api/act/ack", json={"ids": done}, timeout=15).raise_for_status()
     return len(done)

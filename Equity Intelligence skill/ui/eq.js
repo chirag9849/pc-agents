@@ -4,7 +4,7 @@
    No circles: nothing here is "done"; the main action is selecting a stock. Owner actions (a design rule,
    _shared/OWNER_ACTIONS.md): Review my position, Mute news / Unmute news, a note; optimistic with a 5 s undo, then
    POST /api/owner/act (same path on the PC and the site). Visitors on the site (state redacted: true) get the same
-   layout read-only, with his position, thesis and notes blurred (SUI.text). Decision support, not advice: this page
+   layout read-only, without his position, thesis, digests and reviews: a stock he owns looks like one he does not. Decision support, not advice: this page
    never says what to buy or sell. News and research text is data: nodes are built with textContent only. */
 (() => {
   const P = SUI.page, { h, hm, fmtDay, CLOUD } = P;   // hm: "11:11" from an ISO time
@@ -22,12 +22,15 @@
   const isNum = (v) => SUI.isNum(v);
   const arr = (v) => (Array.isArray(v) ? v : v == null || v === "" ? [] : [v]);
   const cur = (c) => (c === "INR" ? "₹" : c === "USD" ? "$" : "");
-  const money = (v, c, d = 2) => (L(v) ? v : !isNum(v) ? "–" : cur(c) + v.toLocaleString(c === "INR" ? "en-IN" : "en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
-  const signed = (v, d = 2) => (L(v) ? v : !isNum(v) ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}%`);
-  const move = (v, d = 2) => h("span", { class: "mv" + (isNum(v) ? (v > 0 ? " up" : v < 0 ? " dn" : "") : "") }, signed(v, d));
+  const money = (v, c, d = 2) => (L(v) ? v : !isNum(v) ? "–" : c === "points" ? money(v, "", d) + " points" : cur(c) + v.toLocaleString(c === "INR" ? "en-IN" : "en-US", { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const rnd0 = (v, d = 2) => (isNum(v) && Number(Math.abs(v).toFixed(d)) === 0 ? 0 : v);      // -0.04 at one decimal is 0.0, neither up nor down
+  const signed = (v, d = 2) => (L(v) ? v : !isNum(v) ? "–" : `${rnd0(v, d) > 0 ? "+" : rnd0(v, d) < 0 ? "−" : ""}${Math.abs(v).toFixed(d)}%`);
+  const move = (v, d = 2) => h("span", { class: "mv" + (isNum(v) ? (rnd0(v, d) > 0 ? " up" : rnd0(v, d) < 0 ? " dn" : "") : "") }, signed(v, d));
   const tip = (el, title, cls) => { el.title = title; if (cls) el.classList.add(cls); return el; };
   // the view's stance: warn for "look at this" words, light blue for adding, neutral for holding
   const stanceKind = (st) => (L(st) ? "" : /review|trim|sell|exit|cut|reduce/i.test(st) ? "warn" : /add|buy/i.test(st) ? "add" : "");
+  let D0 = null;                                          // the last data drawn: is India's market open right now?
+  const indiaOpen = () => !!(D0 && D0.mk.some((x) => x.key === "india" && x.m.open));
   const priceOf = (s) => (s.now && s.now.price != null ? s.now.price : s.last);
   const moveOf = (s) => (s.now && s.now.chg_pct != null ? s.now.chg_pct : s.chg_pct);
   const benchMove = (b) => (b.now && b.now.chg_pct != null ? b.now.chg_pct : b.chg_pct);
@@ -56,6 +59,8 @@
     stocks.forEach((s) => { const a = asOf(s); if (a) c.set(a, (c.get(a) || 0) + 1); });
     return [...c].sort((a, b) => b[1] - a[1]).map((x) => x[0])[0] || "";
   }
+  const newest = (ds) => ds.filter((d) => d && !L(d)).sort().pop() || "";
+  const behind = (d, top) => (d && !L(d) && d < top ? h("span", { class: "pri" }, `Price of ${dayOf(d).replace(/^\w+ /, "")}`) : null);   // a row older than the rest
   const T1D = "1D: the latest session vs the previous close", T7D = "7D: vs the close 7 days ago", T1M = "1M: vs the close 1 month ago";
 
   /* ---------------- what goes where ---------------- */
@@ -81,24 +86,12 @@
   }
 
   /* ---------------- header + jump bar ---------------- */
+  const INTRO = "One word for each stock and fund I follow, and the reasons. The word comes from the fixed checks of this page, the same for all; \u201cwe\u201d and \u201cour\u201d mean those checks, not a broker. Decision support, not advice.";
   function header(D) {
-    const bits = [];
-    for (const { m } of D.mk) {
-      const b = m.benchmark || {};
-      if (!b.name && !b.symbol) continue;
-      const ao = asOf(b);
-      bits.push(`<b>${esc(shortName(b.name || b.symbol))} ${esc(signed(benchMove(b)))}</b> 1D${ao ? ` (${esc(ao)})` : ""}`);
-    }
-    const bigN = D.all.filter((x) => big(x.st)).length;
-    if (bigN) bits.push(`<span class="warn">${bigN} holding${bigN > 1 ? "s" : ""} moved more than ${BIG}%</span>`);
-    else if (D.all.length) bits.push(`no holding moved more than ${BIG}%`);
-    const next = D.mk.map((x) => ({ at: x.m.next_brief_at, name: x.m.name })).filter((x) => x.at && !L(x.at)).sort((a, b) => a.at.localeCompare(b.at))[0];
-    if (next) bits.push(`next brief ${esc(when(next.at))} (${esc(next.name)})`);
-    const sum = $("#sum");
-    sum.innerHTML = bits.join(" · ") || "Waiting for the first price check";
+    $("#sum").textContent = INTRO;
     const nav = $("#splits"); nav.replaceChildren();
     const secs = [...D.mk.map((x) => [x.key, x.m.name || x.key, x.stocks.length, x.stocks.some(big)]),
-      ["assets", "Assets", D.assets.length, D.assets.some(sigOn)],
+      ["assets", "Assets", D.assets.length, false],
       ["briefs", "Briefs", D.briefs.length, false], ["news", "News", D.newsN, false]];
     secs.forEach(([key, label, n, hot]) => {
       if (!n) return;
@@ -114,19 +107,233 @@
     if (!g) return;
     const box = g.closest(".list");
     spyBox = box.id;
+    if (narrow()) {                                        // a phone: the tapped heading goes to the top and nothing opens; the last group gets the room it needs below it
+      let pad = $("#jpad");
+      if (!pad) { pad = h("div", { id: "jpad", "aria-hidden": "true" }); document.body.append(pad); }
+      pad.style.height = "0";
+      const doc = document.scrollingElement, short = g.getBoundingClientRect().top + doc.scrollTop + innerHeight - doc.scrollHeight;
+      pad.style.height = `${Math.max(0, Math.ceil(short))}px`;
+      g.scrollIntoView({ behavior: "smooth", block: "start" });
+      return mark(key);
+    }
     box.scrollTo({ top: g.offsetTop - box.offsetTop, behavior: "smooth" });
-    if (narrow()) g.scrollIntoView({ behavior: "smooth" });
-    else box.closest(".box").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (box.scrollHeight <= box.clientHeight + 1) { const q = g.getBoundingClientRect(); if (q.top < 0 || q.top > innerHeight / 2) g.scrollIntoView({ behavior: "smooth", block: "start" }); }      // the list shows every row: the page moves
+    else { const bx = box.closest(".box"), q = bx.getBoundingClientRect(); if (q.top < 0 || q.bottom > innerHeight) bx.scrollIntoView({ behavior: "smooth", block: "start" }); }      // a box that is cut off goes to the top, so its rows show
     const first = g.nextElementSibling && g.nextElementSibling.dataset && g.nextElementSibling.dataset.ref;
     const it = items.find((x) => x.ref === first); if (it) select(it);
     mark(key);
   }
+  const indexMove = (m) => {                              // "Nifty 50 +0.4%", nothing when its move is not known
+    const b = m.benchmark || {}, v = benchMove(b), n = shortName(b.name || b.symbol);
+    return n && isNum(v) ? h("span", { class: "ao", title: `${T1D}${asOf(b) ? ", " + asOf(b) : ""}` }, ` · ${n} `, move(v, 1)) : null;
+  };
   const mark = (key) => document.querySelectorAll("#splits button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.k === key)));
   function spy(box) {
+    if (box.scrollHeight <= box.clientHeight + 1) {      // no scroll of its own: the tab follows the row he picked
+      const row = box.querySelector(".eqrow.sel"); let g = row && row.previousElementSibling;
+      while (g && !(g.matches(".grp") && g.id)) g = g.previousElementSibling;
+      if (g) return mark(g.id.slice(2));
+    }
     const top = box.scrollTop + 8;
     let cur = null;
     box.querySelectorAll(".grp[id]").forEach((g) => { if (g.offsetTop - box.offsetTop <= top) cur = g.id.slice(2); });
     mark(cur || (box.querySelector(".grp[id]") || { id: "g-" }).id.slice(2));
+  }
+
+  /* ---------------- the short card (design note, messages 308 and 329 to 332): the same shape for every asset and stock.
+     The signal and why; how strong the case is, split by check; the worth in 3 years; what the brokers expect; for and
+     against; what would change it; what changed. Everything longer is in one closed "Full research" fold ---------------- */
+  const SIGK = { "Buy": "buy", "Buy slowly": "buy", "Watch": "watch", "Hold": "hold", "Reduce": "sell", "Sell": "sell", "Small share only": "hold", "No signal yet": "none", "Not scored": "none" };
+  const whole = (v) => (L(v) ? v : !isNum(v) ? "–" : `${Math.round(v) > 0 ? "+" : Math.round(v) < 0 ? "−" : ""}${Math.abs(Math.round(v))}%`);
+  const cardOf = (s) => (s.card && typeof s.card === "object" && s.card.signal ? s.card : null);
+  const wide1 = (o) => o && isNum(o.low_pct) && isNum(o.high_pct) && Math.round(o.low_pct) !== Math.round(o.high_pct);   // several forecasts
+  const retText = (o) => (!o ? "no forecast" : wide1(o) ? `${whole(o.low_pct)} to ${whole(o.high_pct)}` : whole(o.mid_pct));
+  const caseOf = (C) => (C && C.case && typeof C.case === "object" ? C.case : {});   // an older copy of the data has none
+  // a visitor's copy hides his own signal for a stock; the one the public facts give is shown instead
+  const sigOf = (C) => (L(C.signal) && caseOf(C).signal ? caseOf(C).signal : C.signal);
+  const whyOf = (C) => (L(C.signal) && caseOf(C).why ? caseOf(C).why : C.meaning);
+  const LINE = (C, k) => (L(C.signal) || !C[k] ? caseOf(C)[k] : C[k]);          // "If you don't own it" and "If you own it"
+  const wordWaits = (C) => sigOf(C) === "Buy slowly" && !!caseOf(C).wait;            // today's checks alone make it no buy: the word waits, nobody buys (card.steady)
+  const sigChip = (C, sm) => h("span", { class: `sig ${wordWaits(C) ? "watch" : SIGK[sigOf(C)] || ""}${sm ? " sm" : ""}` }, sigOf(C));
+  const T_OWN = "How much of what we check holds, not the odds of a profit.";      // said once, next to the number
+  const T_FIRM = "How good the business and its price look together, mostly the business. Not the odds of a profit.";
+  const T_HIGH = (K) => (K.kind === "company" && K.signal === "Hold" && K.strength >= 70 ? ` It can be ${K.strength} and still say Hold: the price is not low enough yet.` : "");
+  const BANDS = [["85 to 100", "Buy slowly"], ["45 to 84", "Hold"], ["20 to 44", "Reduce"], ["0 to 19", "Sell"]];              // said once, on top of the list (case.py BANDS)
+  const both = (C) => L(C.signal) || C.signal === caseOf(C).signal;     // his own reasons can turn the word; the number then stays with the facts
+  const own = (K, cls) => (isNum(K.strength) ? h("span", { class: "own" + (cls || " two"), "aria-label": `Score: ${K.strength} out of 100` },
+    h("span", { class: "meter" }, h("i", { style: `width:${K.strength}%` })), h("span", { class: "pc" }, h("b", {}, String(K.strength)), " / 100"), !cls && besideRow(K) ? h("span", { class: "wy" }, besideRow(K)) : null) : h("span", { class: "own no" + (cls || "") }, K.signal ? [h("span", {}, "Not scored"), K.unscored ? h("span", { class: "wy" }, K.unscored) : null] : null));
+  const besideRow = (K) => (K.kind === "company" && K.beside && !/^Good, but/.test(K.tag || "") ? K.beside : "");      // not twice where the reason on the row says it already
+  function rowCard(s) {                                   // the one line under a name in the lists
+    const C = cardOf(s), K = caseOf(C);
+    if (!C) return null;
+    return h("div", { class: "rc" }, sigChip(C, true),
+      h("span", { class: "rm" }, both(C) && K.tag ? K.tag : String(whyOf(C) || "").split(/(?<=[.!?])\s+(?=[A-Z])/)[0]),
+      both(C) ? own(K, " in") : null, both(C) && besideRow(K) ? h("span", { class: "bl" }, besideRow(K)[0].toUpperCase() + besideRow(K).slice(1)) : null);           // a narrow screen shows it on this line, a wide one in its own column
+  }
+  const num = (v, unit) => {                              // 4100, "$ an ounce" -> $4,100 an ounce
+    if (L(v)) return v;
+    const m = /^(\$|Rs|INR|USD)?\s*(.*)$/.exec(unit || ""), us = m[1] === "$" || m[1] === "USD", rs = m[1] === "Rs" || m[1] === "INR";
+    const n = isNum(v) ? v.toLocaleString(us ? "en-US" : "en-IN", { maximumFractionDigits: v < 100 ? 2 : 0 }) : "–";
+    return (us ? "$" : rs ? "₹" : "") + n;
+  };
+  const tail = (unit) => { const t = String(unit || "").replace(/^(\$|Rs|INR|USD)\s*/, ""); return t ? " " + t : ""; };
+  // whose forecast it is and how many, in the same sentence as the number (message D, 22 Dec 2026)
+  const whoSays = (o, K) => {
+    const fs = arr(o.forecasts).filter((f) => f.who && !L(f.who)), n = o.n || fs.length, few = NUMS[n] || String(n);
+    if (!n) return "";
+    const kind = metal(K) ? "bank" : "broker", names = fs.slice(0, n > 4 ? 2 : 4).map((f) => f.who), rest = n - names.length;
+    return n === 1 ? `, says one ${kind} only${names[0] ? ` (${names[0]})` : ""}` : `, say ${few} ${kind}s${names.length ? ` (${rest > 0 ? names.join(", ") + ` and ${rest} more` : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]})` : ""}`;
+  };
+  const NUMS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+  const HOPE = "Brokers are usually too hopeful.", CARE = (K) => (metal(K) ? "Forecasts like these are often far off." : HOPE);
+  function moveText(o, K) {                               // "Up. From about $3,616 an ounce now to between ..., say five banks (...)."
+    const word = { up: "Up", down: "Down", flat: "About the same" }[o.direction];
+    const to = !L(o.low) && o.low !== o.high ? ["between ", num(o.low, o.unit), " and ", num(o.high, o.unit)] : ["about ", num(o.mid, o.unit)];
+    return h("p", { class: "tx" }, word ? word + ". " : null, "From about ", num(o.base, o.unit), tail(o.unit),
+      o.base_date ? ` on ${longDay(o.base_date)}` : " now", " to ", ...to, o.by && o.by !== o.horizon ? ` by ${/^(end|about)/.test(o.by) ? "the " : ""}${o.by}` : o.horizon === "no set date" ? ", with no set date" : ` in ${o.horizon}`, ownTarget(o) ? "" : whoSays(o, K), ".");
+  }
+  const srcLine = (p) => h("span", { class: "cite" }, p.own && p.source ? "Our estimate, using figures from " : null, p.source ? ext(p.url, p.source) : null, p.source && p.date ? ", " : "",
+    p.date ? h("span", { class: "nw" }, L(p.date) ? p.date : longDay(p.date)) : null);
+  const ownTarget = (o) => !!o && o.horizon === "no set date";   // his own target is the only one on record (card.py)
+  const MARK = (p) => p.say || (p.marks == null ? "Not checked" : p.marks >= 1 ? "Passed" : p.marks > 0 ? "Half" : "No");
+  const markCls = (p) => (p.marks == null ? "u" : p.marks >= 1 ? "y" : p.marks > 0 ? "h" : p.must ? "f" : "n");
+  const srcOf = (q) => (Array.isArray(q) ? h("span", {}, ...q.flatMap((x, i) => [i ? " " : null, srcOf(x)])) : q && q.publisher ? srcLine({ source: q.publisher, url: q.url, date: q.date, own: q.own }) : null);
+  function strengthBox(C, K) {                            // the figure and its bar: one part for each check, as wide as its weight
+    const parts = arr(K.parts).filter((p) => p.weight > 0), out = h("div", { class: "ckx", "aria-live": "polite" });
+    const lost = (p) => (1 - (p.marks || 0)) * p.weight + (p.must && !p.marks ? 100 : 0);
+    const show = (p, b) => {
+      bar.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      out.replaceChildren(...[h("p", { class: "tx" }, h("b", {}, p.name + ": "), h("b", { class: "mk " + markCls(p) }, MARK(p) + ". "), p.found, p.when ? " " + p.when : "", " ", srcOf(p.source)),
+        K.grey ? null : h("p", { class: "cite" }, `This check counts ${Math.round(p.weight)} of 100${p.must ? ". It is one of the key checks" : ""}.`)].filter(Boolean));
+    };
+    const bar = h("div", { class: "cbar", role: "group", "aria-label": "The checks behind the figure" }, ...parts.map((p) => {
+      const b = h("button", { type: "button", class: markCls(p), style: `flex-grow:${p.weight}`, title: `${p.name}: ${MARK(p).toLowerCase()}`, "aria-label": `${p.name}: ${MARK(p).toLowerCase()}`, "aria-pressed": "false" }, h("i", {}));
+      b.onclick = () => show(p, b); b.onmouseenter = () => show(p, b); b.onfocus = () => show(p, b);
+      return b;
+    }));
+    const worst = parts.length ? parts.reduce((a, p) => (lost(p) > lost(a) ? p : a)) : null;
+    const sign = [...arr(K.failed), ...arr(K.unknown)].find((x) => !parts.some((p) => p.id === x.id || p.name === x.name));   // a warning sign is not a part of the bar
+    if (sign) out.replaceChildren(h("p", { class: "tx" }, arr(K.failed).includes(sign) ? [h("b", { class: "mk f" }, sign.name + ". "), sign.found, sign.when ? " " + sign.when : ""] : sign.found));
+    else if (worst) show(worst, bar.children[parts.indexOf(worst)]);
+    return h("div", { class: "sc-s str" + (K.grey ? " grey" : "") }, h("h3", {}, "Score"),
+      K.grey ? h("p", { class: "tx" }, K.cap_why, " The checks below may change, and its worth is hidden until then.")
+        : h("p", { class: "tx dim" }, both(C) ? "" : `On the facts alone this is ${K.signal}. `, wordWaits(C) ? "Follow the lines above: the word waits. " : "", K.kind === "company" ? T_FIRM : T_OWN, both(C) ? T_HIGH(K) : ""),
+      h("div", { class: "strow" + (K.grey ? " one" : "") }, K.grey ? null : h("span", { class: "pct" }, String(K.strength), h("i", {}, " / 100")), h("div", { class: "bw" }, K.beside ? h("p", { class: "bes" }, K.beside[0].toUpperCase() + K.beside.slice(1) + ".") : null, bar,
+        h("p", { class: "cite" }, "Each part is one check. Wider parts count more. Tap one to read it."))),
+      out);
+  }
+  const SAYS = (p) => p.say || (p.marks == null ? "Not checked" : p.marks >= 1 ? "Yes" : p.marks > 0 ? "Partly" : "No");
+  const fiveRows = (rows) => arr(rows).map((p) => h("details", {},     // a bank, a utility, a lending arm, gold, silver: a few figures, each opens to say what it means
+    h("summary", {}, h("span", {}, p.name, p.label ? h("span", { class: "cite" }, p.label) : null), h("b", { class: "mk " + (p.marks === 0 ? "f" : p.marks === 1 ? "y" : "") }, p.found || SAYS(p))),
+    h("p", { class: "tx" }, p.why, p.text ? " " + p.text : "", " ", srcOf(p.source))));
+  const metal = (K) => K.kind === "gold" || K.kind === "silver";
+  const fiveBox = (K) => h("div", { class: "five" }, ...fiveRows(K.five),
+    h("p", { class: "cite" }, metal(K) ? "It earns nothing by itself, so a number out of 100 would mislead. Tap a line to read it." : [K.never || "The checks for other companies do not fit it, so there is no score.", " Tap a line to read it."]));
+  function worthBox(W, name, src) {                       // over 3 years: the bad, middle and good case, with today's price on it, each figure under its mark
+    if (!isNum(W.middle)) return h("p", { class: "tx dim" }, W.missing || "Its worth has not been worked out yet.");
+    const m = (v) => money(v, W.currency, W.middle < 100 ? 2 : 0), xs = [W.bad, W.good, W.price].filter(isNum), lo = Math.min(...xs), hi = Math.max(...xs), pad = (hi - lo) * 0.06 || 1;
+    const pos = (v) => ((v - lo + pad) / (hi - lo + 2 * pad)) * 100, at = (v) => `${pos(v).toFixed(1)}%`, room = narrow() ? 27 : 17;
+    const label = (k, v, row, c) => { const x = pos(v); return h("span", { class: [c, x < room / 2 ? "l" : x > 100 - room / 2 ? "r" : ""].filter(Boolean).join(" ") || null, style: (x > 100 - room / 2 ? `right:${(100 - x).toFixed(1)}%` : `left:${x.toFixed(1)}%`) + `;top:${row * 38}px` }, h("i", {}, k), h("b", {}, m(v))); };
+    const ends = [];                                       // the last mark on each line of labels: one too close goes a line lower
+    const under = [["Bad case", W.bad], ["Fair price", W.middle], ["Good case", W.good]].filter((r) => isNum(r[1])).map(([k, v]) => {
+      let row = ends.findIndex((x) => pos(v) - x >= room); if (row < 0) row = ends.length;
+      ends[row] = pos(v);
+      return label(k, v, row);
+    });
+    return h("div", { class: "worth" },
+      isNum(W.price) ? h("div", { class: "wl", style: "height:38px" }, label("Price today", W.price, 0, "now")) : null,
+      h("div", { class: "wb", role: "img", "aria-label": `Worth: bad case ${m(W.bad)}, fair price ${m(W.middle)}, good ${m(W.good)}. Price today ${isNum(W.price) ? m(W.price) : "not known"}` },
+        h("span", { class: "band", style: `left:${at(W.bad)};right:calc(100% - ${at(W.good)})` }), h("span", { class: "mid", style: `left:${at(W.middle)}` }),
+        isNum(W.price) ? h("span", { class: "now", style: `left:${at(W.price)}` }) : null),
+      h("div", { class: "wl", style: `height:${ends.length * 38}px` }, ...under),
+      h("p", { class: "cite" }, W.assume || "Our own estimate.", W.unsure ? " A rough guess: our good case is more than twice our bad case." : ""),
+      h("details", { class: "drv" }, h("summary", {}, "What this estimate rests on"), h("ul", { class: "sc-p" }, ...arr(W.drives).map((t) => h("li", {}, t)),
+        h("li", {}, src && src.publisher ? srcOf({ ...src, own: true }) : `Our estimate, using the results of ${name || "the company"}`, ". Good case: its old growth goes on, but at most 20% a year."),
+        isNum(W.price) && isNum(W.bad) && W.price < W.bad ? h("li", {}, "Even the bad case is above the price: more often a sign of a weak estimate than of a bargain.") : null)));
+  }
+  const howScored = (K) => (K.grey ? [] : [...arr(K.parts).filter((p) => p.weight === 0).map((p) => `${p.name}, not in the score: ${p.found}`), K.cap_why,      // what explains the number itself, not the part he tapped
+    arr(K.failed).length ? K.chance_line : "", K.left_out ? K.left_out + (K.arm ? " " + K.arm.say : "") : ""].filter(Boolean));
+  function shortCard(C, st, company, name) {
+    // a visitor's copy of a stock has no outlook and no history of its signal: both can rest on his own target
+    const sec = (t, ...b) => h("div", { class: "sc-s" }, h("h3", {}, t), ...b), o = ownTarget(C.outlook) && !owner() ? null : C.outlook, mine = ownTarget(o), K = caseOf(C), ch = C.changed || K.changed;
+    const pick = (k) => (arr(K[k]).length ? arr(K[k]) : arr(C[k])).slice(0, 2);
+    const side = (t, xs) => (xs.length ? sec(t, h("ul", { class: "sc-p" }, ...xs.map((p) => h("li", {}, p.text, " ", srcOf(p))))) : null);
+    const change = [K.buy_if ? ["Would make it a better buy: ", K.buy_if] : null, K.sell_if ? [sigOf(C) === "Sell" ? "Would confirm the sell: " : "Would count against it: ", K.sell_if] : null, K.turn ? ["Would turn the word: ", K.turn] : null, ...arr(C.watch).filter((w) => !company || !L(w)).map((w) => [w])].filter(Boolean).slice(0, 3);
+    const size = (out) => (K.share && !metal(K) && out === (sigOf(C) === "Buy slowly" && !wordWaits(C)) ? " " + K.share : "");      // how much of it, next to the line that lets him have it
+    return h("section", { class: "scard", "aria-label": "Short view" }, ...[
+      h("div", { class: "sc-top" }, sigChip(C), h("p", { class: "tx" }, whyOf(C)), K.held && K.sure && both(C) ? h("p", { class: "tx dim" }, K.sure) : null, LINE(C, "if_own") ? h("dl", { class: "ifs" }, h("dt", {}, "If you don't own it"), h("dd", {}, LINE(C, "if_out"), size(true)),
+          h("dt", {}, "If you own it"), h("dd", {}, LINE(C, "if_own"), size(false), K.own_why && LINE(C, "if_own") === K.if_own ? h("span", { class: "why2" }, K.own_why) : null)) : null, K.note && K.note.text ? h("p", { class: "tx dim" }, K.note.text, " ", srcOf(K.note.source)) : null),
+      isNum(K.strength) || K.grey ? strengthBox(C, K) : arr(K.five).length ? sec(K.judged[0].toUpperCase() + K.judged.slice(1), fiveBox(K)) : null,
+      K.price_line ? sec("Price against its own past", h("p", { class: "tx" }, K.price_line)) : null,
+      company && isNum(K.strength) ? sec("What one share may be worth", worthBox(K.worth || {}, name, (arr(K.parts).find((p) => p.id === "worth") || {}).source)) : null,
+      pick("for").length || pick("against").length ? h("div", { class: "sc-2" }, side("Good signs", pick("for")), side("Bad signs", pick("against"))) : null,
+      company && !owner() ? null : o ? sec(mine ? "My own target" : "The next 12 months, as the forecasters see it", moveText(o, K),
+        h("p", { class: "cite" }, mine ? o.text : ["That is ", retText(o), o.cost_pct ? " after the fund's yearly cost. " : o.income_pct && !L(o.income_pct) ? " with the income it pays. " : ". ", CARE(K), " Their view, not ours.", o.differs ? "" : " It never changes the word."]), o.differs ? h("p", { class: "cite" }, o.differs) : null)
+        : isNum(K.strength) || K.grey ? sec("The next 12 months", h("p", { class: "tx dim" }, "No recent forecast is on record.")) : null,
+      change.length ? sec("What would change this view", h("ul", { class: "sc-p" }, ...change.map((w) => h("li", {}, ...w)))) : null,
+      sec("What changed", ...whatChanged(ch, K.news, (ch && ch.since) || (K.changed && K.changed.since))),
+      h("p", { class: "cite sc-n" }, "Decision support, not advice.", K.as_of ? ` Company figures checked ${longDay(K.as_of)}.` : "", st && st.state === "failed" ? " " + st.text : "")].flat().filter(Boolean));
+  }
+  function whatChanged(ch, news, since) {                        // the newest news of the company first, then the word, and since when it is scored last
+    const day = (d) => (d ? h("b", { class: "wd" }, longDay(d) + ": ") : null), same = ch && news && ch.text === news.text;
+    const word = ch && (ch.from || ch.text && !same) ? h("p", { class: "tx" }, day(ch.date), ch.from ? ["The word went from ", h("b", {}, ch.from), " to ", h("b", {}, ch.to), ". "] : null, ch.text || null, ch.source ? [" ", h("span", { class: "cite" }, ext(ch.url, ch.source))] : null) : null;
+    return [news && news.text ? h("p", { class: "tx" }, day(news.date), news.text, " ", srcOf({ ...news.source, date: null })) : null, word,
+      ch && ch.from ? null : since ? h("p", { class: news || word ? "cite" : "tx" }, `First scored on ${longDay(since)}.${dayOf(since) === "today" ? "" : " The word has not changed since."}`)
+        : word ? null : h("p", { class: news ? "cite" : "tx" }, "The word has not changed since the first look.")].filter(Boolean);
+  }
+  function beforeAct() {                                  // once on the page, for shares, funds, gold and property trusts alike
+    if ($("#before")) return;
+    $("main.pane").before(h("section", { class: "box eqchance", id: "before", "aria-label": "Before you act" }, h("details", {}, h("summary", {}, h("h2", {}, "Before you act"), h("span", { class: "tx" }, "Emergency cash first. Nothing here is for money you need within 5 years.")),
+      h("div", { class: "cw" }, h("ul", { class: "sc-p" }, ...["Money you need within 5 years does not belong in shares, share funds, property trusts, gold or silver: any of them can fall by a third or more, and stay down for years.",
+        "Keep your emergency cash first. Only invest what is left.", "Tax takes a part of any gain, and usually more when you sell early. The rates differ for shares, gold and trusts, so check today's before you sell.",
+        "US shares are priced in dollars. When the rupee gets stronger you lose a part of the gain; when it gets weaker you win a little."].map((t) => h("li", {}, t)))))));
+  }
+  const NO_THESIS = /^No thesis recorded/;                // an empty sentence: left out
+  const ranged = (r) => r && (isNum(r.low) && isNum(r.high) || L(r.low) || L(r.high));
+  function moreBox(C, signs) {                               // first in the fold: every check in words, the research in short, every forecast
+    const K = caseOf(C), o = C.outlook, fs = o ? arr(o.forecasts) : [];
+    return [C.what ? [h("h4", {}, "What this is"), h("p", { class: "tx" }, C.what)] : null,
+      arr(K.closes).length && both(C) ? [h("h4", {}, "Small changes that would turn the word"), h("ul", { class: "sc-p" }, ...K.closes.map((x) => h("li", {}, x.replace(/^Could easily change: (.)/, (m, a) => a.toUpperCase()))))] : null,
+      K.sure && !K.held && both(C) && !arr(K.closes).some((x) => x === K.sure) ? h("p", { class: "tx" }, K.sure) : null,
+      howScored(K).length ? [h("h4", {}, "About the score"), h("ul", { class: "sc-p" }, ...howScored(K).map((t) => h("li", {}, t)))] : null,
+      ...[["More good signs", K.for], ["More bad signs", K.against]].map(([t, xs]) => (arr(xs).length > 2 ? [h("h4", {}, t), h("ul", { class: "sc-p" }, ...arr(xs).slice(2).map((p) => h("li", {}, p.text, " ", srcOf(p))))] : null)),
+      signs || null,
+      K.legal ? [h("h4", {}, "Court cases, inquiries and disputed bills"), h("ul", { class: "sc-p" }, ...(arr(K.legal.rows).length ? K.legal.rows.map((m) => h("li", {}, h("b", {}, m.label + ". "), m.text, " ", srcOf(m.source))) : [h("li", {}, "None found.")])),
+        h("p", { class: "cite" }, `Searched on ${longDay(K.legal.on)}: ${K.legal.where}.`), isNum(K.strength) && K.legal.rule ? h("details", { class: "drv" }, h("summary", {}, "How they count in the score"), h("p", { class: "cite" }, K.legal.rule)) : null] : null,
+      K.arm && arr(K.arm.rows).length ? [h("h4", {}, "Its loan business, checked like a bank"), h("div", { class: "five" }, ...fiveRows(K.arm.rows))] : null,
+      K.not_rare ? h("p", { class: "tx" }, h("b", {}, "Why it is not a rare chance. "), K.not_rare) : null,
+      K.label ? h("p", { class: "tx" }, h("b", {}, "Price level, for information: "), K.label) : null,
+      C.thesis && !L(C.thesis) && !NO_THESIS.test(C.thesis) ? [h("h4", {}, C.kind || K.kind && K.kind !== "company" ? "Our view today" : "Thesis today", C.as_of ? h("span", { class: "cite" }, " · ", longDay(C.as_of)) : null), h("p", { class: "tx" }, C.thesis)] : null,
+      arr(C.points).length ? [h("h4", {}, "Key points from the research"), h("ul", { class: "sc-p" }, ...arr(C.points).slice(0, 3).map((p) => h("li", {}, p.text, " ", srcLine(p))))] : null,
+      C.risk && !L(C.risk) ? [h("h4", {}, "What could go wrong"), h("p", { class: "tx" }, C.risk)] : null,
+      fs.length && !L(fs[0].value) ? [h("h4", {}, "Every forecast used"), h("ul", { class: "sc-f" }, ...fs.map((f) => h("li", {},
+        h("b", {}, f.who), h("span", {}, num(f.value, o.unit)), h("span", {}, whole(f.pct)), srcLine(f)))), o.text && !ownTarget(o) ? h("p", { class: "cite" }, L(o.text) ? o.text : o.text.replace(HOPE + " ", "")) : null] : null].flat(2).filter(Boolean);
+  }
+  /* the rare chance block, on top of the page: at most two names, or why there is none and the closest ones */
+  function chanceBox(s) {
+    let box = $("#chance");
+    if (!box) { box = h("section", { class: "box eqchance", id: "chance", "aria-label": "New money today" }); $("main.pane").before(box); }   // an old cached index.html has none
+    const c = s.chance, A = s.assets ? arr(s.assets.items) : [];
+    beforeAct();
+    box.hidden = c === undefined;                         // data from before this block existed
+    if (box.hidden) return;
+    const here = new Set([...MKS.flatMap((k) => arr(s.markets && s.markets[k] && s.markets[k].stocks)), ...A].map((x) => x.symbol));   // the others have no card
+    const go = (sym, text) => { if (!here.has(sym)) return h("b", {}, text); const b = h("button", { type: "button", class: "gsel2" }, text); b.onclick = () => { const it = items.find((x) => x.st.symbol === sym); if (it) select(it, true); }; return b; };
+    const ok = c ? arr(c.pass) : [], near = c ? arr(c.near) : [], back = c ? arr(c.held_back) : [];
+    const idx = A.find((a) => a.kind === "index"), IK = caseOf(idx && cardOf(idx));
+    const nm = (a) => shortName(a.name) || a.symbol, first = (a) => nm(a) + (a.kind === "index" ? " (a fund holding India's 50 largest companies)" : ""), and = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0]);
+    const funds = A.filter((a) => cardOf(a) && sigOf(cardOf(a)) === "Buy slowly" && !wordWaits(cardOf(a))).map(first), rare = ok.filter((p) => !back.includes(p.symbol)).map((p) => p.name);
+    const stocks = !c ? "No stock could be judged yet." : rare.length ? `Rare chance: ${and(rare)}, a small part, in three parts.` : ok.length ? `${and(ok.map((p) => p.name))} passes every check, but there is fresh bad news to look at first.` : "No single stock is a rare chance.";
+    const lead = funds.length ? `${and(funds)}, slowly. ${stocks}` : rare.length ? `${stocks} No fund here is a buy.` : `Nothing on this page is a buy. ${stocks}`;     // his real question first; every word from today's data
+    const was = box.querySelector("details"), open = was ? was.open : ok.length > 0;       // closed, unless there is one to look at
+    box.replaceChildren(h("details", open ? { open: "" } : {}, h("summary", {}, h("h2", {}, "New money today"), h("span", { class: "tx" }, lead)),
+      h("div", { class: "cw" }, ...(ok.length ? ok.map((p) => h("p", { class: "tx" }, go(p.symbol, p.name), `. ${p.why}`, back.includes(p.symbol) ? h("b", {}, " Wait: there is fresh bad news to look at first.") : null))
+        : [h("p", { class: "tx" }, c && c.crash ? "The whole market is down, and in a crash no single company qualifies. " : "", "A rare chance is an excellent company whose price fell hard for a reason that can pass. ", c ? "No stock is one today" : "No stock could be judged yet", idx && IK.signal === "Buy slowly" && !IK.wait ? [", so new money goes to an index fund first: ", go(idx.symbol, nm(idx)), "."] : "."),
+          near.length ? h("div", { class: "near" }, ...near.map((p) => h("p", { class: "tx" }, h("span", { class: "dim" }, "Close, but no: "), go(p.symbol, p.name), ". ", p.why,
+            p.change ? h("span", { class: "chg" }, "Would change it: ", p.change) : null))) : null,
+          h("p", { class: "cite" }, "A big fall alone is no reason to buy. In a crash of the whole market the answer is always the index fund."),
+          h("details", { class: "drv" }, h("summary", {}, "Why a big fall is not enough"), h("p", { class: "cite" }, "In our own past test of 33 such cases, 11 beat the whole market after 3 years.")),
+          c && c.date ? h("p", { class: "cite" }, `Searched ${longDay(c.date)}. `, c.missed) : null]).filter(Boolean))));
   }
 
   /* ---------------- Holdings box ---------------- */
@@ -138,24 +345,22 @@
     if (s.pending) tags.push(h("span", { class: "plan" }, "Just added"));
     if (owner() && waitingFor(s.ref)) tags.push(h("span", { class: "plan" }, "Waiting for the PC"));
     if (big(s)) tags.push(h("span", { class: "pri p1" }, "Big move"));
+    if (behind(s.last_date, x.top)) tags.push(behind(s.last_date, x.top));
     if (s.muted) tags.push(h("span", { class: "pri" }, "News muted"));
     if (s.review && s.review.view) tags.push(h("span", { class: "plan" }, "Review ready"));
     else if (s.review_requested) tags.push(h("span", { class: "plan" }, "Review asked"));
-    if (owner() && s.position) tags.push(h("span", { class: "pos" }, "My position"));
-    const V = s.view && typeof s.view === "object" ? s.view : null;   // the agent's own view (not the page's fallback)
-    if (V && V.stance && !L(V.stance)) tags.push(h("span", { class: "stance sm " + stanceKind(V.stance) }, V.stance));
     const r = h("div", { class: "row eqrow", tabindex: "-1", "data-ref": s.ref },
       h("div", {},
-        h("div", { class: "t" }, h("span", { class: "tk" }, s.symbol), " ", h("span", { class: "nm" }, s.name || "")),
-        note ? h("div", { class: "pv nt" }, "Note: ", note)
-          : latest ? h("div", { class: "pv" }, latest.title)
-          : h("div", { class: "pv" }, s.pending ? "Fetching price and news." : "No headlines."),
+        h("div", { class: "t" }, h("span", { class: "nm" }, s.name || s.symbol), s.name && s.name !== s.symbol ? [" ", h("span", { class: "tk" }, s.symbol)] : null),
+        rowCard(s) || (latest && !s.pending ? h("div", { class: "pv" }, latest.title)
+          : h("div", { class: "pv" }, s.pending ? "Fetching price and news." : "No headlines.")),
+        note ? h("div", { class: "pv nt" }, "Note: ", note) : null,
         tags.length ? h("div", { class: "m" }, ...tags) : null),
       h("div", { class: "eqr" },
         owner() ? h("span", { class: "hov" },
           h("button", { type: "button", class: "ib", "data-a": s.muted ? "unmutestock" : "mutestock", title: s.muted ? "News pings for this stock back on (M)" : "No news pings for this stock (M)" }, s.muted ? "Unmute" : "Mute news"),
-          h("button", { type: "button", class: "ib", "data-a": "review", title: "Ask for a long-term view of this position in a digest within about 15 minutes (R)" }, "Review")) : null,
-        h("span", { class: "nums" },
+          h("button", { type: "button", class: "ib", "data-a": "review", title: "Ask for a long-term view of this stock in a digest within about 15 minutes (R)" }, "Review")) : null,
+        h("span", { class: "nums" }, own(cardOf(s) && both(cardOf(s)) ? caseOf(cardOf(s)) : {}),
           h("span", { class: "px", title: `Price, ${asOf(s) || "latest"}` }, money(priceOf(s), m.currency)),
           tip(move(moveOf(s), 1), T1D), tip(move(s.chg_7d_pct, 1), T7D), tip(move(s.chg_1m_pct, 1), T1M, "c1m"))));
     r.querySelectorAll(".ib").forEach((b) => b.onclick = (e) => { e.stopPropagation(); select(x); act(x, b.dataset.a); });
@@ -164,20 +369,22 @@
   function holdings(D) {
     const box = $("#list"), keep = box.scrollTop;
     box.replaceChildren();
-    if (!$("#legend")) box.before(h("p", { class: "eqlegend", id: "legend" }));   // an old cached index.html has none
-    $("#legend").replaceChildren(h("b", {}, "1D"), " today vs previous close · ", h("b", {}, "7D"), " vs 7 days ago · ",
-      h("b", {}, "1M"), " vs 1 month ago");
+    if (!$("#legend")) box.before(h("div", { class: "eqlegend", id: "legend" }));   // an old cached index.html has none
+    const how = $("#legend details"), wasOpen = !!(how && how.open);       // a refresh never closes what he opened
+    $("#legend").replaceChildren(h("span", { class: "ln" }, "The word follows the score out of 100: ", ...BANDS.flatMap(([n, w], i) => [i ? " · " : "", h("span", { class: "nw" }, h("b", {}, n), " " + w)]), ". Hold means keep it, don't buy more."),
+      h("details", { class: "drv", open: wasOpen ? "" : null }, h("summary", {}, "How the word is chosen"), h("p", {}, "One company alone needs more than the number for a buy: it must be a rare chance, an excellent company whose price fell hard for a reason that can pass. Under 45 is Reduce only when the business has failed two key checks, has one of the two strongest warnings, or has an open inquiry into its accounts; otherwise the score stops at 45. Some are judged without a score.")));
     for (const { key, m, stocks } of D.mk) {
       if (!stocks.length) continue;
       const ao = groupAsOf(stocks);                       // the column heads say what each number is
       box.append(h("div", { class: "grp eqgrp", id: "g-" + key },
-        h("span", { class: "gl" }, `${m.name || key} · ${m.open ? "open" : "closed"}`, ao ? h("span", { class: "ao" }, ` · prices ${ao}`) : null),
-        h("span", { class: "cols" },
+        h("span", { class: "gl" }, `${m.name || key} · ${m.open ? "open" : "closed"}`, ao ? h("span", { class: "ao" }, ` · prices ${ao}`) : null, indexMove(m)),
+        h("span", { class: "cols" }, h("span", { class: "own" }),
           h("span", { title: `Price in ${m.currency || "the market's currency"}, ${ao || "latest"}` }, `Price ${cur(m.currency)}`.trim()),
           h("span", { title: T1D }, "1D"), h("span", { title: T7D }, "7D"), h("span", { title: T1M, class: "c1m" }, "1M"))));
-      stocks.forEach((st) => box.append(bind({ st, m, key, ref: st.ref })));
+      const top = newest(stocks.map((st) => st.last_date));
+      stocks.forEach((st) => box.append(bind({ st, m, key, ref: st.ref, top })));
     }
-    if (!box.children.length) box.append(h("div", { class: "empty" }, "No holdings yet."));
+    if (!box.children.length) box.append(h("div", { class: "empty" }, "No stocks yet."));
     $("#n-hold").textContent = D.all.length ? `${D.all.length} ${D.all.length === 1 ? "stock" : "stocks"}` : "";
     box.scrollTop = keep;
     box.onscroll = () => { spyBox = "list"; spy(box); };
@@ -185,28 +392,30 @@
   function bind(x) {
     const r = stockRow(x);
     items.push(x);
-    r.onclick = () => select(x);
+    r.onclick = () => tap(x);
     if (sel && sel.ref === x.ref) r.classList.add("sel");
     return r;
   }
 
-  /* ---------------- Assets box (2026-12-13): India's gold, silver, REITs and indices; buy signals from price rules ---------------- */
-  const sigOn = (a) => !!(a.signal && a.signal.on);
+  /* ---------------- Assets box (2026-12-13): India's gold, silver, REITs and indices. 2026-12-22: the case for and
+     against each one comes first and is always there; the price rules are a separate "Price check" ---------------- */
   const ST = { on: "on", off: "off", na: "na" };
+  const STYPE = { primary: "first-hand", official: "official", news: "news", broker: "broker", company: "company" };
+  const unitOf = (a) => (a.kind === "index" ? "points" : "INR");        // an index has a level, not a price
+  const trustName = (n) => String(n || "").replace(/ REIT$/, "");      // its group already says "Property trusts"
   function assetRow(x) {
     const a = x.st, tags = [];
     if (a.pending) tags.push(h("span", { class: "plan" }, "Waiting for prices"));
+    else if (behind(a.price_date, x.top)) tags.push(behind(a.price_date, x.top));
     else if (a.stale) tags.push(h("span", { class: "pri" }, "Old price"));
-    if (sigOn(a)) tags.push(h("span", { class: "plan" }, "Buy signal on"));
-    else if (a.signal && a.signal.rules_on) tags.push(h("span", { class: "dimtag" }, `${a.signal.rules_on} of ${a.signal.need} rules`));
     const r = h("div", { class: "row eqrow", tabindex: "-1", "data-ref": a.ref },
-      h("div", {}, h("div", { class: "t" }, h("span", { class: "tk" }, a.symbol), " ", h("span", { class: "nm" }, a.name || "")),
+      h("div", {}, h("div", { class: "t" }, h("span", { class: "nm" }, trustName(shortName(a.name)) || a.symbol), a.name && a.name !== a.symbol ? [" ", h("span", { class: "tk" }, a.symbol)] : null), rowCard(a),
         tags.length ? h("div", { class: "m" }, ...tags) : null),
-      h("div", { class: "eqr" }, h("span", { class: "nums" },
-        h("span", { class: "px", title: a.price_date ? `Close ${a.price_date}` : "" }, money(a.price, "INR")),
+      h("div", { class: "eqr" }, h("span", { class: "nums" }, own(caseOf(cardOf(a))),
+        h("span", { class: "px", title: a.price_date ? `Close ${a.price_date}` : "" }, a.kind === "index" && isNum(a.price) ? [money(a.price, ""), h("span", { class: "pu" }, " points")] : money(a.price, "INR")),
         tip(move(a.chg_pct, 1), T1D), tip(move(a.chg_1m_pct, 1), T1M, "c1m"), tip(move(a.chg_1y_pct, 1), "1Y: vs the close 1 year ago"))));
     items.push(x);
-    r.onclick = () => select(x);
+    r.onclick = () => tap(x);
     if (sel && sel.ref === x.ref) r.classList.add("sel");
     return r;
   }
@@ -214,20 +423,20 @@
     const box = $("#alist"), keep = box.scrollTop;
     box.replaceChildren();
     const A = D.A;
-    $("#alegend").replaceChildren(A ? `A buy signal is on when ${A.need_rules} of an asset's price rules are on. Pick an asset for its chart and rules.` : "");
+    $("#alegend").replaceChildren(A ? "Only compare scores of the same kind: a fund, a property trust and a company are scored on different checks." : "");
     let last = null;
+    const top = newest(D.assets.map((a) => a.price_date));
     D.assets.forEach((a, i) => {
       if (a.group !== last) {
         last = a.group;
         box.append(h("div", { class: "grp eqgrp", id: i === 0 ? "g-assets" : null },
           h("span", { class: "gl" }, a.group || "Assets"),
-          i === 0 ? h("span", { class: "cols" }, h("span", {}, "Price ₹"), h("span", { title: T1D }, "1D"), h("span", { title: T1M, class: "c1m" }, "1M"), h("span", {}, "1Y")) : null));
+          i === 0 ? h("span", { class: "cols" }, h("span", { class: "own" }), h("span", { title: "Rupees for one unit; the Nifty 50 is an index, in points" }, "Price"), h("span", { title: T1D }, "1D"), h("span", { title: T1M, class: "c1m" }, "1M"), h("span", {}, "1Y")) : null));
       }
-      box.append(assetRow({ st: a, m: { currency: "INR" }, key: "assets", ref: a.ref, asset: true }));
+      box.append(assetRow({ st: a, m: { currency: "INR" }, key: "assets", ref: a.ref, asset: true, top }));
     });
     if (!D.assets.length) box.append(h("div", { class: "empty" }, "No assets yet."));
-    const n = D.assets.filter(sigOn).length;
-    $("#n-assets").textContent = D.assets.length ? (n ? `${n} buy ${n === 1 ? "signal" : "signals"} on` : `${D.assets.length} watched`) : "";
+    $("#n-assets").textContent = D.assets.length ? `${D.assets.length} watched` : "";
     box.scrollTop = keep;
     box.onscroll = () => { spyBox = "alist"; spy(box); };
   }
@@ -248,53 +457,66 @@
     ma.forEach((v, i) => (isNum(v) ? seg.push(`${X(i)},${Y(v)}`) : flush()));
     flush();
     return h("figure", { class: "afig" }, svg,
-      h("figcaption", { class: "cite" }, h("span", {}, `${fmtDay(String(a.from).slice(0, 10))} to ${fmtDay(String(a.to).slice(0, 10))}`),
+      h("figcaption", { class: "cite" }, h("span", {}, `${longDay(a.from)} to ${longDay(a.to)}`),
         h("span", {}, "solid: close · dashed: ", String((a.rules.find((r) => r.id === "trend") || {}).label || "").replace(/^Under the /, "")),
-        h("span", {}, `${money(lo, "INR")} to ${money(hi, "INR")}`)));
+        h("span", {}, `${money(lo, unitOf(a))} to ${money(hi, unitOf(a))}`)));
   }
-  function researchBlock(a) {
-    const R = a.research;
-    if (!sigOn(a)) return null;
-    const sec = h("div", { class: "vsec" }, h("h4", {}, "What trusted research says"));
-    if (!R) { sec.append(h("p", { class: "dim" }, "Not read yet. It is read once when the signal turns on.")); return sec; }
-    if (R.skipped) { sec.append(h("p", { class: "dim" }, `Research skipped: ${R.skipped}.`)); return sec; }
-    if (!R.summary) { sec.append(h("p", { class: "dim" }, R.note || "No trusted source found.")); return sec; }
-    const word = { agree: "Agrees with the signal", disagree: "Disagrees with the signal", mixed: "Mixed" }[R.verdict] || R.verdict;
-    sec.append(h("div", { class: "vs" }, h("span", { class: "stance " + (R.verdict === "disagree" ? "warn" : R.verdict === "agree" ? "add" : "") }, word),
-        h("span", { class: "cite" }, "read ", when(R.at))),
-      h("p", { class: "tx" }, R.summary),
-      R.reasoning ? h("p", { class: "tx dim" }, "Reasoning: ", R.reasoning) : null,
-      arr(R.drivers).length ? h("ul", { class: "pts" }, ...arr(R.drivers).map((q) => h("li", {}, h("b", {}, q.name + ": "), q.reading + " ", ext(q.url, "›")))) : null,
-      arr(R.news).length ? h("ul", { class: "pts" }, ...arr(R.news).map((q) => h("li", {}, q.date ? h("span", { class: "cite" }, dayOf(q.date) + " ") : null, ext(q.url, q.headline + " ›")))) : null,
-      h("ul", { class: "pts" }, ...arr(R.sources).map((q) => h("li", {}, ext(q.url, (q.name || "Source") + " ›"),
-        q.date ? h("span", { class: "cite" }, ", ", dayOf(q.date)) : null))));
-    return sec;
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const longDay = (d) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || "")); const n = m ? null : /^(\d{4})-(\d{2})$/.exec(String(d || "")); return m ? `${+m[3]} ${MON[m[2] - 1]} ${m[1]}` : n ? `${MON[n[2] - 1]} ${n[1]}` : d || ""; };   // sources can be a year old
+  const srcDate = (q) => (q.date ? longDay(q.date) : "date not given");
+  /* The research behind an asset, in the same shape as a company's (message D, 22 Dec 2026). Its own lean and confidence stay on
+     record but are not shown: one card, one verdict */
+  function caseSigns(a) {
+    const C = a.case, S = Object.fromEntries(arr(C && C.sources).map((q) => [q.id, q]));
+    const from = (p) => h("span", { class: "cite" }, ...arr(p.source_ids).map((id) => S[id]).filter(Boolean).flatMap((q, i) => [i ? " · " : null, ext(q.url, q.publisher), ", ", srcDate(q)]), p.from ? ` · checked ${longDay(p.from)}` : null);
+    return !C ? null : [["Good signs", C.for], ["Bad signs", C.against]].map(([title, ps]) => (arr(ps).length ? [h("h4", {}, title), h("ul", { class: "sc-p cpts" }, ...arr(ps).map((p) =>
+      h("li", {}, h("b", {}, String(p.title || "").replace(/\.$/, "") + ". "), p.text, " ", p.quote ? null : from(p),
+        p.quote ? [p.quote_words ? h("span", { class: "tx qw" }, p.quote_words) : null, h("span", { class: "cq" }, "\u201c", p.quote, "\u201d ", from(p))] : null)))] : null)).flat();
+  }
+  function caseBlock(a) {
+    const C = a.case, st = a.case_status || {};
+    const note = st.text ? h("p", { class: "cnote" + (st.state === "failed" ? " warn" : "") }, st.text) : null;
+    if (!C) return h("div", { class: "acase" }, note || h("p", { class: "dim" }, "No research has been written yet."));
+    const S = Object.fromEntries(arr(C.sources).map((q) => [q.id, q]));
+    const lines = (title, xs) => (arr(xs).length ? [h("h4", {}, title), h("ul", { class: "sc-p" }, ...arr(xs).map((q) => h("li", {}, q)))] : []);
+    return h("div", { class: "acase" }, ...[note, ...lines("What would change this view", C.change_mind), ...lines("What we could not find or check", C.gaps),
+      ...(arr(C.facts).length ? [h("h4", {}, "Key figures"), h("ul", { class: "cfacts" }, ...arr(C.facts).map((f) => {
+        const q = S[f.source_id];
+        return h("li", {}, h("span", { class: "fl" }, f.label), h("span", { class: "fv" }, f.value),
+          h("span", { class: "cite" }, f.period, q ? [f.period ? " · " : null, ext(q.url, q.publisher)] : null, f.from ? [" · checked ", longDay(f.from)] : null));
+      }))] : []),
+      h("p", { class: "cite" }, "Research written ", longDay(C.as_of), C.by === "agent" ? " by this agent." : " by cloud research."),
+      fold("asrc", "Sources", arr(C.sources).length, h("ul", { class: "pts" }, ...arr(C.sources).map((q) =>
+        h("li", {}, ext(q.url, q.title), h("span", { class: "cite" }, " · ", q.publisher, `, ${STYPE[q.type] || "source"}, `, srcDate(q)))))),
+      arr(a.case_history).length ? fold("ahist", "Earlier versions", arr(a.case_history).length, ...arr(a.case_history).map((v) =>
+        h("div", { class: "rs" }, h("div", { class: "cite" }, longDay(v.as_of), " · replaced ", longDay(v.replaced)),
+          h("p", { class: "tx" }, v.text), h("ul", { class: "pts" }, ...arr(v.changed).map((q) => h("li", {}, q)))))) : null].filter(Boolean));
   }
   function assetDetail(x) {
-    const a = x.st, wrap = h("div", { class: "eqd" }, h("h2", { class: "d-h" }, a.name || a.symbol),
-      h("p", { class: "d-sub" }, [a.symbol, a.group, "NSE"].filter(Boolean).join(" · "), a.price_date ? ` · close ${dayOf(a.price_date)}` : ""));
-    if (a.pending) return (wrap.append(h("p", { class: "dim" }, "Waiting for the first price check.")), wrap);
-    wrap.append(h("div", { class: "eqpx" }, h("span", { class: "big" }, money(a.price, "INR")),
+    const a = x.st, wrap = h("div", { class: "eqd" }, h("h2", { class: "d-h" }, trustName(a.name) || a.symbol),
+      h("p", { class: "d-sub" }, [a.symbol, a.group, "NSE"].filter(Boolean).join(" · "), a.price_date ? ` · ${dayOf(a.price_date) === "today" && indiaOpen() ? "price" : "close"} ${dayOf(a.price_date)}${a.price_from ? ` on the ${a.price_from}` : ""}` : ""));
+    if (caseOf(cardOf(a)).about) wrap.append(h("p", { class: "tx dim about" }, caseOf(cardOf(a)).about));
+    const C = cardOf(a);
+    const full = (...b) => fold("full", "Full research", null, ...(C ? moreBox(C, caseSigns(a)) : []), ...b);
+    if (a.pending) { wrap.append(...[C ? shortCard(C, a.case_status) : null, full(caseBlock(a), h("p", { class: "dim" }, "Price check: waiting for the first price."))].filter(Boolean)); return wrap; }
+    wrap.append(h("div", { class: "eqpx" }, h("span", { class: "big" }, money(a.price, unitOf(a))),
       h("span", { class: "chg", title: T1D }, h("i", {}, "1D"), move(a.chg_pct)),
       h("span", { class: "chg", title: T1M }, h("i", {}, "1M"), move(a.chg_1m_pct)),
       h("span", { class: "chg" }, h("i", {}, "1Y"), move(a.chg_1y_pct)),
-      a.stale ? h("span", { class: "pri" }, "Old price") : null));
-    const ch = assetChart(a);
-    if (ch) wrap.append(ch);
-    const sg = a.signal || {};
-    const blk = h("section", { class: "eqview", "aria-label": "Buy signal" },
-      h("div", { class: "vh" }, h("h3", {}, "Buy signal"), h("span", { class: "nb" }, "Decision support, not advice")),
-      h("div", { class: "vs" }, h("span", { class: "stance " + (sg.on ? "add" : "") }, sg.on ? "On" : "Off"),
-        h("span", { class: "cite" }, sg.on ? `${sg.rules_on} of ${sg.of} rules${sg.since ? ", since " + when(sg.since) : ""}${sg.held ? ", rules slipping" : ""}`
-          : `${sg.rules_on || 0} of ${sg.of || 0} rules on, ${sg.need} needed`)),
+      a.stale ? h("span", { class: "pri" }, "Old price") : null), ...(C ? [shortCard(C, a.case_status)] : []));
+    const sg = a.signal || {}, ch = assetChart(a);
+    const blk = h("section", { class: "eqview", "aria-label": "Price check" },
+      h("div", { class: "vh" }, h("h3", {}, "Price check")),
+      h("p", { class: "tx pcn" }, "This is about price only. It is not a reason to buy on its own."),
+      h("div", { class: "vs" }, h("span", { class: "stance" }, sg.on ? "Price signal on" : "Price signal off"),
+        h("span", { class: "cite" }, sg.on ? `${sg.since ? "since " + when(sg.since) : ""}${sg.held ? ", fading" : ""}` : `It turns on when ${sg.need} of the rules below are on.`)),
       h("ul", { class: "arules" }, ...arr(a.rules).map((r) => h("li", { class: "ar " + (ST[r.state] || "na") },
         h("span", { class: "dot", title: r.state === "on" ? "On" : r.state === "off" ? "Off" : "Not available" }),
         h("span", { class: "rl" }, h("b", {}, r.label), h("span", { class: "tx" }, r.reason))))));
-    const rb = researchBlock(a);
-    if (rb) blk.append(rb);
-    wrap.append(blk);
-    if (a.kind === "reit" && D_A && D_A.bond_note) wrap.append(h("p", { class: "cite" }, D_A.bond_note));
-    wrap.append(h("div", { class: "r52row" }, h("i", {}, "52 weeks"), h("span", { class: "rng" }, ...range52({ range52: { low: a.low52, high: a.high52 }, now: { price: a.price } }, "INR"))));
+    if (ch) blk.append(ch);
+    if (a.kind === "reit" && D_A && D_A.bond_note) blk.append(h("p", { class: "cite" }, D_A.bond_note));
+    if (ranged({ low: a.low52, high: a.high52 })) blk.append(h("div", { class: "r52row" }, h("i", {}, "52 weeks, closing prices"), h("span", { class: "rng" }, ...range52({ range52: { low: a.low52, high: a.high52 }, now: { price: a.price } }, unitOf(a)))));
+    wrap.append(full(caseBlock(a), blk));
     return wrap;
   }
   let D_A = null;
@@ -307,7 +529,7 @@
       box.append(h("div", { class: "grp", id: "g-briefs" }, h("span", {}, "Briefs · after each close"), h("span", {}, String(D.briefs.length))));
       for (const { m, b } of D.briefs) {
         box.append(h("div", { class: "eqbrief" },
-          h("div", { class: "bh" }, h("span", {}, `${m.name} brief`), h("span", {}, when(b.at))),
+          h("div", { class: "bh" }, h("span", {}, `${m.name} brief`), b.at ? h("span", {}, when(b.at)) : null),
           h("div", { class: "bt" }, b.headline),
           arr(b.macro).length ? h("ul", {}, ...arr(b.macro).slice(0, 2).map((t) => h("li", {}, t))) : null));
       }
@@ -324,7 +546,10 @@
       g.lastChild.onclick = () => { body.hidden = !body.hidden; g.lastChild.textContent = body.hidden ? `Show ${D.old.length}` : "Hide"; };
       box.append(g, body);
     }
-    if (!box.children.length) box.append(h("div", { class: "empty" }, "No briefs or headlines yet."));
+    const none = !box.children.length, next = D.mk.map((x) => ({ at: x.m.next_brief_at, name: x.m.name })).filter((x) => x.at && !L(x.at)).sort((a, b) => a.at.localeCompare(b.at))[0];
+    if (owner() && next) box.prepend(h("div", { class: "empty" }, `Next brief ${when(next.at)} (${next.name}).`));
+    else if (none) box.append(h("div", { class: "empty" }, "No headlines in the last days."));
+    box.closest(".box").hidden = none && !owner();        // a visitor sees no empty box
     $("#n-news").textContent = D.newsN ? `${D.newsN} in the last 3 days` : "";
     box.scrollTop = keep;
     box.onscroll = () => { spyBox = "nlist"; spy(box); };
@@ -339,29 +564,63 @@
   }
 
   /* ---------------- the selected stock ---------------- */
+  /* On a phone the open card is one step in the browser's history, so Back closes it instead of leaving the page */
+  const stepped = () => !!(history.state && history.state.eqCard);
+  const step = () => { if (narrow() && !stepped()) history.pushState({ ...(history.state || {}), eqCard: 1 }, ""); };
+  function shut() {
+    const row = document.querySelector(".eqrow.sel");
+    sel = null;
+    document.querySelectorAll(".inline-detail").forEach((e) => e.remove());
+    document.querySelectorAll(".eqrow.sel").forEach((r) => r.classList.remove("sel"));
+    if (row) row.scrollIntoView({ block: "nearest" });
+  }
+  addEventListener("popstate", () => { if (narrow() && !stepped() && document.querySelector(".inline-detail")) shut(); });
+  function tap(x) {                                       // on a phone a second tap on the open row closes its card
+    spyBox = x.asset ? "alist" : "list"; spy(document.getElementById(spyBox));      // the tab follows the row he picked
+    if (!narrow() || !sel || sel.ref !== x.ref || !document.querySelector(".inline-detail")) { step(); return select(x); }
+    shut();
+    if (stepped()) history.back();
+  }
+  function below() {                                      // "More below" while the right side has more than it shows
+    const box = $("#detail");
+    let m = box.querySelector(":scope > .dmore");
+    if (!m) { m = h("div", { class: "dmore", "aria-hidden": "true" }, h("span", {}, "More below \u25BE")); box.append(m); }
+    const end = Math.min(innerHeight - 14, $(".lcol") ? Math.max($(".lcol").getBoundingClientRect().bottom, 0) || innerHeight : innerHeight);
+    box.style.maxHeight = narrow() ? "" : Math.max(360, Math.min(innerHeight - 26, end - Math.max(12, box.getBoundingClientRect().top))) + "px";       // its head and its foot both stay on the screen
+    m.classList.toggle("off", box.scrollHeight - box.clientHeight - box.scrollTop < 60);
+  }
+  addEventListener("scroll", () => { if (!narrow() && sel) below(); }, { passive: true });
+  let linked = false;
   function select(x, reveal) {
     if (adding) closeAdd();
     const same = !!(sel && sel.ref === x.ref);              // a re-render of the same stock keeps where he had scrolled
     sel = x;
+    if (!same) folds.full = linked;                        // a card always opens with its Full research closed, except from a link to its digest
+    linked = false;
     document.querySelectorAll(".eqrow").forEach((r) => r.classList.toggle("sel", r.dataset.ref === x.ref));
     const d = detail(x);
     if (narrow()) {
       document.querySelectorAll(".inline-detail").forEach((e) => e.remove());
       const row = document.querySelector(`.eqrow[data-ref="${CSS.escape(x.ref)}"]`);
       d.classList.add("inline-detail"); d.onclick = (e) => e.stopPropagation();
-      if (row) { row.append(d); if (reveal) row.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      if (row) { row.append(d); if (reveal) step(); if (reveal) row.scrollIntoView({ behavior: "smooth", block: "start" }); }
     } else {
       const keep = same ? $("#detail").scrollTop : 0;
       $("#detail").replaceChildren(d);
       $("#detail").scrollTop = keep;
+      $("#detail").onscroll = below; below();
+      new ResizeObserver(below).observe(d);
       if (reveal) { const row = document.querySelector(`.eqrow[data-ref="${CSS.escape(x.ref)}"]`); row && row.scrollIntoView({ block: "nearest" }); }
     }
   }
-  const cite = (p, lead = " · ") => (p && (p.source || p.date) ? h("span", { class: "cite" }, lead,
-    p.url && /^https?:\/\//.test(p.url) ? h("a", { href: p.url, target: "_blank", rel: "noopener" }, p.source || "source") : (p.source || ""),
-    p.date ? `, ${L(p.date) ? p.date : fmtDay(String(p.date).slice(0, 10))}` : "") : null);
+  function cite(p, lead = " · ") {                          // "Reuters, 3 Dec": no comma when only the date is known
+    if (!p || !(p.source || p.date)) return null;
+    const link = p.url && /^https?:\/\//.test(p.url), who = p.source || (link ? "source" : "");
+    return h("span", { class: "cite" }, lead, link ? h("a", { href: p.url, target: "_blank", rel: "noopener" }, who) : who,
+      who && p.date ? ", " : "", p.date ? (L(p.date) ? p.date : fmtDay(String(p.date).slice(0, 10))) : "");
+  }
   const ptItem = (p) => h("li", {}, typeof p === "string" || L(p) ? p : (p && p.text) || "", p && typeof p === "object" ? cite(p) : null);
-  const pts = (a) => (arr(a).length ? h("ul", { class: "pts" }, ...arr(a).map(ptItem)) : h("p", { class: "dim" }, "Nothing recorded yet."));
+  const pts = (a) => (arr(a).length ? h("ul", { class: "pts" }, ...arr(a).map(ptItem)) : null);
   function range52(s, c) {
     const r = s.range52 || {}, p = priceOf(s);
     if (!isNum(r.low) || !isNum(r.high)) return [L(r.low) || L(r.high) ? h("span", {}, money(r.low, c), " – ", money(r.high, c)) : "Not available yet"];
@@ -386,12 +645,13 @@
   /* The stock page, top to bottom: price line; MY POSITION NOW (stance, why, what's become shaky,
      expected return) always open; the owner's buttons and note; then folds: Latest research, News (newest 3, "Show
      all"), Why I own it (closed). Fold states are kept across re-renders and stocks (the page re-reads every 30 s). */
-  const folds = { digest: true, research: true, news: true, own: false }, showAll = {};
+  const folds = { full: false, digest: false, research: false, news: false, own: false }, showAll = {};
   function fold(key, title, count, ...body) {
     const d = h("details", { class: "eqfold", "data-fold": key, open: folds[key] ? "" : null },
       h("summary", {}, h("span", { class: "st" }, title), count ? h("span", { class: "sc" }, String(count)) : null),
       h("div", { class: "fb" }, ...body));
     d.addEventListener("toggle", () => { folds[key] = d.open; });
+    if (key === "full") d.firstChild.addEventListener("click", () => { if (!d.open) setTimeout(() => d.scrollIntoView({ block: "start", behavior: "smooth" }), 60); });      // what he opened starts at the top of what he sees
     return d;
   }
   function capped(key, nodes, n = 3) {                    // the newest n, the rest behind "Show all N"
@@ -455,7 +715,7 @@
     const st = DSTAT[D.status];
     return [
       h("div", { class: "dgh" }, st ? h("span", { class: "dgs" + (/weak|risk|broken/.test(D.status) ? " warn" : "") }, st) : null,
-        h("span", { class: "cite" }, when(D.at), s.digest_time ? ` · its time: ${s.digest_time}` : "")),
+        D.at ? h("span", { class: "cite" }, when(D.at), s.digest_time ? ` · its time: ${s.digest_time}` : "") : null),      // a visitor's copy has neither
       h("p", { class: "dgt" }, D.title),
       D.take ? h("p", { class: "tx" }, D.take) : null,
       arr(D.points).length ? h("ul", { class: "pts" }, ...arr(D.points).filter((q) => q && q.text).map((q) =>
@@ -466,7 +726,7 @@
   }
   function readBox(s) {                                   // the research reader's newest read (web search, a design rule)
     const r = s.research_read && typeof s.research_read === "object" ? s.research_read : null;
-    if (!r || !arr(r.reports).length) return [];
+    if (!r || !arr(r.reports).length || L(r.consensus)) return [];
     return [h("div", { class: "rread" },
       h("h4", {}, "What the latest reports say", h("span", { class: "cite" }, " · read ", when(r.at))),
       r.consensus ? h("p", { class: "tx" }, r.consensus) : null,
@@ -477,12 +737,31 @@
         h("ul", { class: "pts" }, ...arr(x.points).map((q) => h("li", {}, q))),
         h("div", { class: "cite" }, ext(x.url, (x.title || "Source") + " ›")))))];
   }
+  const OWN_TARGET = "My own target";                      // core.py position_view's word for it
+  /* He owns shares of it: a quantity above 0, or, when he gave none, a buy price (card.py _held is the same rule). */
+  const held = (s) => { const p = s.position; return !!p && (p.qty != null ? L(p.qty) || p.qty > 0 : p.avg_cost != null); };
+  const editLabel = (s) => (held(s) ? "Edit my position and thesis" : s.position ? "Edit my target and thesis" : "Add my position and thesis");
+  /* A visitor's copy has no blurred part: whatever is locked is left out, and so is a heading with nothing under it */
+  function dropLocked(root) {
+    if (owner()) return root;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hit = [];
+    for (let n = w.nextNode(); n; n = w.nextNode()) if (SUI.hasLock(n.data) || n.parentElement.closest(".sui-locked")) hit.push(n);
+    const heads = [...root.querySelectorAll("h3, h4")].filter((t) => t.nextElementSibling);
+    hit.forEach((n) => { const el = n.parentElement && n.parentElement.closest("li, p, .rs, .kv, .dgh, div"); if (el && el !== root) el.remove(); });
+    root.querySelectorAll("ul").forEach((u) => { if (!u.children.length) u.remove(); });
+    if (hit.length) heads.forEach((t) => { if (!t.nextElementSibling || /^H[34]$/.test(t.nextElementSibling.tagName)) (t.closest(".sc-s, .vsec") || t).remove(); });
+    return root;
+  }
   function detail(x) {
-    if (x.asset) return assetDetail(x);
+    const d = dropLocked(x.asset ? assetDetail(x) : stockDetail(x)), f = d.querySelector('[data-fold="full"]');
+    if (f && !f.querySelector(".eqfold") && f.querySelector(".fb").textContent.trim().length < 300) f.remove();        // a fold with next to nothing in it
+    return d;
+  }
+  function stockDetail(x) {
     const s = fx(x.st), m = x.m, c = m.currency, T = s.thesis || null, own = owner();
     const brief = m.brief || {}, micro = arr(brief.micro).find((y) => y && y.symbol === s.symbol);
     const ao = asOf(s);
-    const sub = [s.symbol, s.sector, m.name].filter((v) => v && !L(v)).join(" · ");
+    const sub = [s.symbol, L(s.sector) ? s.sector : String(s.sector || "").replace("FMCG", "Everyday goods"), m.name].filter((v) => v && !L(v)).join(" · ");
     const wrap = h("div", { class: "eqd" },
       h("h2", { class: "d-h" }, s.name || s.symbol),
       h("p", { class: "d-sub" }, sub, ao ? ` · price ${ao}` : ""),
@@ -490,15 +769,20 @@
         h("span", { class: "chg", title: T1D }, h("i", {}, "1D"), move(moveOf(s))),
         h("span", { class: "chg", title: T7D }, h("i", {}, "7D"), move(s.chg_7d_pct)),
         h("span", { class: "chg", title: T1M }, h("i", {}, "1M"), move(s.chg_1m_pct)),
-        big(s) ? h("span", { class: "pri p1" }, "Big move") : null),
-      spark(s.history_1m || s.history),
-      h("div", { class: "r52row" }, h("i", {}, "52 weeks"), h("span", { class: "rng" }, ...range52(s, c))));
+        big(s) ? h("span", { class: "pri p1" }, "Big move") : null));
+    const C = cardOf(s), rest = [];                       // `rest` goes behind the one "Full research" fold
+    const P = owner() && s.position;
+    if (P && P.avg_cost) wrap.append(h("p", { class: "cite" }, "You own this. Your cost is ", money(P.avg_cost, c, 0), " and your return so far is ", move(P.return_pct, 1), "."));
+    if (C) wrap.append(shortCard(C, null, true, s.name || s.symbol));
+    if (C) rest.push(...moreBox(C));
+    rest.push(spark(s.history_1m || s.history),
+      ...(ranged(s.range52) ? [h("div", { class: "r52row" }, h("i", {}, (s.range52 || {}).closing ? "52 weeks, closing prices" : "52 weeks, day's low to day's high"), h("span", { class: "rng" }, ...range52(s, c)))] : []));
 
     /* a-d: my position now (always open) */
-    const v = viewOf(s);
-    const blk = h("section", { class: "eqview", "aria-label": "My position now" },
-      h("div", { class: "vh" }, h("h3", {}, "My position now"), h("span", { class: "nb" }, "Decision support, not advice")),
-      h("div", { class: "vs" }, h("span", { class: "stance " + stanceKind(v.stance) }, v.stance),
+    const v = viewOf(s), has = held(s), nowT = has ? "My position now" : "Where this stock stands";
+    const blk = h("section", { class: "eqview", "aria-label": nowT },
+      h("div", { class: "vh" }, h("h3", {}, nowT), h("span", { class: "nb" }, "Decision support, not advice")),
+      h("div", { class: "vs" }, C ? null : h("span", { class: "stance " + stanceKind(v.stance) }, v.stance),   // the card's signal is the one word
         v.derived ? h("span", { class: "cite" }, "from my thesis")
           : v.updated ? h("span", { class: "cite" }, "updated ", L(v.updated) ? v.updated : when(v.updated)) : null));
     if (s.position) {                                     // his own holding: owner only, blurred for visitors (masked values)
@@ -512,45 +796,45 @@
         p.qty != null ? kv("Quantity", L(p.qty) ? p.qty : isNum(p.qty) ? p.qty.toLocaleString("en-IN") : "–",
           p.value != null ? h("span", { class: "cite" }, " · worth ", money(p.value, c, 0)) : null) : null));
     }
-    blk.append(h("div", { class: "vsec" }, h("h4", {}, "Why"), h("p", { class: "tx" }, v.why || "No reason recorded yet.")));
+    if (v.why && !(C && NO_THESIS.test(v.why))) blk.append(h("div", { class: "vsec" }, h("h4", {}, "Why"), h("p", { class: "tx" }, v.why)));
     if (s.review && s.review.view) {
-      blk.append(h("div", { class: "vsec review" }, h("h4", {}, "Latest review of my position"),
+      blk.append(h("div", { class: "vsec review" }, h("h4", {}, has ? "Latest review of my position" : "Latest review"),
         h("p", { class: "rv" }, s.review.view),
-        h("p", { class: "cite" }, s.review.from === "digest" ? `From the stock digest, ${when(s.review.at)}` : `From the ${m.name} brief, ${when(s.review.at)}`)));
+        h("p", { class: "cite" }, (s.review.from === "digest" ? "From the stock digest" : `From the ${m.name} brief`) + (s.review.at ? `, ${when(s.review.at)}` : ""))));
     } else if (s.review_requested && own) {
       blk.append(h("p", { class: "why" }, h("b", {}, "Review asked"), "A digest comes within 15 minutes."));
     }
     const sh = v.shaky.slice().sort(byDate);
-    blk.append(h("div", { class: "vsec" }, h("h4", {}, "What's become shaky", sh.length ? h("span", { class: "n" }, String(sh.length)) : null),
-      sh.length ? h("ul", { class: "pts" }, ...capped("shaky", sh.map(ptItem))) : h("p", { class: "dim" }, T ? "Nothing has turned shaky." : "Nothing recorded yet.")));
+    if (sh.length) blk.append(h("div", { class: "vsec" }, h("h4", {}, "What's become shaky", h("span", { class: "n" }, String(sh.length))),
+      h("ul", { class: "pts" }, ...capped("shaky", sh.map(ptItem)))));
     const er = v.er;
-    blk.append(h("div", { class: "vsec" }, h("h4", {}, "Expected return"),
-      er ? h("div", { class: "er" },
+    if (er) blk.append(h("div", { class: "vsec" }, h("h4", {}, er.basis === OWN_TARGET ? "To my own target" : C ? "To the analysts' target" : "Expected return"),
+      h("div", { class: "er" },
         h("span", { class: "erp" }, move(er.pct, 1)),
-        h("span", { class: "tx" }, "to ", money(er.target, er.currency || c), er.basis ? [" · ", er.basis] : null),
+        h("span", { class: "tx" }, "to ", money(er.target, er.currency || c), er.basis && er.basis !== OWN_TARGET ? [" · ", er.basis] : null),
         (() => { const lead = [er.analysts != null && !L(er.analysts) ? `${er.analysts} analysts` : null, er.rating && !L(er.rating) ? er.rating : null].filter(Boolean).join(" · ");
-          return h("p", { class: "cite" }, lead, cite(er, lead ? " · " : "")); })())
-        : h("p", { class: "dim" }, "No sourced target yet.")));
-    wrap.append(blk);
+          return h("p", { class: "cite" }, lead, cite(er, lead ? " · " : "")); })())));
+    if (own && (!C || blk.children.length > 2)) rest.push(blk);                              // a visitor sees no such block for any stock: the heading alone would say which he owns
 
+    const mine = [];                                      // his buttons and note come after the card and the fold
     if (own) {
       const acts = h("div", { class: "acts" },
-        h("button", { type: "button", class: "btn primary", "data-a": "review", title: "Asks for a long-term view of this position in a digest within about 15 minutes" },
-          s.review_requested && !(s.review && s.review.view) ? "Review asked" : "Review my position", h("kbd", {}, "R")),
+        h("button", { type: "button", class: "btn primary", "data-a": "review", title: `Asks for a long-term view of this ${has ? "position" : "stock"} in a digest within about 15 minutes` },
+          s.review_requested && !(s.review && s.review.view) ? "Review asked" : has ? "Review my position" : "Review this stock", h("kbd", {}, "R")),
         h("button", { type: "button", class: "btn", "data-a": s.muted ? "unmutestock" : "mutestock" },
           s.muted ? "Unmute news for this stock" : "Mute news for this stock", h("kbd", {}, "M")));
       acts.querySelectorAll(".btn").forEach((b) => b.onclick = () => act(x, b.dataset.a));
-      const ed = h("button", { type: "button", class: "btn", title: "Change your price, quantity, target or thesis for this stock" }, "Edit my position and thesis");
+      const ed = h("button", { type: "button", class: "btn", title: has ? "Change your price, quantity, target or thesis for this stock" : "Add a price, quantity, target or thesis for this stock" }, editLabel(s));
       ed.onclick = () => openAdd({ ref: s.ref, stock: s.symbol, market: x.key, name: s.name });
       acts.append(ed);
-      for (const [k, label, tt] of [["buy", "Buy more", "Record shares you bought: the quantity goes up and your average price is worked out"],
-        ["sell", "Sell some", "Record shares you sold: the quantity goes down, your average price stays"],
-        ["remove", "Remove", "Take this stock off your list (its thesis is kept under Removed)"]])
+      for (const [k, label, tt] of [has ? ["buy", "Buy more", "Record shares you bought: the quantity goes up and your average price is worked out"]
+        : ["buy", "Record a buy", "Record the shares you bought: this stock then counts as yours"],
+        has ? ["sell", "Sell some", "Record shares you sold: the quantity goes down, your average price stays"] : null,
+        ["remove", "Remove", "Take this stock off your list (its thesis is kept under Removed)"]].filter(Boolean))
         acts.append(h("button", { type: "button", class: "btn" + (k === "remove" ? " warnbtn" : ""), "data-ctl": k, title: tt,
           "aria-expanded": String(!!ctl && ctl.ref === s.ref && ctl.kind === k) }, label));
       acts.querySelectorAll("[data-ctl]").forEach((b) => b.onclick = () => openCtl(x, b.dataset.ctl));
-      wrap.append(acts);
-      wrap.append(ctlPanel(x));
+      mine.push(acts, ctlPanel(x));
       const nt = h("div", { class: "note" }, h("label", { for: "note-in" }, "Note"),
         h("textarea", { id: "note-in", rows: "1", placeholder: "Add a note" }),
         h("div", { class: "hint" }, "The agent reads this."));
@@ -560,14 +844,15 @@
         if (e.key === "Escape") { ta.value = noteOf(s.ref); ta.blur(); }
       };
       ta.onblur = () => { if (stale) setTimeout(render, 0); };
-      wrap.append(nt);
+      mine.push(nt);
     }
 
     /* a design rule: the stock's analyst digest, then research (the reader's newest read, targets chart, broker actions) */
-    wrap.append(fold("digest", "Analyst digest", null, ...digestBox(s)));
+    if (own && (s.digest || s.digest_time)) rest.push(fold("digest", "Analyst digest", null, ...digestBox(s)));       // written against his thesis
     /* e: latest research and news, newest first, 3 shown */
     const R = arr(s.research).filter((r) => r && typeof r === "object").sort(byDate), p0 = priceOf(s);
-    wrap.append(fold("research", "Latest research", R.length, ...readBox(s), targetsChart(R, p0, c),
+    if (!own) { if (readBox(s).length) rest.push(fold("research", "Latest research", null, ...readBox(s))); }      // broker actions are read only for a stock with a thesis
+    else if (R.length || readBox(s).length) rest.push(fold("research", "Latest research", R.length, ...readBox(s), targetsChart(R, p0, c),
       ...(R.length ? capped("research", R.map((r) => h("div", { class: "rs" },
         h("div", { class: "rt" }, h("b", {}, r.broker || "Broker"),
           r.rating && r.rating !== "not stated" ? h("span", { class: "rating" }, r.rating) : null,
@@ -576,9 +861,9 @@
           r.date ? h("span", { class: "cite" }, dayOf(r.date)) : null),
         r.view ? h("div", { class: "v" }, r.view) : null,
         r.source ? h("div", { class: "cite" }, r.url && /^https?:\/\//.test(r.url) ? h("a", { href: r.url, target: "_blank", rel: "noopener" }, r.source + " ›") : r.source) : null)))
-        : [h("p", { class: "dim" }, "No broker actions found yet.")])));
+        : [])));
     const N = arr(s.news).filter((y) => y && y.title).sort(byDate);
-    wrap.append(fold("news", "News", N.length,
+    if (N.length || micro && micro.text) rest.push(fold("news", "News", N.length,
       micro && micro.text ? h("p", { class: "why lb" }, h("b", {}, "Last brief"), micro.text) : null,
       ...(N.length ? capped("news", N.map((y) => {
         const url = typeof y.url === "string" && /^https?:\/\//.test(y.url) ? y.url : null;
@@ -586,22 +871,23 @@
           h(url ? "a" : "span", { class: "link", href: url, target: url ? "_blank" : null, rel: url ? "noopener" : null }, y.title),
           h("div", { class: "cite" }, [y.source, when(y.at)].filter(Boolean).join(" · ")),
           y.material && y.why ? h("div", { class: "v" }, y.why) : null);
-      })) : [h("p", { class: "dim" }, "No headlines.")])));
+      })) : [])));
 
     /* f: why I own it (closed by default) */
-    if (T) {
+    if (T && own) {
       const auth = T.status === "owner" ? T.authorship : (T.adopted && T.adopted.line) || T.authorship;
       const noThesis = T.status === "none" && !arr(T.why_own).length;
       const lbl = T.label && !L(T.label) ? T.label : "My thesis";
-      wrap.append(fold("own", "Why I own it", null,
+      rest.push(fold("own", "Why I own it", null,
         h("p", { class: "cite own-by" }, lbl, auth ? [" · ", auth] : null),
         noThesis ? h("p", { class: "dim" }, own ? "No thesis yet." : "No thesis yet.") : pts(T.why_own),
         T.liked_since ? [h("h4", {}, "When I liked it"), h("p", { class: "tx" }, T.liked_since)] : null,
-        noThesis && !arr(T.holds).length ? null : [h("h4", {}, "What still holds"), pts(T.holds)],
+        arr(T.holds).length ? [h("h4", {}, "What still holds"), pts(T.holds)] : null,
         T.sell_if ? [h("h4", {}, "What would make me sell"), h("p", { class: "tx" }, T.sell_if)] : null,
         T.my_note ? [h("h4", {}, "My note"), h("p", { class: "tx" }, T.my_note)] : null,
         T.last_change && T.last_change.note ? h("p", { class: "cite" }, `Updated ${when(T.last_change.at)}: `, T.last_change.note) : null));
     }
+    wrap.append(fold("full", "Full research", null, ...rest.filter(Boolean)), ...mine.filter(Boolean));
     return wrap;
   }
 
@@ -847,7 +1133,7 @@
       return f;
     }
     if (k === "sell" && held == null) {
-      f.append(h("h3", { class: "ctlh" }, "Sell some"), h("p", { class: "addmsg err" }, `No quantity is recorded for ${s.symbol}, so I can't sell some of it. Use "Edit my position and thesis" to enter how many you hold first.`), h("div", { class: "acts" }, cancel));
+      f.append(h("h3", { class: "ctlh" }, "Sell some"), h("p", { class: "addmsg err" }, `No quantity is recorded for ${s.symbol}, so I can't sell some of it. Use "${editLabel(s)}" to enter how many you hold first.`), h("div", { class: "acts" }, cancel));
       return f;
     }
     if (ctl.step === "decide") {
@@ -983,7 +1269,7 @@
   $("#dialbtn").onclick = () => {
     const day = $("#day"), open = day.hidden;
     day.hidden = !open; $("#dialbtn").setAttribute("aria-expanded", String(open));
-    $("#dialbtn").textContent = open ? "Hide the dial" : "Today's dial";
+    $("#dialbtn").textContent = open ? "Hide the dial" : SUI.dialLabel();
     if (open && !dial) dial = P.dayPanel(day, { agent: AGENT });
   };
 
@@ -995,17 +1281,18 @@
       && document.activeElement.matches("textarea, input")) { stale = true; return; }
     stale = false;
     document.documentElement.classList.toggle("eq-owner", owner());
-    const D = model(S);
+    const D = D0 = model(S);
     items = [];
     D_A = D.A;
-    header(D); holdings(D); removedBox(); assetsBox(D); newsBox(D);
+    header(D); chanceBox(S); holdings(D); removedBox(); assetsBox(D); newsBox(D);
     const box = document.getElementById(spyBox); if (box) spy(box);
     $("#addbtn").hidden = !owner();
     if (adding && !owner()) closeAdd();
     if (adding) { placeForm(); return; }               // the open form stays (and keeps what he typed) across new states
     const still = sel && items.find((x) => x.ref === sel.ref);
+    const first = items[0];                               // the first of the list, for everyone: the tab and the marked row agree
     if (still) select(still);
-    else if (items[0] && !narrow()) select(items[0]);
+    else if (first && !narrow()) { select(first); spyBox = first.asset ? "alist" : "list"; spy(document.getElementById(spyBox)); }
     else { sel = null; $("#detail").replaceChildren(); }
   }
   async function load() {
@@ -1022,14 +1309,17 @@
       S = st; render(); checkWait(); checkStk(); fromHash();
     } catch (_) {
       if (!S) {
-        $("#sum").textContent = CLOUD ? "Waiting for the first price check from the PC." : "Can't reach the Equity agent right now.";
-        $("#list").replaceChildren(h("div", { class: "empty" }, "No prices yet."));
+        const no = h("span", { class: "warn" }, "Can't load the prices right now."), why = " Trying again soon.";
+        $("#sum").replaceChildren(no, why);
+        for (const [box, what] of [["#list", "the stocks"], ["#alist", "the assets"], ["#nlist", "the news"]])
+          if ($(box)) $(box).replaceChildren(h("div", { class: "empty" }, `Can't load ${what} right now.`));
       }
     }
   }
   /* A phone ping opens /equity/#digest-<TICKER> (the stock's analyst digest) or #stock-<TICKER> (the stock). Once the
      data is in: select the stock, open the digest fold, scroll it into view, a short highlight. Unknown stock or
-     digest: the page shows as usual, no error. A visitor who is not signed in gets the same blurred page. */
+     digest: the page shows as usual, no error. A visitor who is not signed in has no digest: the stock's fold opens. */
+  if (stepped()) history.replaceState({ ...history.state, eqCard: 0 }, "");      // after a reload no card is open
   let hashDone = "";
   function hashTarget() {
     const m = /^#(digest|stock|asset)-(.+)$/.exec(location.hash || "");
@@ -1042,7 +1332,7 @@
     const it = items.find((x) => x.st && x.st.symbol === t.sym && (t.part === "asset") === !!x.asset);
     if (!it) return;
     hashDone = location.hash;
-    if (t.part === "digest") folds.digest = true;
+    if (t.part === "digest") linked = folds.full = folds.digest = true;
     select(it, true);
     if (t.part !== "digest") return;
     const f = document.querySelector('.eqfold[data-fold="digest"]');
@@ -1053,8 +1343,9 @@
     setTimeout(() => f.classList.remove("hit"), 2600);
   }
   addEventListener("hashchange", fromHash);
+  addEventListener("scrollend", () => { if (!narrow() && sel) below(); });
   let wasNarrow = narrow();
-  addEventListener("resize", () => { if (narrow() !== wasNarrow) { wasNarrow = narrow(); render(); } });
+  addEventListener("resize", () => { if (!narrow() && sel) below(); if (narrow() !== wasNarrow) { wasNarrow = narrow(); render(); } });
   P.live({ onEvents: () => dial && dial.refresh(), onState: (a) => { if (!a || a === AGENT) load(); } });
   load();
   P.poll(load, CLOUD ? 120000 : 30000);                    // a design rule: never under a minute on the site

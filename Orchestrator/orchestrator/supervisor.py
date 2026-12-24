@@ -308,7 +308,10 @@ class Supervisor:
     # incidents: open once (ping once), close with a quiet line
     def open_incident(self, key: str, title: str, body: str, hub_up: bool, ping=True):
         inc = self.s["incidents"]
-        if key in inc:
+        old = inc.get(key)
+        if old:                                        # one ping per incident, but one that never went out is tried again
+            if ping and old.get("sent") == "failed":
+                old["sent"] = self.send(key, title, body, hub_up)
             return
         how = self.send(key, title, body, hub_up) if ping else "line"
         inc[key] = {"key": key, "title": title, "body": body, "since": _iso(_now()), "sent": how}
@@ -530,7 +533,7 @@ class Supervisor:
         for k in [k for k in inc if k.startswith("flow:") and rules.get(k[5:]) and rules[k[5:]].agent in gone]:
             inc.pop(k, None)                                  # its agent is not running: that is reported once, not as a flow warning
         for k, v in list(inc.items()):                        # a ping held while the Guardian (which keeps his quiet hours) was down
-            if k.startswith("flow:") and v.get("held") and hub_up:
+            if k.startswith("flow:") and (v.get("held") or v.get("sent") == "failed") and hub_up:
                 v["sent"], v["held"] = self.send(k, v["title"], v["body"], True), False
                 pinged[k[5:]] = now.date().isoformat()
         for key, f in found.items():

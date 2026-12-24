@@ -36,7 +36,41 @@ from . import DATA, SHARED
 
 log = logging.getLogger("guardian.owaheadless")
 
-BRAVE = Path(os.environ.get('BRAVE_EXE', '') or r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe")   # set BRAVE_EXE if Brave is elsewhere
+USUAL_BRAVE = r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
+CHROMIUM_EXES = ("chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "chromium.exe")
+
+
+def _registry_text(hive: str, path: str, name: str = "") -> str:
+    try:
+        import winreg
+        with winreg.OpenKey(getattr(winreg, hive), path) as k:
+            return str(winreg.QueryValueEx(k, name)[0] or "")
+    except (OSError, ImportError):
+        return ""
+
+
+def find_browser(env=os.environ, read=_registry_text, is_file=os.path.isfile) -> str:
+    """The browser that reads Outlook: BRAVE_EXE when it is set (the name is old; any Chromium browser works), Brave in
+    its usual place (so a copy that already reads with it keeps its signed-in profile), the PC's default browser when
+    it is a Chromium one, else any Chromium browser installed (every Windows 11 has Edge)."""
+    if env.get("BRAVE_EXE"):
+        return env["BRAVE_EXE"]
+    tries = [USUAL_BRAVE]
+    prog = read("HKEY_CURRENT_USER",
+                r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice", "ProgId")
+    if prog:
+        tries.append(read("HKEY_CLASSES_ROOT", prog + r"\shell\open\command"))
+    tries += [read(hive, "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\" + exe)
+              for exe in CHROMIUM_EXES for hive in ("HKEY_CURRENT_USER", "HKEY_LOCAL_MACHINE")]
+    for command in tries:
+        found = re.match(r'"([^"]+)"', command.strip()) or re.match(r"(.+?\.exe)(?=\s|$)", command.strip(), re.IGNORECASE)
+        exe = found.group(1) if found else ""
+        if exe.rsplit("\\", 1)[-1].lower() in CHROMIUM_EXES and is_file(exe):
+            return exe
+    return USUAL_BRAVE
+
+
+BRAVE = Path(find_browser())
 PROFILE = DATA / "owa-profile"
 # The owner's own "Outlook Stay Signed In" extension (2026-11-21, his ask): loaded into this profile so Microsoft
 # sign-ins finish by themselves, also during headless reads (tested: it runs headless). He enters his details in
@@ -181,11 +215,11 @@ class HeadlessOutlook:
                 except Exception:
                     pass
                 if proc.poll() is not None:
-                    return SimpleNamespace(ok=False, signed_in=None, error="headless Brave exited (profile in use?)", body="")
+                    return SimpleNamespace(ok=False, signed_in=None, error="the background browser exited (profile in use?)", body="")
                 time.sleep(0.5)
             page = next((t for t in tabs or [] if t.get("type") == "page"), None)
             if not page:
-                return SimpleNamespace(ok=False, signed_in=None, error="headless Brave did not start", body="")
+                return SimpleNamespace(ok=False, signed_in=None, error="the background browser did not start", body="")
             cdp = _CDP(page["webSocketDebuggerUrl"])
             ua = cdp.eval("navigator.userAgent") or ""
             if "HeadlessChrome" in ua:                 # look like the normal browser to Outlook

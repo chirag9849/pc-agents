@@ -1,7 +1,7 @@
 // Runs the real Worker (src/index.js) in plain node: the Durable Object gets an in-memory SQLite, and every outgoing
 // fetch goes to a fake stand-in for the invite service. Nothing reaches the network. Used by relay_invites_check.mjs,
 // relay_invites_page_check.mjs and preview_relay_invites.mjs.
-import { readFileSync, readdirSync, writeFileSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,16 +11,19 @@ export const UPSTREAM = "https://invites.example.test";
 const IMPORT = 'import { DurableObject } from "cloudflare:workers";';
 const STUB = "class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }";
 
-export async function loadWorker({ strict = false } = {}) {
+// files: {name: text} written over the copies of src/* (a test's own stand-in for a data file or a module)
+export async function loadWorker({ strict = false, files = {} } = {}) {
   const src = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   if (!src.includes(IMPORT)) throw new Error("src/index.js: the cloudflare:workers import moved");
   globalThis.WebSocketRequestResponsePair ??= class {};
-  // A copy in a temporary folder (with the other src/*.js modules next to it), so its own relative imports resolve.
-  const dir = mkdtempSync(join(tmpdir(), "worker-"));
+  // A copy in a temporary folder (with the other src/*.js and *.json files next to it), so its own relative imports resolve.
+  const root = mkdtempSync(join(tmpdir(), "worker-")), dir = join(root, "src");
+  mkdirSync(dir);
   const srcDir = new URL("../src/", import.meta.url);
   for (const f of readdirSync(srcDir)) {
-    if (f.endsWith(".js") && f !== "index.js") writeFileSync(join(dir, f), readFileSync(new URL(f, srcDir)));
+    if (/\.(js|json)$/.test(f) && f !== "index.js") writeFileSync(join(dir, f), readFileSync(new URL(f, srcDir)));
   }
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
   writeFileSync(join(dir, "index.js"), src.replace(IMPORT, STUB));
   const url = pathToFileURL(join(dir, "index.js")).href;
   if (!strict) return import(url);
@@ -49,11 +52,13 @@ function forbidAtModuleScope() {
 }
 
 export const VALUE_MAX = 2000000;   // bytes: a Durable Object's largest string or blob
-// -> {env, db, fetch(Request)}: one Worker with its own empty Durable Object
-export function makeSite(mod, vars) {
-  const db = new DatabaseSync(":memory:");
+// -> {env, db, fetch(Request), alarm()}: one Worker with its own empty Durable Object (or, with db, the same storage after a
+// restart). alarm() runs the Hub's alarm if one was set; nothing runs by itself.
+export function makeSite(mod, vars, db = new DatabaseSync(":memory:")) {
+  let due = null;
   const ctx = {
     storage: {
+      setAlarm: async (t) => { due = t; },
       // as on Cloudflare: one string or blob holds at most 2 MB ("string or blob too big")
       sql: { exec(q, ...a) {
         for (const v of a) if (typeof v === "string" && Buffer.byteLength(v) > VALUE_MAX) throw new Error("string or blob too big: SQLITE_TOOBIG");
@@ -69,7 +74,7 @@ export function makeSite(mod, vars) {
   const env = { RELAY_BASE: UPSTREAM, ...vars };   // the owner's invite service address is a variable, not code
   const hub = new mod.Hub(ctx, env);
   env.HUB = { idFromName: () => "main", get: () => ({ fetch: (req) => hub.fetch(req) }) };
-  return { env, db, fetch: (req) => mod.default.fetch(req, env) };
+  return { env, db, fetch: (req) => mod.default.fetch(req, env), alarm: async () => { if (due === null) return false; due = null; await hub.alarm(); return true; } };
 }
 
 // The invite service's management API, in memory, as agreed in its contract.

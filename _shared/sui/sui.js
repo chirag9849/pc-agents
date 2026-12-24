@@ -280,8 +280,16 @@
       if (stateNote(a, r.join("|")) === e.note) { e.note = null; saveP(); }
     }
   }
+  const dialLabel = () => (HTML.classList.contains("sui-visitor") ? "Alerts dial" : "Today's dial");
   function seen(json) {
     if (json && json.redacted === false && !LOCAL) HTML.classList.add("sui-owner");
+    // a visitor's alerts carry no time and no day (owner, 22 Dec 2026), so the dial's button names none
+    if (json && typeof json.redacted === "boolean" && !LOCAL) {
+      HTML.classList.toggle("sui-visitor", json.redacted);
+      const b = document.getElementById("dialbtn"), d = document.getElementById("day");
+      if (b && b.getAttribute("aria-expanded") !== "true") b.textContent = dialLabel();
+      if (d && d.hasAttribute("aria-label")) d.setAttribute("aria-label", dialLabel());
+    }
     return json;
   }
 
@@ -498,5 +506,5 @@
     stock: (s) => s.ref || (s.symbol ? "stock:" + s.symbol : ""),
   };
 
-  window.SUI = Object.assign(window.SUI || {}, { actions, acts: { notes, seen, toast, ref: REF, sets: SETS, local: LOCAL } });
+  window.SUI = Object.assign(window.SUI || {}, { actions, dialLabel, acts: { notes, seen, toast, ref: REF, sets: SETS, local: LOCAL } });
 })();

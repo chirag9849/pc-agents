@@ -136,6 +136,13 @@ class Tasks(unittest.TestCase):
         listed = [x["ref"] for k in ("overdue", "today", "next") for x in self.t[k]]
         self.assertEqual(len(listed), len(set(listed)))
 
+    def test_after_today_is_false_only_when_nothing_is_due_or_booked_later(self):
+        self.assertTrue(self.t["after_today"])
+        for t, later in ((task("a", "Now", "open", "P1", "2026-11-22"), False),
+                         (task("b", "Old", "overdue", "P1", "2026-11-01"), False),
+                         (task("c", "In ten days", "open", "P1", "2026-12-02"), True)):
+            self.assertIs(overview.home_tasks({"tasks": [t]}, NOW)["after_today"], later, t["title"])
+
     def test_late_label(self):
         self.assertEqual([overview._late_label(d) for d in (0, 1, 2, 41)], ["Today", "1 day", "2 days", "41 days"])
 
@@ -229,6 +236,9 @@ class Equity(unittest.TestCase):
         quiet = {"markets": {"us": {"stocks": [stock("MSFT", "Microsoft", -2.77), stock("NFLX", "Netflix", None)]}}}
         self.assertEqual(overview.home_equity(quiet, NOW), [])
         self.assertEqual(overview.home_equity(None, NOW), [])
+        for st, want in ((None, True), ({}, True), ({"markets": {}}, True), (quiet, False)):      # "No big moves" only when it looked
+            self.assertIs(overview.home({"equity": st}, NOW)["equity_waiting"], want)
+        self.assertEqual(overview._count([{"id": "1", "ts": "t", "agent": "equity", "kind": "ping", "channels": [], "unsent": True}])["pings"], 1)
 
 
 class HomeBlock(unittest.TestCase):
@@ -236,7 +246,7 @@ class HomeBlock(unittest.TestCase):
         bad = {"tasks": "oops", "mail": [1, None], "assignments": 5}
         h = overview.home({"guardian": bad, "academic": {"assignments": [{"due": object()}]},
                            "equity": {"markets": ["x"]}}, NOW, 90.0)
-        self.assertEqual(set(h), {"tasks", "mail", "mail_other", "mail_rest", "academic", "equity", "usd_inr"})
+        self.assertEqual(set(h), {"tasks", "mail", "mail_other", "mail_rest", "academic", "equity", "equity_waiting", "usd_inr"})
         self.assertEqual(h["usd_inr"], 90.0)
         self.assertEqual(h["mail"], [])
 
@@ -376,7 +386,7 @@ class Build(unittest.TestCase):
                 mock.patch.object(costs, "fetch_usd_inr", return_value=None):
             ov = overview.build(NOW, fetch=lambda port: None)
         self.assertEqual(ov["home"], {"tasks": {"overdue": [], "today": [], "next": []}, "mail": [], "mail_other": 0, "mail_rest": [],
-                                      "academic": [], "equity": [], "usd_inr": 88.0})
+                                      "academic": [], "equity": [], "equity_waiting": True, "usd_inr": 88.0})
         self.assertIsNone(ov["costs"]["usd_inr_as_of"])
 
 

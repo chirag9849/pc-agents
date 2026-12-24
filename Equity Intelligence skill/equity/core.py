@@ -21,8 +21,8 @@ from zoneinfo import ZoneInfo
 import requests
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
-DATA.mkdir(exist_ok=True)
+DATA = Path(os.environ.get("EQUITY_DATA") or ROOT / "data")      # EQUITY_DATA: the tests' own empty folder
+DATA.mkdir(parents=True, exist_ok=True)
 STATE = DATA / "state.json"
 JUDGED = DATA / "judged.json"          # cache: headline id -> Claude's verdict
 SHARED = ROOT.parent / "_shared"
@@ -103,10 +103,11 @@ def owner_gate(sym: str, ref: str, t: datetime):
 # ------------------------------------------------------------------ prices
 def chart(sym: str, rng: str = "1mo", events: bool = False) -> dict | None:
     """Daily closes for ~1 month (rng "1y", "2y" for the Assets section): {"closes": [(date, close)], "price", "time",
-    "currency", "dividends": [(date, amount)]}. events=True asks Yahoo for dividends / distributions as well."""
+    "currency", "dividends": [(date, amount)], "splits": [(date, new shares per old one)]}. events=True asks Yahoo for
+    dividends / distributions as well."""
     try:
         r = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{quote_plus(sym)}",
-                         params={"range": rng, "interval": "1d", **({"events": "div"} if events else {})},
+                         params={"range": rng, "interval": "1d", "events": "div,split" if events else "split"},
                          headers=UA, timeout=15)
         res = r.json()["chart"]["result"][0]
     except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
@@ -127,11 +128,21 @@ def _finite(v):
 def _parse_chart(res: dict) -> dict:
     meta = res["meta"]
     off = meta.get("gmtoffset") or 0
-    closes = []
+    # Yahoo leaves the newest daily close null for NSE stocks for hours after the close (seen on 21 Dec 2026: every
+    # Indian stock and the Nifty, so the page and the evening digests carried the day before). That day's price is in
+    # meta: it fills the null bar of its own date, never another day's.
+    mday = datetime.fromtimestamp((meta.get("regularMarketTime") or 0) + off, timezone.utc).date().isoformat()
+    mpx = _finite(meta.get("regularMarketPrice"))
+    closes, gaps = [], []
     for t, c in zip(res.get("timestamp") or [], res["indicators"]["quote"][0].get("close") or []):
-        if _finite(c) is not None and _finite(t) is not None:
-            d = datetime.fromtimestamp(t + off, timezone.utc).date().isoformat()
+        if _finite(t) is None:
+            continue
+        d = datetime.fromtimestamp(t + off, timezone.utc).date().isoformat()
+        c = _finite(c) if _finite(c) is not None or d != mday else mpx
+        if c is not None:
             closes.append((d, round(float(c), 2)))
+        else:
+            gaps.append(d)
     reg = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
     ts = lambda v: datetime.fromtimestamp(v, timezone.utc) if v else None  # noqa: E731
     divs = []
@@ -140,7 +151,12 @@ def _parse_chart(res: dict) -> dict:
         if a is not None and ts_ is not None and a > 0:
             divs.append((datetime.fromtimestamp(ts_ + off, timezone.utc).date().isoformat(), float(a)))
     divs.sort()
-    return {"closes": closes, "dividends": divs, "price": _finite(meta.get("regularMarketPrice")),
+    splits = []                                       # splits and bonus issues (Yahoo reports a 1:1 bonus as 2:1)
+    for e in ((res.get("events") or {}).get("splits") or {}).values():
+        n, k, ts_ = (_finite((e or {}).get(x)) for x in ("numerator", "denominator", "date"))
+        if n and k and n > 0 and k > 0 and ts_ is not None:
+            splits.append((datetime.fromtimestamp(ts_ + off, timezone.utc).date().isoformat(), float(n) / float(k)))
+    return {"closes": closes, "dividends": divs, "splits": sorted(splits), "gaps": gaps, "market_day": mday, "price": _finite(meta.get("regularMarketPrice")),
             "time": datetime.fromtimestamp(meta.get("regularMarketTime") or 0, timezone.utc),
             "currency": meta.get("currency"), "chg_pct": _finite(meta.get("regularMarketChangePercent")),
             "high52": _finite(meta.get("fiftyTwoWeekHigh")), "low52": _finite(meta.get("fiftyTwoWeekLow")),
@@ -179,9 +195,60 @@ def moves(ch: dict | None, upto: str | None = None) -> dict:
     base = [c for c in cl if c[0] <= cut]
     b7 = base[-1][1] if base else cl[0][1]
     pct = lambda a, b: round((a / b - 1) * 100, 2) if a and b else None  # noqa: E731
-    return {"last": last, "last_date": last_d, "chg_pct": pct(last, prev), "chg_7d_pct": pct(last, b7),
+    day = pct(last, prev)
+    if last_d == ch.get("market_day") and any(len(cl) < 2 or g > cl[-2][0] for g in ch.get("gaps") or []):
+        day = round(float(ch["chg_pct"]), 2) if ch.get("chg_pct") is not None else None   # a day is missing in between
+    return {"last": last, "last_date": last_d, "chg_pct": day, "chg_7d_pct": pct(last, b7),
             "chg_1m_pct": pct(last, cl[0][1]), "history_1m": [{"d": d, "close": c} for d, c in cl],
             "history": [{"d": d, "close": c} for d, c in cl[-7:]]}
+
+
+def merge_splits(old, new) -> list:
+    """[[date, ratio]] seen so far (Yahoo lists a split only while it is inside the month asked for)."""
+    return [[d, r] for d, r in sorted({str(d): float(r) for d, r in [*(old or []), *(new or [])]}.items())]
+
+
+def after_splits(pos: dict | None, splits) -> dict:
+    """A copy of his position in today's shares: a split or bonus issue after the day he last entered figures changes
+    quantity, average price and target together (else a 1:5 split read as an 80% loss). His record in config.json is
+    not rewritten; the adjusted figures are saved only when he buys, sells or edits."""
+    p = dict(pos or {})
+    since, k = str(p.get("updated") or "")[:10], 1.0
+    for d, r in splits or []:
+        if since and d > since:
+            k *= r
+    if k == 1.0:
+        return p
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    for f in ("avg_cost", "target"):
+        if num(p.get(f)):
+            p[f] = _qty(round(p[f] / k, 4))
+    if num(p.get("qty")):
+        p["qty"] = _qty(round(p["qty"] * k, 6))
+        p["qty_note"] = "adjusted for a share split"
+    return p
+
+
+def split_factor(splits, day) -> float:
+    """New shares per old one since `day` (1.0 = no split or bonus after it)."""
+    k = 1.0
+    for d, r in splits or []:
+        if day and d > str(day)[:10]:
+            k *= r
+    return k
+
+
+def research_after_splits(T: dict | None, splits) -> dict | None:
+    """A copy of a stock's thesis record with the broker targets from before a split or bonus in today's shares (a 1:1
+    bonus left them at twice the price: a false expected return and a false "target cut" ping). The file is not changed."""
+    if not T or not splits:
+        return T
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    out = []
+    for r in T.get("research") or []:
+        k = split_factor(splits, r.get("date"))
+        out.append(r if k == 1.0 else {**r, **{f: round(r[f] / k, 2) for f in ("target", "prev_target") if num(r.get(f))}})
+    return {**T, "research": out}
 
 
 # ------------------------------------------------------------------ news
@@ -247,14 +314,43 @@ def _alias_rx(a: str) -> re.Pattern:
     return re.compile(r"(?<![\w&])" + re.escape(a) + r"(?![\w&])", flags)
 
 
+# Owner's site, 2026-12-22: a steak shop in Omaha ("M&M Beef and Steak"), a gold newsletter ("@vblgoldfix") and a railway
+# exam ("RRB Chandigarh NTPC (G) Result") stood under Mahindra, Varun Beverages and NTPC. A short or ordinary name (a
+# ticker, one word, or only the start of the company's name) therefore needs a business word in the headline too, and
+# must not be one of the known other uses of the same letters. The company's full name is enough by itself.
+OTHER_USE = re.compile(r"\b(rrb|rrc|ssc|admit cards?|hall tickets?|answer keys?|cbts?t?|cut[- ]?offs?|exams?|syllabus|"
+                       r"recruitment|vacanc\w+|aspirants?|scorecards?|merit list)\b|@\w+|"
+                       r"\bM&M (food|beef|meats?|steaks?|cand(y|ies)|chocolates?|minis|cookies?|world|store)\b", re.I)
+BUSINESS = re.compile(
+    r"₹|\b(rs\.?|inr|crores?|cr|lakhs?|shares?|sharehold\w+|stocks?|scrip|nifty|sensex|nse|bse|sebi|q[1-4]|h[12]|fy ?\d\d+|"
+    r"results?|profits?|loss(es)?|revenues?|sales|earnings|ebitda|margins?|dividends?|bonus|buyback|demerger|merger|ipo|"
+    r"stakes?|acqui\w+|takeover|deals?|orders?|contracts?|tenders?|bids?|bags|wins|pacts?|mou|jv|joint venture|partner\w*|"
+    r"invest\w*|capex|capacity|plants?|factor(y|ies)|unit|subsidiary|exports?|imports?|market share|gst|tax|penalty|fined?|"
+    r"liable|tribunal|nclt|court|brokerages?|analysts?|targets?|ratings?|upgrad\w+|downgrad\w+|overweight|underweight|"
+    r"bullish|bearish|rall(y|ies)|ceo|cfo|md|chair(man|person)?|directors?|board|agm|appoints?|names|unveils?|launch\w*|"
+    r"signs?|limited|ltd|power|energy|solar|coal|nuclear|hydro|renewables?|thermal|emissions?|[mg]w|electricity|"
+    r"suvs?|evs?|tractors?|vehicles?|cars?|autos?|automakers?|dealers?|thar|xuv\w*|scorpio|bolero|cigarettes?|tobacco|fmcg|"
+    r"foods? business|agri|paperboards?|hotels?|rooms?|beverages?|bottl\w+|pepsi\w*|banks?|loans?|deposits?)\b", re.I)
+
+
+def _strong(s: dict, a: str) -> bool:
+    """A name nobody else has: two words or more in ordinary letters, and not just the start of the company's name."""
+    full = (s.get("name") or "").strip().lower()
+    return len(a.split()) > 1 and not a.isupper() and not (full.startswith(a.lower()) and len(full) > len(a))
+
+
 def mentions(s: dict, title: str) -> bool:
-    """True when the headline names this stock itself (after its config "exclude" spans are removed)."""
+    """True when the headline names this stock itself (after its config "exclude" spans are removed): by its full name,
+    or by a short or ordinary one with a business word beside it (OTHER_USE and BUSINESS above)."""
     t = title or ""
     for x in s.get("exclude") or []:
         t = re.sub(x, " ", t, flags=re.I)
     if s.get("context") and not re.search(s["context"], t, re.I):
         return False                  # a common short name (ITC, NTPC) must also come with a market / business word
-    return any(_alias_rx(a).search(t) for a in aliases(s))
+    hit = [a for a in aliases(s) if _alias_rx(a).search(t)]
+    if any(_strong(s, a) for a in hit):
+        return True
+    return bool(hit and not OTHER_USE.search(t) and (BUSINESS.search(t) or ACTION_RX.search(t)))
 
 
 def title_query(s: dict) -> str:
@@ -300,6 +396,7 @@ def stock_feed(s: dict, mk: dict, research: bool = False) -> list[dict]:
 # ------------------------------------------------------------------ Claude (via _shared/claude/claudekit)
 sys.path.insert(0, str(SHARED / "claude"))
 import claudekit  # noqa: E402
+from . import card, case  # noqa: E402  (the short card and the strength of its case, 2026-12-22)
 if str(SHARED / "flow") not in sys.path:
     sys.path.insert(0, str(SHARED / "flow"))
 try:                                      # flow counters for the flow watchdog: nothing happens unless it is switched on
@@ -324,7 +421,7 @@ def _key() -> str | None:
 
 
 def ask(system: str, user: str, schema: dict, max_tokens=3000, effort="low", model: str | None = None) -> dict | None:
-    """model: None = the main model (config "model", Opus). The high-volume calls (news judging, hourly
+    """model: None = the main model (config "model", Sonnet since a design rule). The high-volume calls (news judging, hourly
     notes) pass config "fast_model" (Haiku 5.5, owner's choice 2026-11-20: ~40x cheaper). claudekit sends the
     server-side fallback only on Opus; a failed Haiku call is retried once on Haiku, then skipped until the
     next run (never escalated to Opus). Every call is logged to _shared/claude/usage.jsonl as agent "equity"."""
@@ -811,14 +908,17 @@ def market_snapshot(key: str, mk: dict, prev: dict) -> dict:
     bm = {"symbol": mk["benchmark"]["symbol"], "name": mk["benchmark"]["name"], **moves(bch),
           "now": now_block(bch, t), "range52": {"low": (bch or {}).get("low52"), "high": (bch or {}).get("high52")}}
     stocks, items, raw = [], [], {}
+    known = {s.get("symbol"): s.get("splits") for s in prev.get("stocks") or [] if isinstance(s, dict)}
     due = key not in _JUDGE_LAST or t - _JUDGE_LAST[key] >= timedelta(minutes=cfg().get("judge_every_min", 30))
     for s in mk["stocks"]:
         ch = chart(s["yahoo"])
         news = stock_feed(s, mk, research=due)        # research query only on judge runs (every judge_every_min)
         raw[s["symbol"]] = news
         items += [{**n, "symbol": s["symbol"], "company": s["name"]} for n in news]
+        splits = merge_splits(known.get(s["symbol"]), (ch or {}).get("splits"))
         stocks.append({"symbol": s["symbol"], "name": s["name"], "sector": s["sector"], **moves(ch),
-                       **({"position": s["position"]} if s.get("position") else {}),
+                       **({"splits": splits} if splits else {}),
+                       **({"position": after_splits(s["position"], splits)} if s.get("position") else {}),
                        "now": now_block(ch, t),
                        "range52": {"low": (ch or {}).get("low52"), "high": (ch or {}).get("high52")}})
     verdicts = judge(items, call=due)
@@ -1447,6 +1547,8 @@ def research_scan(key: str, mk: dict, items: list[dict], t: datetime, call: bool
     meta = th.setdefault("_agent", {"seen": [], "last": {}})
     seen = set(meta.get("research_seen") or [])
     conf = {s["symbol"]: s for s in mk["stocks"]}
+    splits = {s.get("symbol"): s.get("splits") for s in
+              ((load(STATE, {}).get("markets") or {}).get(key) or {}).get("stocks") or [] if isinstance(s, dict)}
     since = t - timedelta(days=7)
     cands = []
     for n in items:
@@ -1491,7 +1593,7 @@ def research_scan(key: str, mk: dict, items: list[dict], t: datetime, call: bool
         T = th["stocks"][n["symbol"]]
         tg, pv = _in_title(r.get("target"), title), _in_title(r.get("prev_target"), title)
         rt, pr = _rating_in(r.get("rating"), title), _rating_in(r.get("prev_rating"), title)
-        earlier = sorted((x for x in T.get("research") or [] if x.get("broker") == broker and x.get("target") is not None
+        earlier = sorted((x for x in research_after_splits(T, splits.get(n["symbol"])).get("research") or [] if x.get("broker") == broker and x.get("target") is not None
                           and (x.get("date") or "") < n["at"][:10]), key=lambda x: x.get("date") or "")
         prev_from = "headline" if pv is not None else None
         if pv is None and tg is not None and earlier and earlier[-1]["date"] >= (t - timedelta(days=365)).date().isoformat():
@@ -1639,7 +1741,7 @@ def refresh(live_pings: bool = True, briefs: bool = True) -> dict:
         pings = sorted({p["title"]: p for p in pings}.values(), key=lambda p: p["at"], reverse=True)[:20]
         ok = all(mm["benchmark"]["last"] is not None for mm in markets.values())
         out = {"version": 1, "generated_at": iso(t),
-               "agent": {"status": f"Watching {sum(len(mk['stocks']) for mk in c['markets'].values())} stocks"
+               "agent": {"status": "Watching {} stock{}".format(n_st := sum(len(mk["stocks"]) for mk in c["markets"].values()), "" if n_st == 1 else "s")
                          if ok else "Price feed unavailable", "status_level": "ok" if ok else "warn",
                          "last_check": iso(t), "note": "Positions only where the owner gave them. Decision support, not advice."},
                "markets": markets, "pings": pings, "notified": sorted(notified)[-2000:],
@@ -1650,6 +1752,10 @@ def refresh(live_pings: bool = True, briefs: bool = True) -> dict:
             assets.run(c, t, live=live_pings)
         except Exception:  # noqa: BLE001  assets must never stop prices and pings
             log.exception("assets failed")
+        try:                                      # the day a card's signal changes is written down ("What changed")
+            note_signals(t)
+        except Exception:  # noqa: BLE001  the cards must never stop prices and pings
+            log.exception("signals not written")
         return out
 
 
@@ -1732,14 +1838,16 @@ def _since(last: dict | None, t: datetime) -> datetime:
 
 
 def digest_news(sym: str, items: list[dict], verdicts: dict, since: datetime, n: int = 12) -> list[tuple]:
-    """Material news for one stock since the last digest, one line per story (repeats and copies left out)."""
+    """Material news for one stock since the last digest, one line per story (repeats and copies left out). News that
+    is older than the last digest but was first judged after it (a late feed, the PC asleep) counts for 3 days."""
     out = []
     for i in items:
         v = verdicts.get(i["id"]) or {}
         if i.get("symbol") != sym or not v.get("material") or v.get("repeat") or v.get("dup_of"):
             continue
         try:
-            if datetime.fromisoformat(i["at"]) <= since:
+            at, judged = datetime.fromisoformat(i["at"]), agentlive.parse(v.get("seen"))
+            if at <= since and not (judged and judged > since and at > since - timedelta(days=3)):
                 continue
         except (KeyError, TypeError, ValueError):
             continue
@@ -1756,8 +1864,10 @@ def digest_reasons(sym: str, s: dict, mk: dict, T: dict | None, last: dict | Non
     if news:
         why.append("news")
     pct = c.get("move_alert_pct", 8)
-    px, lp = s.get("last"), (last or {}).get("price")
-    if (isinstance(s.get("chg_pct"), (int, float)) and abs(s["chg_pct"]) >= pct) or \
+    px, lp, day = s.get("last"), (last or {}).get("price"), (last or {}).get("price_day")
+    lp = lp / split_factor(s.get("splits"), day) if lp else lp
+    told = bool(day) and day == s.get("last_date")     # Friday's move is still "today's" on Saturday and Sunday
+    if (not told and isinstance(s.get("chg_pct"), (int, float)) and abs(s["chg_pct"]) >= pct) or \
             (px and lp and abs(px / lp - 1) * 100 >= pct):
         why.append("move")
     si = iso(since)
@@ -1801,7 +1911,11 @@ def _json_in(text: str):
 
 
 def _same_url(a: str, b: str) -> bool:
-    n = lambda u: re.sub(r"^https?://(www\.)?", "", (u or "").strip()).rstrip("/").split("#")[0]  # noqa: E731
+    def n(u):                                           # a tracking tag (?utm_source=...) does not make another page
+        u = re.sub(r"^https?://(www\.)?", "", (u or "").strip()).split("#")[0]
+        u, _, q = u.partition("?")
+        q = "&".join(x for x in q.split("&") if x and not x.lower().startswith("utm_"))
+        return u.rstrip("/") + ("?" + q if q else "")
     return bool(a) and n(a) == n(b)
 
 
@@ -1960,7 +2074,8 @@ def write_digest(key: str, mk: dict, s: dict, T: dict | None, last: dict | None,
     px = (f"last {s.get('last')} {mk['currency']} | today {ch('chg_pct')} | 7 days {ch('chg_7d_pct')} | 1 month "
           f"{ch('chg_1m_pct')} | 52-week range {r52.get('low')} to {r52.get('high')}")
     if last and last.get("price") and s.get("last"):
-        px += f" | since the last digest {(s['last'] / last['price'] - 1) * 100:+.1f}%"
+        was = last["price"] / split_factor(s.get("splits"), last.get("price_day"))
+        px += f" | since the last digest {(s['last'] / was - 1) * 100:+.1f}%"
     pos = s.get("position") or {}
     pl = ""
     if review and pos and s.get("last"):
@@ -1985,10 +2100,12 @@ def write_digest(key: str, mk: dict, s: dict, T: dict | None, last: dict | None,
     back = {v: u for u, v in lab.items()}
     src = {i["url"]: i["source"] for i, _ in news} | {r.get("url"): r.get("source") or r.get("broker") for r in rs} | \
           {x["url"]: x["broker"] for x in (read or {}).get("reports") or []}
+    day = {i["url"]: i["at"][:10] for i, _ in news} | {r.get("url"): r.get("date") for r in rs} | \
+          {x["url"]: x.get("date") for x in (read or {}).get("reports") or []}
     pts = []
     for p in out.get("points") or []:
         u = back.get((p.get("ref") or "").strip())
-        pts.append({"text": _line(p.get("text"), 300), "url": u or "", "source": src.get(u) or ""})
+        pts.append({"text": _line(p.get("text"), 300), "url": u or "", "source": src.get(u) or "", "date": day.get(u) or ""})
     title = _line(out.get("title"), 110)
     if not title.upper().startswith(sym.upper()):
         title = _line(f"{sym}: {title}", 110)
@@ -1998,7 +2115,7 @@ def write_digest(key: str, mk: dict, s: dict, T: dict | None, last: dict | None,
             "points": pts[:5], "analysts": _line(out.get("analysts"), 400), "macro": _line(out.get("macro"), 300),
             "move": _line(out.get("move"), 300), "watch": _line(out.get("watch"), 300),
             "stance": _line(out.get("stance"), 700) if review else "", "review": bool(review), "reasons": reasons,
-            "price": s.get("last")}
+            "price": s.get("last"), "price_day": s.get("last_date")}
 
 
 def run_digests(key: str, mk: dict, m: dict, items: list[dict], verdicts: dict, t: datetime, c: dict,
@@ -2022,7 +2139,7 @@ def run_digests(key: str, mk: dict, m: dict, items: list[dict], verdicts: dict, 
         last = (dg.get(sym) or [None])[0]
         if not digest_due(sym, slots.get(sym), last, review, t):
             continue
-        T = (th.get("stocks") or {}).get(sym)
+        T = (th.get("stocks") or {}).get(sym)          # the record itself (a research read adds to it)
         news = digest_news(sym, items, verdicts, _since(last, t))
         read = ((reads.get("stocks") or {}).get(sym) or [None])[0]
         reasons = digest_reasons(sym, s, mk, T, last, news, read, review, t, c)
@@ -2046,7 +2163,7 @@ def run_digests(key: str, mk: dict, m: dict, items: list[dict], verdicts: dict, 
                 log.exception("thesis save after the research read failed for %s", sym)
         if macro is None:
             macro = rss(mk["macro_query"], mk["rss"], limit=8)
-        d = write_digest(key, mk, {**cs, **s}, T, last, news, read, macro, reasons, review, t, c)
+        d = write_digest(key, mk, {**cs, **s}, research_after_splits(T, s.get("splits")), last, news, read, macro, reasons, review, t, c)
         if not d:
             continue
         dg.setdefault(sym, []).insert(0, d)
@@ -2064,6 +2181,37 @@ def run_digests(key: str, mk: dict, m: dict, items: list[dict], verdicts: dict, 
             ledger.record("equity", "digest", d["title"], d["push"] or d["take"][:300], channels=["phone"], ref=ref)
     if changed:
         save(DIGESTS, dg)
+
+
+BRIEF_DAYS = 3                                      # a market brief older than this is no longer shown
+SIGNALS = DATA / "signals.json"                     # stock or asset ref -> its last few signals [{at, signal, why}]
+CASE_LOG = DATA / "case_log.jsonl"                  # every score ever shown, with its marks and price (append only, case.log_scores)
+
+
+def note_signals(t: datetime) -> None:
+    st, book = public_state(), load(SIGNALS, {})
+    cards = {s["ref"]: s["card"] for m in (st.get("markets") or {}).values() for s in m.get("stocks") or [] if s.get("card")}
+    cards |= {a["ref"]: a["card"] for a in (st.get("assets") or {}).get("items") or [] if a.get("card")}
+    if cards and card.remember(book, cards, t):
+        save(SIGNALS, book)
+    price = {s["ref"]: (s.get("now") or {}).get("price") or s.get("last") for m in (st.get("markets") or {}).values() for s in m.get("stocks") or []}
+    price |= {a["ref"]: a.get("price") for a in (st.get("assets") or {}).get("items") or []}
+    case.log_scores(CASE_LOG, {ref: (c.get("case"), price.get(ref)) for ref, c in cards.items()}, t)
+
+
+def case_px(s: dict, m: dict, sheet: dict | None) -> dict:
+    """What case.company needs from the page's own price feed: today's price, the 12-month range, the last month, the index's
+    fall, and any share split since the company's fact sheet was written."""
+    r, b = s.get("range52") or {}, m.get("benchmark") or {}
+    nb = s.get("now") or {}
+    open_day = ""
+    if nb.get("freshness") in ("live", "delayed") and nb.get("at"):          # the session is on: today's row is not a close yet
+        open_day = datetime.fromisoformat(nb["at"]).astimezone(ZoneInfo("Asia/Kolkata" if m.get("currency") == "INR" else "America/New_York")).date().isoformat()
+    return {"closes": [(x["d"], x["close"]) for x in s.get("history_1m") or [] if isinstance(x, dict) and x.get("d") and x.get("close") and x["d"] != open_day],
+            "price": nb.get("price") or s.get("last"), "high": r.get("high"), "low": r.get("low"),
+            "index": (b.get("now") or {}).get("price") or b.get("last"), "index_high": (b.get("range52") or {}).get("high"),
+            "month": [x.get("close") for x in s.get("history_1m") or [] if isinstance(x, dict)],
+            "split": split_factor(s.get("splits"), (sheet or {}).get("as_of"))}
 
 
 def public_state() -> dict:
@@ -2090,14 +2238,17 @@ def public_state() -> dict:
         if not isinstance(m, dict):
             continue
         conf = {s["symbol"]: s for s in mk["stocks"]}
+        named = mk.get("require_name_in_title")         # rows stored before the name rule was tightened go too
         m["stocks"] = [s for s in m.get("stocks") or [] if s.get("symbol") in conf]   # a stock he removed is gone at once
         for s in m.setdefault("stocks", []):
             cs = conf.get(s["symbol"])
             if cs is not None:
                 if cs.get("position"):
-                    s["position"] = dict(cs["position"])
+                    s["position"] = after_splits(cs["position"], s.get("splits"))
                 else:
                     s.pop("position", None)
+                if named and isinstance(s.get("news"), list):
+                    s["news"] = [n for n in s["news"] if mentions(cs, n.get("title") or "")]
         have = {s["symbol"] for s in m["stocks"]}
         for cs in mk["stocks"]:
             if cs["symbol"] not in have:
@@ -2131,6 +2282,7 @@ def public_state() -> dict:
                 if n.get("id"):
                     n["ref"] = news_ref(s["symbol"], n["id"])
     dg, rd = load(DIGESTS, {}), load(READS, {})       # a design rule: the stock's digest and research read
+    sigs, sheets, scored, seen = load(SIGNALS, {}), case.load(), {}, case.past(CASE_LOG)      # the companies' fact sheets (public figures, case.py)
     try:
         slots = digest_slots(c) if c.get("markets") else {}
     except (KeyError, ValueError, TypeError):
@@ -2153,13 +2305,21 @@ def public_state() -> dict:
             px = n.get("price") or s.get("last")
             s["thesis"], s["research"] = thesis_for(s["symbol"], px, th)
             try:                                          # 2026-11-25: the view the page shows first
-                s["view"] = position_view((th.get("stocks") or {}).get(s["symbol"]), s["thesis"], s.get("position"),
+                s["view"] = position_view(research_after_splits((th.get("stocks") or {}).get(s["symbol"]), s.get("splits")), s["thesis"], s.get("position"),
                                           px, m.get("currency"), t,
                                           [p for p in st.get("pings") or [] if p.get("symbol") == s["symbol"]],
                                           name=s.get("name") or s["symbol"])
             except Exception:  # noqa: BLE001  a view must never break the state
                 log.exception("view failed for %s", s["symbol"])
                 s["view"] = None
+            try:                                          # 2026-12-22: the short card, the same shape as an asset's
+                sheet = sheets.get(s["symbol"])
+                s["card"] = card.stock(s, m.get("name") or "its home market", t, sigs.get(s["ref"]), sheet, case_px(s, m, sheet), seen.get(s["ref"]))
+                scored[s["symbol"]] = (s.get("name") or s["symbol"], s["card"])
+            except Exception:  # noqa: BLE001  a card must never break the state
+                log.exception("card failed for %s", s["symbol"])
+                s["card"] = None
+            s.pop("splits", None)
             pos = s.get("position")
             if pos and px:
                 pos["price"] = px
@@ -2167,11 +2327,25 @@ def public_state() -> dict:
                 pos["to_target_pct"] = round((pos["target"] / px - 1) * 100, 1) if pos.get("target") else None
                 pos["value"] = round(px * pos["qty"], 2) if pos.get("qty") else None
         m.pop("highlights", None)
+        # A design rule switched the market brief off (each stock has its digest): no next one is promised, and an old one goes
+        if not r45(c, "market_brief"):
+            m["next_brief_at"] = None
+        if str((m.get("brief") or {}).get("at") or "9") < iso(t - timedelta(days=BRIEF_DAYS)):
+            m["brief"] = None
+    try:                                              # the rare chance block on top of the page
+        st["chance"] = case.chance_block({k: (n, c["case"]) for k, (n, c) in scored.items()}, case.load_search(), t)
+        if st["chance"]:                              # passed on the facts, but held back by what only he knows: owner only
+            st["chance"]["held_back"] = [p["symbol"] for p in st["chance"]["pass"] if scored[p["symbol"]][1]["signal"] != "Buy slowly"]
+    except Exception:  # noqa: BLE001  the block must never break the state
+        log.exception("rare chance block failed")
+        st["chance"] = None
+    st["bonds"] = case.load_bonds(t)                  # what a government bond pays: the yardstick line on the page
     try:                                              # the Assets section: India's gold, silver, REITs, indices
         from . import assets
         block = assets.public(c if c.get("markets") else None)
         if block:
             st["assets"] = block
+            st["bonds"] = case.load_bonds(t, live=block.get("bond"))      # one reading for the whole page
     except Exception:  # noqa: BLE001  a state must never fail for the assets
         log.exception("assets block failed")
     return st
@@ -2265,7 +2439,7 @@ def suggest_tickers(q: str, market: str | None) -> list[str]:
               "If the company was renamed, merged or demerged, give the current listed ticker. If you don't know a "
               "real listed company by that name, return an empty list. Never invent tickers.",
               f"Company or ticker the owner typed: {json.dumps(q, ensure_ascii=False)}\nWanted: a stock {where}.\n"
-              "Return at most 3 Yahoo Finance tickers, best first.", TICKER_SCHEMA, max_tokens=200,
+              "Return at most 3 Yahoo Finance tickers, best first.", TICKER_SCHEMA, max_tokens=1000,
               model=cfg().get("fast_model"))
     tick = [str(t).strip().upper() for t in (out or {}).get("tickers") or [] if isinstance(t, str)]
     return [t for t in tick if re.fullmatch(r"[A-Z0-9&\-]{1,20}(\.NS|\.BO)?", t)][:3]
@@ -2513,11 +2687,11 @@ def add_stock(args: dict, t: datetime, ref: str = "stock:new") -> tuple[int, dic
     mname = c["markets"][key]["name"]
     if new:
         what = (" with your " + ", ".join(changed)) if changed else ""
-        return answer(200, "added", f"Added to {mname} holdings ({found.get('exchange') or found['yahoo']}){what}. "
+        return answer(200, "added", f"Added to your {mname} list ({found.get('exchange') or found['yahoo']}){what}. "
                                     "Prices and news fill in within a few minutes.", found, q)
     if not changed:
-        return answer(200, "already there", f"Already in {mname} holdings; nothing to change.", found, q)
-    return answer(200, "updated", f"Already in {mname} holdings; updated your {', '.join(changed)}.", found, q)
+        return answer(200, "already there", f"Already on your {mname} list; nothing to change.", found, q)
+    return answer(200, "updated", f"Already on your {mname} list; updated your {', '.join(changed)}.", found, q)
 
 
 # ------------------------------------------------------------------ remove a stock, buy more, sell some (owner's controls)
@@ -2607,7 +2781,8 @@ def _qty(v: float):
 
 
 def _archive(c: dict, key: str, s: dict, t: datetime, sell_price=None, sell_date=None) -> None:
-    """Move one stock (config entry and thesis) into config.json's "removed" list. Caller holds _lock and saves."""
+    """Move one stock (config entry and thesis) into config.json's "removed" list and save both. Caller holds _lock.
+    config.json, which then holds a copy of the thesis, goes first: stopping half way never loses it."""
     c["markets"][key]["stocks"] = [x for x in c["markets"][key]["stocks"] if x["symbol"] != s["symbol"]]
     th = load(THESES, {})
     T = (th.get("stocks") or {}).pop(s["symbol"], None)
@@ -2617,7 +2792,15 @@ def _archive(c: dict, key: str, s: dict, t: datetime, sell_price=None, sell_date
     if sell_date is not None:
         entry["sell_date"] = sell_date
     c["removed"] = [r for r in c.get("removed") or [] if isinstance(r, dict)][-199:] + [entry]
+    save_cfg(c)
     save(THESES, th)
+
+
+def _served(req: str, action: str, sym: str) -> dict | None:
+    """The result of this very request when it was already carried out (RESULTS keeps the last 20)."""
+    rows = load(RESULTS, [])
+    return next((r for r in (rows if isinstance(rows, list) else []) if isinstance(r, dict) and r.get("req") == req
+                 and r.get("ok") and r.get("action") == action and r.get("symbol") == sym), None)
 
 
 def stock_act(action: str, ref: str, args: dict, t: datetime) -> tuple[int, dict]:
@@ -2647,6 +2830,10 @@ def stock_act(action: str, ref: str, args: dict, t: datetime) -> tuple[int, dict
     if not _lock.acquire(timeout=50):
         return answer(503, "error", "The agent is busy with a price check; try again in a minute.")
     try:
+        r = _served(req, action, sym) if req else None
+        if r:                                         # the same tap sent again: never bought or sold twice
+            return 200, {"ok": True, "outcome": r["outcome"], "detail": r["detail"], "title": f"{sym} · {r.get('name')}",
+                         "symbol": sym, "market": r.get("market")}
         c = cfg()
         hit = _find(c, sym=sym)
         if action == "restorestock":
@@ -2676,11 +2863,12 @@ def stock_act(action: str, ref: str, args: dict, t: datetime) -> tuple[int, dict
         state.update(name=s["name"], market=key)
         if action == "removestock":
             _archive(c, key, s, t, f.get("sell_price"), f.get("sell_date"))
-            save_cfg(c)
             return answer(200, "removed", f"{sym} is off your list: no more pings or digests. Its thesis is kept under "
                                           "Removed, so you can add it back.")
         # position
-        pos = s.get("position") if isinstance(s.get("position"), dict) else {}
+        row = next((x for x in ((load(STATE, {}).get("markets") or {}).get(key) or {}).get("stocks") or []
+                    if x.get("symbol") == sym), {})
+        pos = after_splits(s["position"], row.get("splits")) if isinstance(s.get("position"), dict) else {}
         held, avg = pos.get("qty"), pos.get("avg_cost")
         held = float(held) if isinstance(held, (int, float)) and not isinstance(held, bool) else None
         avg = float(avg) if isinstance(avg, (int, float)) and not isinstance(avg, bool) else None
@@ -2698,7 +2886,6 @@ def stock_act(action: str, ref: str, args: dict, t: datetime) -> tuple[int, dict
             s["position"] = pos
             if left == 0 and f["remove"]:
                 _archive(c, key, s, t, _qty(px), day)
-                save_cfg(c)
                 return answer(200, "sold and removed", f"Sold all of {sym} and took it off your list. Its thesis is kept "
                                                        "under Removed.")
             save_cfg(c)
@@ -2709,14 +2896,15 @@ def stock_act(action: str, ref: str, args: dict, t: datetime) -> tuple[int, dict
         if held and not avg:
             return answer(422, "refused", f"{sym} has a quantity but no average buy price recorded, so I can't work out the "
                                           "new average. Use \"Edit my position and thesis\" to enter it first.")
-        if avg and not held:
+        if avg and held is None:                       # 0 is known: he sold all of it and buys again
             return answer(422, "refused", f"{sym} has an average buy price but no quantity recorded, so I can't work out the "
                                           "new average. Use \"Edit my position and thesis\" to enter the quantity first.")
         total = (held or 0) + q
         pos["avg_cost"] = round(((held * avg) + q * px) / total, 4) if held else _qty(px)
         pos["qty"], pos["cost_note"], pos["qty_note"], pos["updated"] = _qty(total), "from the owner", "from the owner", iso(t)[:10]
-        if not pos.get("buy_date"):
+        if not pos.get("buy_date") or held == 0:
             pos["buy_date"] = day
+            pos.pop("last_buy", None)
             pos.pop("buy_date_note", None)
         else:
             pos["last_buy"] = day

@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import _sandbox  # noqa: E402,E702  no real data, network or key
 from equity import core  # noqa: E402
 FIX = Path(__file__).resolve().parent / "fixtures"     # made-up settings, never the owner's config.json
 core.CONFIG = FIX / "config.json"
@@ -227,7 +228,7 @@ class RefreshReversal(Base):
         def snap(key, mk, prev):
             return {"name": "US", "stocks": [nvda()], "benchmark": {"last": 1}, "_items": [it], "_verdicts": verdicts,
                     "highlights": {"at": NOW.isoformat()}, "open": True}
-        conf = dict(CFG, markets={"us": dict(US, report="18:30", stocks=[{"symbol": "NVDA"}])})
+        conf = dict(CFG, assets={"enabled": False}, markets={"us": dict(US, report="18:30", stocks=[{"symbol": "NVDA"}])})
         with mock.patch.object(core, "cfg", return_value=conf), mock.patch.object(core, "market_snapshot", side_effect=snap):
             out = core.refresh(live_pings=True, briefs=False)
         self.assertEqual(len(self.sent), 1)

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import uuid
 from contextlib import contextmanager
@@ -135,6 +136,16 @@ def record(agent: str, kind: str, title: str, detail: str = "", channels=(), out
     return ev
 
 
+_PUSH_FAILED = re.compile(r"(\s*\u00b7\s*|^)Phone push failed: [^\u00b7]*")
+NOT_SENT = "It did not reach your phone."
+
+
+def is_ping(e: dict) -> bool:
+    """A ping: it reached him, or it was sent and did not arrive (`unsent`). The one count for every page
+    (isPing in _shared/sui/dial.js is the same rule)."""
+    return bool(e.get("channels") or e.get("unsent"))
+
+
 def _clean(e) -> dict | None:
     """One parsed line as an event every reader can use, or None when it is not one (no object, no text ts).
     Missing or wrong-typed fields get the empty value record() would have written."""
@@ -145,6 +156,10 @@ def _clean(e) -> dict | None:
             e[k] = "" if e.get(k) is None else str(e[k])
     ch = e.get("channels")
     e["channels"] = [str(c) for c in ch if c is not None] if isinstance(ch, list) else []
+    if "Phone push failed: " in e["detail"]:         # the file keeps the technical reason; every reader gets plain words
+        e["detail"] = _PUSH_FAILED.sub(lambda m: (" \u00b7 " if m.start() else "") + NOT_SENT, e["detail"])
+        if not e["channels"]:
+            e["unsent"] = True
     sp = e.get("span")
     if sp is not None and not (isinstance(sp, list) and len(sp) == 2 and all(isinstance(x, str) for x in sp)):
         e["span"] = None
@@ -194,7 +209,7 @@ def render_day(day: str) -> Path:
     evs = shown(read(day))
     LOGDIR.mkdir(exist_ok=True)
     d = datetime.fromisoformat(day)
-    pings = [e for e in evs if e["channels"]]
+    pings = [e for e in evs if is_ping(e)]
     solved = [e for e in evs if e["kind"] in ("task", "merge", "block", "replan", "done", "mail")]
     lines = [f"# {d:%A, %d %B %Y}", "",
              f"**{len(pings)} pings · {len(solved)} things handled · {len(evs)} events**", ""]

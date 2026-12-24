@@ -25,7 +25,7 @@ block_show_as = "busy"   # busy | tentative | free (what colleagues see for Guar
 lists = []               # empty = all lists; or ["My Tasks", "Classes"]
 
 [claude]
-model = "claude-opus-5-5"   # "claude-haiku-5-5" is ~40x cheaper per email
+model = "claude-opus-5-6"   # "claude-haiku-5-5" is ~40x cheaper per email
 effort = "low"
 
 [notify]

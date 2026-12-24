@@ -12,6 +12,11 @@ adds has the same file (`<agent id>/suite.json`), so it shows in the app like an
      "keys": [{"env": "ANTHROPIC_API_KEY", "need": "required|optional", "why": "..."}],
      "at_sign_in": true, "default_on": true, "needs": [], "platforms": ["windows"]}
 
+A key may also have `name`, `get_url`, `test` and `shared` ("claude": the one Claude key every app uses, asked for once).
+`icon` (a .ico in the folder), `page` (the agent's own address on this PC), `inputs` (details that are not keys, each with
+env, label, kind, need and why) and `after_install` (a list of things to do once) are optional; the Suite checks their
+details (suite/contract.py in the Jarvis repo).
+
 One key beyond the contract is allowed: `task_name`, the Task Scheduler name for an `at_sign_in` part. The
 Orchestrator's supervisor finds an agent's task by the prefix "Sub-Agent NN - ", so an agent's `task_name` starts
 with that.
@@ -41,7 +46,11 @@ SHELLS = ("cmd", "powershell", "pwsh", "bash", "sh", "zsh", "wscript", "cscript"
 PLATFORMS = ("windows", "mac")
 REQUIRED = ("id", "title", "about", "python", "requirements", "setup", "start", "stop", "running", "keys",
             "at_sign_in", "default_on", "needs", "platforms")
-OPTIONAL = ("task_name",)
+OPTIONAL = ("task_name", "icon", "page", "inputs", "after_install")
+KEY_FIELDS = {"env", "need", "why"}
+KEY_EXTRAS = {"name", "get_url", "test", "shared"}
+INPUT_FIELDS = {"env", "label", "kind", "need", "why"}
+INPUT_EXTRAS = {"default", "choices", "find"}
 
 
 def _text(v, limit=200) -> bool:
@@ -102,9 +111,12 @@ def problems(d) -> list[str]:
         out.append("keys must be a list")
     else:
         for i, k in enumerate(d["keys"]):
-            if not (isinstance(k, dict) and set(k) == {"env", "need", "why"}):
+            if not (isinstance(k, dict) and KEY_FIELDS <= set(k) <= KEY_FIELDS | KEY_EXTRAS):
                 out.append(f"keys[{i}] needs env, need and why")
                 continue
+            for extra in sorted(KEY_EXTRAS & set(k)):
+                if not _text(k[extra]):
+                    out.append(f"keys[{i}].{extra} must be a short text")
             if not (isinstance(k["env"], str) and ENV_RE.match(k["env"])):
                 out.append(f"keys[{i}].env must be an environment variable name (3 or more characters)")
             elif k["env"] in RESERVED_ENV:
@@ -113,6 +125,19 @@ def problems(d) -> list[str]:
                 out.append(f"keys[{i}].need must be required or optional")
             if not _text(k["why"], 160):
                 out.append(f"keys[{i}].why must be one short line")
+    if "icon" in d and not (_text(d["icon"]) and d["icon"].lower().endswith(".ico") and ":" not in d["icon"]
+                            and not d["icon"].startswith(("/", "\\")) and ".." not in d["icon"].replace("\\", "/").split("/")):
+        out.append("icon must be a .ico file inside the part folder")
+    if "page" in d and not (_text(d["page"]) and re.match(r"http://(127\.0\.0\.1|localhost):\d{1,5}(/|$)", d["page"])):
+        out.append("page must be an address on this PC, like http://127.0.0.1:8780/")
+    for i, row in enumerate(d["inputs"] if isinstance(d.get("inputs", []), list) and "inputs" in d else []):
+        if not (isinstance(row, dict) and INPUT_FIELDS <= set(row) <= INPUT_FIELDS | INPUT_EXTRAS):
+            out.append(f"inputs[{i}] needs env, label, kind, need and why")
+        elif not (isinstance(row["env"], str) and ENV_RE.match(row["env"])) or row["env"] in RESERVED_ENV:
+            out.append(f"inputs[{i}].env must be an environment variable name the system does not use")
+    for k in ("inputs", "after_install"):
+        if k in d and not isinstance(d[k], list):
+            out.append(f"{k} must be a list")
     for k in ("at_sign_in", "default_on"):
         if not isinstance(d[k], bool):
             out.append(f"{k} must be true or false")

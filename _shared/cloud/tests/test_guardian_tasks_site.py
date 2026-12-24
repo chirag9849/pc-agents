@@ -64,7 +64,7 @@ class PublicCopy(unittest.TestCase):
             self.assertTrue(locked(t[k]), k)
         self.assertTrue(locked(p["lists"][0]["title"]))
         self.assertTrue(locked(p["results"][0]["detail"]))
-        self.assertEqual((t["status"], t["due"]), ("open", "2026-12-14"))     # the outline stays public, as before
+        self.assertEqual((t["status"], t["due"]), ("open", ""))     # "Hide the times": the status stays, the date goes
 
 
 if __name__ == "__main__":

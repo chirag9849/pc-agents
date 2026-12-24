@@ -1,0 +1,2513 @@
+{
+ "GOLDBEES": {
+  "symbol": "GOLDBEES",
+  "as_of": "2026-12-22",
+  "by": "cloud research",
+  "what": "An exchange traded fund that holds gold bars in India. Its price follows the world gold price in dollars, the rupee and India's import duty, less the fund's costs.",
+  "view": {
+   "lean": "balanced",
+   "text": "Central banks are still buying gold heavily, and gold can help when growth or the rupee weakens. Against that, US rates are rising, India's 15% import duty could be cut, and this fund costs more than some rivals. The evidence supports gold as a way to spread risk over many years better than it supports expecting strong gains in 2027.",
+   "confidence": "medium",
+   "why_confidence": "The demand figures are detailed and recent, but most come from the World Gold Council, an industry body, and the price view depends on US interest rates."
+  },
+  "for": [
+   {
+    "title": "Central banks keep buying a lot of gold",
+    "text": "Central banks bought a net 321 tonnes in July to September 2026, above the five-year quarterly average of 227 tonnes. This is steady demand from buyers who are less sensitive to interest rates.",
+    "source_ids": [
+     "s1"
+    ],
+    "quote": "Central bank demand remained strong in Q3, with net purchases of 321t"
+   },
+   {
+    "title": "Emerging-market central banks still hold little gold",
+    "text": "The World Gold Council estimates less than 20% of their reserves are in gold, against 36% for developed markets. If they close part of that gap, buying could last for years.",
+    "source_ids": [
+     "s2"
+    ],
+    "quote": "less than 20% of emerging markets’ foreign reserves are in gold, compared to 36% for developed markets"
+   },
+   {
+    "title": "Gold can cushion a portfolio when growth weakens",
+    "text": "The World Gold Council sees a 10% to 20% rebound if the economy worsens and bond yields fall, and J.P. Morgan still calls gold a portfolio diversifier. That is when company shares often struggle.",
+    "source_ids": [
+     "s2",
+     "s3"
+    ],
+    "quote": "economic deterioration, lower yields and heightened financial market uncertainty could support a 10%–20% rebound"
+   },
+   {
+    "title": "A weaker rupee adds to gold's return in India",
+    "text": "By 11 December world gold was down around 15% for the year but Indian prices only 4%, helped by a weaker rupee and the higher duty. IDFC First Bank expects the rupee to weaken to 96 a dollar by June 2027.",
+    "source_ids": [
+     "s4",
+     "s5"
+    ],
+    "quote": "international gold prices were down around 15% y-t-d, while domestic prices were down 4%"
+   }
+  ],
+  "against": [
+   {
+    "title": "Rising US interest rates work against gold",
+    "text": "The World Gold Council estimates each lasting 50bp (half a percentage point) rise in US 10-year yields beyond expectations would push gold down 10%. The Fed raised rates on 9 December, and gold pays no interest.",
+    "source_ids": [
+     "s2",
+     "s6"
+    ],
+    "quote": "Each sustained 50bp increase in the US 10-year yield beyond current expectations would push gold prices down by 10%."
+   },
+   {
+    "title": "A cut in India's import duty would lower the price here",
+    "text": "The duty went from 6% to 15% on 13 May, and a cut has been discussed. The higher duty lifted Indian prices, so a cut would take some of that back even if world gold did not move.",
+    "source_ids": [
+     "s7",
+     "s8"
+    ],
+    "quote": "The Centre is discussing a possible reduction in import duties on gold and silver"
+   },
+   {
+    "title": "Buying inside India has weakened",
+    "text": "The World Gold Council's India head expected 2026 demand of around 650 metric tons, the lowest since 2020, and the RBI bought just 0.3t in nine months against 50t two years earlier. Two usual sources of local support are smaller.",
+    "source_ids": [
+     "s9",
+     "s10"
+    ],
+    "quote": "Purchases were muted in the first nine months of this year at just 0.3t"
+   },
+   {
+    "title": "This fund's costs eat into the return each year",
+    "text": "The fund charges 0.81% a year and returned 24.51% a year over three years against 25.88% for gold itself. Over a long holding period that gap adds up.",
+    "source_ids": [
+     "s11"
+    ],
+    "quote": "Direct : 0.81%"
+   }
+  ],
+  "change_mind": [
+   "The World Gold Council's quarterly report shows central bank buying falling well below the five-year quarterly average of 227 tonnes.",
+   "A government notification changes the 15% import duty on gold.",
+   "The Fed stops raising rates, or US 10-year yields rise a further half point and stay there."
+  ],
+  "facts": [
+   {
+    "label": "Fund's yearly cost (total expense ratio)",
+    "value": "0.81%",
+    "period": "November 2026",
+    "source_id": "s11"
+   },
+   {
+    "label": "Fund return against domestic gold, 1 year",
+    "value": "-1.81% against -1.11%",
+    "period": "to 30 November 2026",
+    "source_id": "s11"
+   },
+   {
+    "label": "Fund return against domestic gold, 5 years a year",
+    "value": "19.73% against 20.98%",
+    "period": "to 30 November 2026",
+    "source_id": "s11"
+   },
+   {
+    "label": "Fund size",
+    "value": "₹53,481.74 crore",
+    "period": "30 November 2026",
+    "source_id": "s11"
+   },
+   {
+    "label": "Import duty on gold",
+    "value": "15% (10% basic duty and 5% farm cess)",
+    "period": "since 13 May 2026",
+    "source_id": "s8"
+   },
+   {
+    "label": "Tax on gains",
+    "value": "12.5% if held for more than 12 months",
+    "period": "Income-tax Act, 2025, section 197",
+    "source_id": "s12"
+   },
+   {
+    "label": "Central bank net buying",
+    "value": "675 tonnes",
+    "period": "January to September 2026",
+    "source_id": "s1"
+   },
+   {
+    "label": "J.P. Morgan's end-2027 view",
+    "value": "about $4,600 an ounce",
+    "period": "27 November 2026",
+    "source_id": "s3"
+   },
+   {
+    "label": "Commerzbank's end-2027 view",
+    "value": "$4,100 an ounce",
+    "period": "16 December 2026",
+    "source_id": "s13"
+   }
+  ],
+  "gaps": [
+   "Much of the demand data comes from the World Gold Council, an industry body with an interest in gold. Banks were used as a second view, but no independent count of central bank buying was found.",
+   "More than half of central bank buying (63% in the third quarter) is estimated, not reported by the buyers.",
+   "The fund's market price against the value of its gold today (premium or discount) could not be checked.",
+   "No final decision on an import duty cut was found.",
+   "The income tax department's site refused our reader, so the 12-month rule rests on a tax guide and the 12.5% rate on a published copy of section 197."
+  ],
+  "sources": [
+   {
+    "id": "s1",
+    "publisher": "World Gold Council",
+    "title": "Gold Demand Trends Q3 2026: central banks",
+    "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2026/central-banks",
+    "date": "2026-11-03",
+    "type": "primary"
+   },
+   {
+    "id": "s2",
+    "publisher": "World Gold Council",
+    "title": "Gold Outlook 2027",
+    "url": "https://www.gold.org/research/gold-outlook-2027",
+    "date": "2026-12-10",
+    "type": "primary"
+   },
+   {
+    "id": "s3",
+    "publisher": "Kitco, quoting J.P. Morgan",
+    "title": "Gold will reach $4,600/oz by Q4 2027 as rates fall",
+    "url": "https://www.kitco.com/news/article/2026-11-27/gold-will-reach-4600oz-q4-2027-rates-fall-usd-gives-back-10-overvaluation",
+    "date": "2026-11-27",
+    "type": "broker"
+   },
+   {
+    "id": "s4",
+    "publisher": "World Gold Council",
+    "title": "India gold market update, December 2026",
+    "url": "https://www.gold.org/goldhub/gold-focus/2026/12/india-gold-market-update-price-dip-draws-buyers",
+    "date": "2026-12-17",
+    "type": "primary"
+   },
+   {
+    "id": "s5",
+    "publisher": "Deccan Chronicle, on an IDFC First Bank report",
+    "title": "RBI's $239-bn dollar bets may cap rupee gains",
+    "url": "https://www.deccanchronicle.com/business/rbis-239-bn-forward-dollar-bets-may-cap-rupee-gains-despite-fpi-inflows-report-2002899",
+    "date": "2026-11-09",
+    "type": "news"
+   },
+   {
+    "id": "s6",
+    "publisher": "US Federal Reserve",
+    "title": "FOMC statement, 9 December 2026",
+    "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+    "date": "2026-12-09",
+    "type": "official"
+   },
+   {
+    "id": "s7",
+    "publisher": "Business Today",
+    "title": "Government may cut gold, silver import duties as higher rates fuel grey market",
+    "url": "https://www.businesstoday.in/latest/economy/story/government-may-cut-gold-silver-import-duties-as-higher-rates-fuel-grey-market-report-552339-2026-08-31",
+    "date": "2026-08-31",
+    "type": "news"
+   },
+   {
+    "id": "s8",
+    "publisher": "Kitco",
+    "title": "India's 15% import tariffs on gold and silver",
+    "url": "https://www.kitco.com/news/article/2026-05-13/indias-15-import-tariffs-gold-and-silver-will-impact-precious-metals-demand",
+    "date": "2026-05-13",
+    "type": "news"
+   },
+   {
+    "id": "s9",
+    "publisher": "Reuters, carried by Kitco",
+    "title": "India's 2026 gold demand seen falling to six-year low",
+    "url": "https://www.kitco.com/news/off-the-wire/2026-11-03/indias-2026-gold-demand-seen-falling-six-year-low-price-rise",
+    "date": "2026-11-03",
+    "type": "news"
+   },
+   {
+    "id": "s10",
+    "publisher": "World Gold Council",
+    "title": "Gold Demand Trends: India focus, Q3 2026",
+    "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-india-focus-q3-2026",
+    "date": "2026-11-03",
+    "type": "primary"
+   },
+   {
+    "id": "s11",
+    "publisher": "Nippon India Mutual Fund",
+    "title": "Gold BeES factsheet, data to 30 November 2026",
+    "url": "https://mf.nipponindiaim.com/InvestorServices/FactsheetsDocuments/Fundamentals-December-2026/Innerpage/ETF-Gold-BeES.html",
+    "date": "2026-11-30",
+    "type": "company"
+   },
+   {
+    "id": "s12",
+    "publisher": "Taxsutra",
+    "title": "Income-tax Act, 2025, section 197 (text of the law)",
+    "url": "https://www.taxsutra.com/lsi/act/section/print/146804",
+    "date": "",
+    "type": "news"
+   },
+   {
+    "id": "s13",
+    "publisher": "Kitco, quoting Commerzbank",
+    "title": "Gold to recover to $4,100 in 2027, silver to outperform and hit $50",
+    "url": "https://www.kitco.com/news/article/2026-12-16/gold-recover-4100-2027-silver-outperform-and-hit-50-commerzbank",
+    "date": "2026-12-16",
+    "type": "broker"
+   },
+   {
+    "id": "s14",
+    "publisher": "Taxguru",
+    "title": "Taxation of gold ETFs",
+    "url": "https://taxguru.in/?p=1108020",
+    "date": "2026-12-02",
+    "type": "news"
+   },
+   {
+    "id": "s15",
+    "publisher": "FXNX (dated list of bank targets)",
+    "title": "Gold price forecasts 2027: every published bank target, dated",
+    "url": "https://fxnx.com/en/blog/gold-price-forecasts-2027-every-published-bank-target-dated",
+    "date": "2026-11-19",
+    "type": "news"
+   }
+  ],
+  "short": {
+   "what": "A fund you buy like a share. It holds real gold bars, so its price follows the gold price.",
+   "thesis": "Gold is worth owning in a small amount as protection. Governments' central banks keep buying it, and the banks I found expect a higher price by the end of 2027. But US interest rates are rising, and gold pays no interest, so keep it small.",
+   "points": [
+    {
+     "text": "Central banks bought 321 tonnes in July to September 2026. Their usual quarter is 227 tonnes.",
+     "source_id": "s1"
+    },
+    {
+     "text": "If US long-term interest rates rise half a point more than expected and stay there, gold could fall about 10%.",
+     "source_id": "s2"
+    },
+    {
+     "text": "By 11 December world gold was down about 15% this year. In India only 4%, as the rupee fell and the import tax rose.",
+     "source_id": "s4"
+    }
+   ],
+   "risk": "India charges a 15% tax on imported gold. If the government cuts it, the price here falls even when world gold does not move.",
+   "watch": [
+    "The US central bank stops raising interest rates, which would help gold.",
+    "A government notice changing India's 15% import tax."
+   ],
+   "changed": {
+    "date": "2026-12-16",
+    "text": "Commerzbank cut its forecast for the end of 2027 from $5,000 to $4,100 an ounce. That is still above today's price, but the room to rise is smaller.",
+    "source_id": "s13"
+   },
+   "outlook": {
+    "unit": "$ an ounce",
+    "base": 3658,
+    "base_date": "2026-12-18",
+    "by": "end of 2027",
+    "cost_pct": 0.81,
+    "income_pct": null,
+    "text": "The banks disagree a lot, and four of the five forecasts are from November. Changes in the rupee or the import tax are not counted.",
+    "forecasts": [
+     {
+      "who": "Commerzbank",
+      "value": 4100,
+      "date": "2026-12-16",
+      "source_id": "s13"
+     },
+     {
+      "who": "J.P. Morgan",
+      "value": 4600,
+      "date": "2026-11-27",
+      "source_id": "s3"
+     },
+     {
+      "who": "Goldman Sachs",
+      "value": 4650,
+      "date": "2026-11-16",
+      "source_id": "s15"
+     },
+     {
+      "who": "UBS",
+      "value": 5000,
+      "date": "2026-11-18",
+      "source_id": "s15"
+     },
+     {
+      "who": "Morgan Stanley",
+      "value": 5250,
+      "date": "2026-11-19",
+      "source_id": "s15"
+     }
+    ]
+   }
+  }
+ },
+ "SILVERBEES": {
+  "symbol": "SILVERBEES",
+  "as_of": "2026-12-22",
+  "by": "cloud research",
+  "what": "An exchange traded fund that holds silver bars in India; one unit is about 1 gram. Its price follows the world silver price in dollars, the rupee and India's import duty, less the fund's costs.",
+  "view": {
+   "lean": "balanced",
+   "text": "By the Silver Institute's count silver has run short every year since 2021, and industry outside solar is still growing. But solar makers are using less, the firm behind the world silver survey expects more silver than buyers need in 2027, and US interest rates are rising. For a long-term investor in India the case now depends on investors returning to silver funds, not on a clear shortage.",
+   "confidence": "medium",
+   "why_confidence": "The supply and fund figures are recent and come from several publishers, but forecasters disagree on 2027 and past silver forecasts missed widely."
+  },
+  "for": [
+   {
+    "title": "Silver demand has beaten supply for six years running",
+    "text": "The Silver Institute expects a gap of 35 million ounces in 2026 and about 746 million ounces in total since 2021. Years of drawing down stocks leave less spare metal if buying picks up.",
+    "source_ids": [
+     "s1",
+     "s2"
+    ],
+    "quote": "demand expected to exceed supply by 35 million ounces"
+   },
+   {
+    "title": "Industry outside solar is using more silver",
+    "text": "Industrial use outside solar panels is forecast to grow 4.5% to 492 million ounces in 2026. That gives silver a base of demand that does not depend on investors or on solar.",
+    "source_ids": [
+     "s2"
+    ],
+    "quote": "Industrial consumption outside photovoltaics is forecast to grow by 4.5% to 492 million ounces"
+   },
+   {
+    "title": "Silver trades close to the costliest mines' costs",
+    "text": "TD Securities puts the price that covers nearly all mines' costs at about $40 an ounce; silver was at $42.19 on 21 December. This is a valuation argument from one bank, not a guarantee: another analyst has stopped calling $50 a floor.",
+    "source_ids": [
+     "s3",
+     "s4",
+     "s5"
+    ],
+    "quote": "prices should clear near the 98th percentile of the cost curve, consistent with a $40/oz floor"
+   },
+   {
+    "title": "Most forecasters expect a higher average in 2027",
+    "text": "Eight forecasts for the 2027 average run from $49.00 to $84.40, with a middle value of $61.94, all above $42.19. Treat this as opinion: 2026 has averaged about 15% below what analysts forecast in January.",
+    "source_ids": [
+     "s4"
+    ],
+    "quote": "The 8 annual forecasts range from $49.00 to $84.40"
+   }
+  ],
+  "against": [
+   {
+    "title": "The yearly shortage may turn into a surplus in 2027",
+    "text": "Metals Focus, which compiles the world silver survey, sees a theoretical surplus of 37.3 million ounces in 2027, and a pv magazine analyst also expects a small one. Without a shortage, the price leans on investors, and silver funds had lost about 60 million ounces in 2026 by early November.",
+    "source_ids": [
+     "s6",
+     "s5"
+    ],
+    "quote": "Its price case rests on buying by funds that hold physical silver, not on a shortage."
+   },
+   {
+    "title": "Solar makers are cutting the silver in each panel",
+    "text": "Total industrial demand is expected to fall 3% to 640 million ounces in 2026, as solar makers use less silver and switch to copper. Silver saved by a design change may not come back when the price falls.",
+    "source_ids": [
+     "s2"
+    ],
+    "quote": "global industrial silver demand is expected to decline by 3% to 640 million ounces in 2026"
+   },
+   {
+    "title": "US interest rates are high and still rising",
+    "text": "The Fed raised its rate to 4 to 4-1/4 percent on 9 December, and its members' middle forecast for end 2027 is 4.6. Silver pays no interest, so higher rates and a strong dollar make it less attractive to hold.",
+    "source_ids": [
+     "s7",
+     "s8",
+     "s5"
+    ],
+    "quote": "A firmer dollar, now near a 21-month high, and 10-year US Treasury yields, currently around 4.9%, have added to pressure on silver"
+   },
+   {
+    "title": "A cut in India's import duty would lower the price here",
+    "text": "India raised the duty on silver to 15% from 6% on 13 May, and a cut has been discussed. The duty is part of the Indian price, so a cut would reduce the fund's value even if world silver did not move.",
+    "source_ids": [
+     "s9",
+     "s10"
+    ],
+    "quote": "The Centre is discussing a possible reduction in import duties on gold and silver"
+   }
+  ],
+  "change_mind": [
+   "The next World Silver Survey (the last came out in April 2026) shows 2027 in clear surplus, or a new shortage.",
+   "A government notification changes the 15% import duty on silver.",
+   "Silver-backed funds move from yearly outflows to inflows, or the Fed stops raising rates."
+  ],
+  "facts": [
+   {
+    "label": "Fund's yearly cost (total expense ratio)",
+    "value": "0.58%",
+    "period": "November 2026",
+    "source_id": "s11"
+   },
+   {
+    "label": "Fund return against its silver benchmark, 1 year",
+    "value": "-7.53% against -7.20%",
+    "period": "to 30 November 2026",
+    "source_id": "s11"
+   },
+   {
+    "label": "Fund return against its silver benchmark, 3 years a year",
+    "value": "24.68% against 26.05%",
+    "period": "to 30 November 2026",
+    "source_id": "s11"
+   },
+   {
+    "label": "Fund size",
+    "value": "₹27,349.81 crore",
+    "period": "30 November 2026",
+    "source_id": "s11"
+   },
+   {
+    "label": "Import duty on silver",
+    "value": "15% (10% basic duty and 5% farm cess)",
+    "period": "since 13 May 2026",
+    "source_id": "s10"
+   },
+   {
+    "label": "Tax on gains",
+    "value": "12.5% without indexation if held for more than 12 months",
+    "period": "sales from 1 April 2026",
+    "source_id": "s12"
+   },
+   {
+    "label": "Money into silver ETFs in India",
+    "value": "₹9,278 crore, against ₹3,092 crore the month before",
+    "period": "November 2026",
+    "source_id": "s13"
+   },
+   {
+    "label": "2027 average price forecasts",
+    "value": "$49.00 to $84.40 an ounce, middle value $61.94",
+    "period": "checked 13 December 2026",
+    "source_id": "s4"
+   }
+  ],
+  "gaps": [
+   "Sources disagree on the 2026 shortage: 35 million ounces (Silver Institute), 38.8 million (a pv magazine analyst), while TD Securities describes a surplus of more than 22 million.",
+   "The Silver Institute's own November report was not found; its website post and press coverage were used instead.",
+   "The fund's market price against the value of its silver today (premium or discount) could not be checked. It has traded at large premiums during rushes, so compare the price with the fund's live indicative value first.",
+   "No final decision on an import duty cut was found. The latest notice, effective 16 December, changed tariff values, not the duty rate.",
+   "The income tax department's site refused our reader, so the tax rule rests on a tax guide and a published copy of section 197. Surcharge and cess are extra.",
+   "The 2027 price forecasts and the current price come from MeltValue, a site that collects other firms' figures. The TD Securities note was read on Mitrade, not at TD itself."
+  ],
+  "sources": [
+   {
+    "id": "s1",
+    "publisher": "The Silver Institute",
+    "title": "Silver Institute home page, own post of 17 November",
+    "url": "https://silverinstitute.org/",
+    "date": "2026-11-17",
+    "type": "primary"
+   },
+   {
+    "id": "s2",
+    "publisher": "pv magazine",
+    "title": "Silver prices find $50 floor as solar industry seeks to accelerate shift toward copper",
+    "url": "https://pv-magazine.com/2026/11/16/silver-prices-find-50-floor-as-solar-industry-seeks-to-accelerate-shift-toward-copper",
+    "date": "2026-11-16",
+    "type": "news"
+   },
+   {
+    "id": "s3",
+    "publisher": "TD Securities, carried by Mitrade",
+    "title": "Silver: Recovery toward $60 expected in late 2027",
+    "url": "https://www.mitrade.com/insights/news/live-news/article-2-2302543-20261208",
+    "date": "2026-12-08",
+    "type": "broker"
+   },
+   {
+    "id": "s4",
+    "publisher": "MeltValue",
+    "title": "Silver price forecast: every 2027 bank forecast compared",
+    "url": "https://meltvalue.com/silver-price-forecast",
+    "date": "2026-12-21",
+    "type": "news"
+   },
+   {
+    "id": "s5",
+    "publisher": "pv magazine",
+    "title": "Silver prices expected to consolidate in early 2027 as solar demand weakens",
+    "url": "https://pv-magazine.com/2026/12/18/silver-prices-expected-to-consolidate-in-early-2027-as-solar-demand-weakens",
+    "date": "2026-12-18",
+    "type": "news"
+   },
+   {
+    "id": "s6",
+    "publisher": "Kitco (commentary)",
+    "title": "Why the silver price case now rests on investors",
+    "url": "https://www.kitco.com/opinion/2026-11-05/why-silver-price-case-now-rests-investors",
+    "date": "2026-11-05",
+    "type": "news"
+   },
+   {
+    "id": "s7",
+    "publisher": "US Federal Reserve",
+    "title": "FOMC statement, 9 December 2026",
+    "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+    "date": "2026-12-09",
+    "type": "official"
+   },
+   {
+    "id": "s8",
+    "publisher": "US Federal Reserve",
+    "title": "Summary of Economic Projections, 9 December 2026",
+    "url": "https://www.federalreserve.gov/monetarypolicy/fomcprojtabl20261209.htm",
+    "date": "2026-12-09",
+    "type": "official"
+   },
+   {
+    "id": "s9",
+    "publisher": "Business Today",
+    "title": "Government may cut gold, silver import duties as higher rates fuel grey market",
+    "url": "https://www.businesstoday.in/latest/economy/story/government-may-cut-gold-silver-import-duties-as-higher-rates-fuel-grey-market-report-552339-2026-08-31",
+    "date": "2026-08-31",
+    "type": "news"
+   },
+   {
+    "id": "s10",
+    "publisher": "Kitco",
+    "title": "India's 15% import tariffs on gold and silver",
+    "url": "https://www.kitco.com/news/article/2026-05-13/indias-15-import-tariffs-gold-and-silver-will-impact-precious-metals-demand",
+    "date": "2026-05-13",
+    "type": "news"
+   },
+   {
+    "id": "s11",
+    "publisher": "Nippon India Mutual Fund",
+    "title": "Silver ETF factsheet, data to 30 November 2026",
+    "url": "https://mf.nipponindiaim.com/InvestorServices/FactsheetsDocuments/Fundamentals-December-2026/Innerpage/Silver-ETF.html",
+    "date": "2026-11-30",
+    "type": "company"
+   },
+   {
+    "id": "s12",
+    "publisher": "CalcGuru",
+    "title": "Silver ETF taxation in India",
+    "url": "https://calcguru.in/?p=10262",
+    "date": "2026-11-03",
+    "type": "news"
+   },
+   {
+    "id": "s13",
+    "publisher": "Business Today",
+    "title": "Gold, silver ETFs attract Rs 18,355 crore in November",
+    "url": "https://www.businesstoday.in/mutual-funds/story/gold-silver-etfs-attract-rs-18355-crore-in-november-as-equity-mf-inflows-plunge-nearly-79-572384-2026-12-10",
+    "date": "2026-12-10",
+    "type": "news"
+   },
+   {
+    "id": "s14",
+    "publisher": "Nippon India Mutual Fund",
+    "title": "Silver ETF product note, November 2026",
+    "url": "https://mf.nipponindiaim.com/FundsAndPerformance/ProductNotes/NipponIndia-Silver-ETF-Nov-2026.pdf",
+    "date": "2026-11-30",
+    "type": "company"
+   },
+   {
+    "id": "s15",
+    "publisher": "Ventura Securities",
+    "title": "Gold import tariff value hiked, silver cut",
+    "url": "https://www.venturasecurities.com/news/commodities/gold-import-tariff-value-hiked-silver-cut-impact-on-gold-and-silver-prices/",
+    "date": "2026-12-17",
+    "type": "broker"
+   },
+   {
+    "id": "s16",
+    "publisher": "Taxsutra",
+    "title": "Income-tax Act, 2025, section 197 (text of the law)",
+    "url": "https://www.taxsutra.com/lsi/act/section/print/146804",
+    "date": "",
+    "type": "news"
+   },
+   {
+    "id": "s17",
+    "publisher": "Kitco, quoting Commerzbank",
+    "title": "Gold to recover to $4,100 in 2027, silver to outperform and hit $50",
+    "url": "https://www.kitco.com/news/article/2026-12-16/gold-recover-4100-2027-silver-outperform-and-hit-50-commerzbank",
+    "date": "2026-12-16",
+    "type": "broker"
+   }
+  ],
+  "short": {
+   "what": "A fund you buy like a share. It holds real silver bars, so its price follows the silver price.",
+   "thesis": "Banks expect silver to rise by the end of 2027, and it now trades near what it costs the dearest mines to dig it out. But silver swings far more than gold, and factories are using less of it. A small amount is enough.",
+   "points": [
+    {
+     "text": "Silver costs about $42 an ounce. TD Securities puts the cost of nearly all mines at about $40, so few would profit far below that.",
+     "source_id": "s3"
+    },
+    {
+     "text": "Factories and solar panel makers are expected to use 3% less silver in 2026, as solar firms switch to copper.",
+     "source_id": "s2"
+    },
+    {
+     "text": "Commerzbank expects $50 an ounce by the end of 2027.",
+     "source_id": "s17"
+    }
+   ],
+   "risk": "A silver shortage of six years may turn into a small surplus in 2027. Then the price depends on investors, who can leave quickly.",
+   "watch": [
+    "The next World Silver Survey: does 2027 show a shortage or a surplus?",
+    "A government notice changing India's 15% import tax."
+   ],
+   "changed": {
+    "date": "2026-12-08",
+    "text": "TD Securities said silver may first dip to near $40 in early 2027, before rising toward $60 late in the year. That is a reason not to buy it all at once.",
+    "source_id": "s3"
+   },
+   "outlook": {
+    "unit": "$ an ounce",
+    "base": 42.14,
+    "base_date": "2026-12-21",
+    "by": "end of 2027",
+    "cost_pct": 0.58,
+    "income_pct": null,
+    "text": "Treat this with care: in 2026 silver averaged about 15% below what forecasters expected in January. The 2027 average forecasts in Key figures are left out: they are not for the end of the year. Changes in the rupee or the import tax are not counted.",
+    "forecasts": [
+     {
+      "who": "Commerzbank",
+      "value": 50,
+      "date": "2026-12-16",
+      "source_id": "s17"
+     },
+     {
+      "who": "J.P. Morgan",
+      "value": 56,
+      "date": "2026-12-07",
+      "source_id": "s4"
+     },
+     {
+      "who": "TD Securities",
+      "value": 60,
+      "date": "2026-12-08",
+      "source_id": "s3"
+     },
+     {
+      "who": "UBS",
+      "value": 65,
+      "date": "2026-11-18",
+      "source_id": "s4"
+     }
+    ]
+   }
+  }
+ },
+ "EMBASSY": {
+  "symbol": "EMBASSY",
+  "as_of": "2026-12-22",
+  "by": "cloud research",
+  "what": "A trust that owns office parks, about three quarters of them by value in Bengaluru, and must pay out most of its rent. Rents, how full the parks are, interest rates and global firms' demand for Indian offices move its price.",
+  "view": {
+   "lean": "balanced",
+   "text": "Rents and payouts are growing, much of the new space is already let, and the units cost less than the valuers' figure. Against that, it leans heavily on one city that is getting record new supply, a named broker sees little growth after this year, and rates have risen since the valuation. The payout is below the government bond yield before tax, so the case rests on growth continuing.",
+   "confidence": "medium",
+   "why_confidence": "Results are fresh and rates and supply have independent sources. The best points in favour are still the trust's own figures."
+  },
+  "for": [
+   {
+    "title": "Units cost less than the valuers' figure",
+    "text": "The price was Rs 423 on 21 December against a stated value of Rs 524.74 a unit in September. A gap gives some cushion, if that value holds.",
+    "source_ids": [
+     "s1",
+     "s2"
+    ],
+    "quote": "Portfolio Net Asset Value increases 18% YoY to ₹524.74 per unit"
+   },
+   {
+    "title": "New buildings are largely let before they open",
+    "text": "It is building 5.6 million sq ft. About 67% of the offices due in the next 24 months are already let, which lowers the risk of empty new space.",
+    "source_ids": [
+     "s3"
+    ],
+    "quote": "Already pre-leased around 67%(1) of the office deliveries scheduled over the next 24 months"
+   },
+   {
+    "title": "Global firms are still taking Bengaluru space",
+    "text": "Global capability centres (foreign firms' own India offices) drove 65% of Bengaluru leasing in Q3 2026. That is the city that decides Embassy's rent.",
+    "source_ids": [
+     "s4"
+    ],
+    "quote": "Bengaluru recorded office leasing of 5.2 MSF in Q3 2026, with GCCs driving 65% of demand."
+   },
+   {
+    "title": "This year's payout is guided about 10% higher",
+    "text": "Management kept its range of ₹27.00 to ₹28.60 a unit for FY27. Its midpoint is a 10% rise, and Morgan Stanley expects the same.",
+    "source_ids": [
+     "s5",
+     "s6"
+    ],
+    "quote": "this guidance implies a 13% growth in NOI and a 10% growth in DPU"
+   }
+  ],
+  "against": [
+   {
+    "title": "A broker sees little growth after FY27",
+    "text": "Morgan Stanley cut its rating to Equal-weight in October. It put occupancy at 91 per cent and the scope to raise old rents at only 10 per cent.",
+    "source_ids": [
+     "s6"
+    ],
+    "quote": "DPU growth in FY27 but sees limited growth beyond that"
+   },
+   {
+    "title": "Its main city has record new supply",
+    "text": "Bengaluru added 9.8 million sq ft in Q3 2026 and net take-up was 4.0 million. With 75% of Embassy's value there, a glut would hit its rents first.",
+    "source_ids": [
+     "s4",
+     "s3"
+    ],
+    "quote": "The city welcomed a record 9.8 MSF of new Grade A office supply"
+   },
+   {
+    "title": "The valuation has not caught up with higher rates",
+    "text": "The repo rate rose to 6.00 per cent in December. Management itself said valuers ignore rate rises for a quarter or two, so the stated value could fall later.",
+    "source_ids": [
+     "s5",
+     "s7"
+    ],
+    "quote": "not take cognizance of any increase of interest rates for the first 1 or 2 quarters"
+   },
+   {
+    "title": "Some global centres are cutting hiring plans",
+    "text": "A Taggd-CII report says centres are cutting hiring targets by 30-50%, though total hiring still rises as new ones open. They drove 85% of Embassy's Q2 leasing.",
+    "source_ids": [
+     "s8",
+     "s1"
+    ],
+    "quote": "reducing their recruitment targets by 30-50%"
+   }
+  ],
+  "change_mind": [
+   "Occupancy by area misses the 92% to 93% that management guides for March 2027, or passes it.",
+   "The March 2027 valuation cuts the value per unit below Rs 524.74 as rates feed through.",
+   "FY28 payout guidance, due with the full-year results, shows growth or a stall after this year."
+  ],
+  "facts": [
+   {
+    "label": "Price per unit",
+    "value": "Rs 423",
+    "period": "close, 21 Dec 2026",
+    "source_id": "s2"
+   },
+   {
+    "label": "Payout, latest quarter",
+    "value": "₹7.07 a unit, up 9%",
+    "period": "Q2 FY27",
+    "source_id": "s1"
+   },
+   {
+    "label": "Yield on this year's guidance",
+    "value": "6.4% to 6.8% (our sum: 27.00 to 28.60 divided by 423)",
+    "period": "FY27 guidance, price 21 Dec 2026",
+    "source_id": "s5"
+   },
+   {
+    "label": "India 10-year government bond yield",
+    "value": "7.22%",
+    "period": "21 Dec 2026",
+    "source_id": "s9"
+   },
+   {
+    "label": "Price against value per unit",
+    "value": "about 19% below (our sum: 423 against 524.74)",
+    "period": "price 21 Dec 2026, value 30 Sep 2026",
+    "source_id": "s1"
+   },
+   {
+    "label": "Occupancy",
+    "value": "90% by area, 93% by value",
+    "period": "30 Sep 2026",
+    "source_id": "s3"
+   },
+   {
+    "label": "Net debt to asset value",
+    "value": "30%, at 7.33% average cost, 57% fixed",
+    "period": "30 Sep 2026",
+    "source_id": "s5"
+   },
+   {
+    "label": "Debt falling due next year",
+    "value": "around ₹4,200 crores, mostly fixed, average around 7.5%",
+    "period": "FY28",
+    "source_id": "s5"
+   },
+   {
+    "label": "How the payout was made up",
+    "value": "86% repayment of debt",
+    "period": "Q2 FY27",
+    "source_id": "s3"
+   },
+   {
+    "label": "Tax on the debt repayment part",
+    "value": "lowers your purchase cost, so tax mostly comes when you sell",
+    "period": "2026 rules",
+    "source_id": "s10"
+   },
+   {
+    "label": "Large holder exit",
+    "value": "Bain Capital sold 5.64 per cent for Rs 2,325 crore",
+    "period": "17 Aug 2026",
+    "source_id": "s11"
+   },
+   {
+    "label": "Sponsor units pledged",
+    "value": "98.35% of the sponsor's 7.69%",
+    "period": "March 2026 quarter filing",
+    "source_id": "s12"
+   }
+  ],
+  "gaps": [
+   "Occupancy differs by source: 90% by area and 93% by value from the trust, 91 per cent from Morgan Stanley.",
+   "The value per unit (NAV) comes from valuers the trust hired, dated 30 September 2026. That is before the central bank raised rates in October and again, by half a point, on 4 December.",
+   "The sponsor pledge figure is from a secondary site and is for March 2026. No newer figure was found, and the exchange filing itself was not opened.",
+   "No independent credit rating report on Embassy was opened, so its debt figures are its own.",
+   "Bengaluru vacancy was only found on a slide in the trust's own presentation.",
+   "No page from Reuters, Mint or the Economic Times was opened. CBRE, Moneylife and Exchange4media refused the request. No Colliers report was opened."
+  ],
+  "sources": [
+   {
+    "id": "s1",
+    "publisher": "Embassy REIT",
+    "title": "Q2 FY2027 press release",
+    "url": "https://www.embassyofficeparks.com/wp-content/uploads/2026/10/Embassy-REIT-Press-Release-Q2-FY2027.pdf",
+    "date": "2026-10-28",
+    "type": "company"
+   },
+   {
+    "id": "s2",
+    "publisher": "Screener",
+    "title": "Embassy Office Parks REIT page",
+    "url": "https://www.screener.in/company/EMBASSY/",
+    "date": "2026-12-21",
+    "type": "news"
+   },
+   {
+    "id": "s3",
+    "publisher": "Embassy REIT",
+    "title": "Q2 FY2027 earnings presentation",
+    "url": "https://www.embassyofficeparks.com/wp-content/uploads/2026/10/Earnings-Presentation-Q2-FY27_VF.pdf",
+    "date": "2026-10-28",
+    "type": "company"
+   },
+   {
+    "id": "s4",
+    "publisher": "Cushman & Wakefield",
+    "title": "Bengaluru MarketBeat Q3 2026",
+    "url": "https://www.cushmanwakefield.com/en/india/insights/marketbeat-india/bengaluru-marketbeat",
+    "date": "",
+    "type": "primary"
+   },
+   {
+    "id": "s5",
+    "publisher": "Embassy REIT",
+    "title": "Q2 FY2027 earnings call transcript",
+    "url": "https://www.embassyofficeparks.com/wp-content/uploads/2026/11/Embassy-REIT_Earnings-Call-Transcript-Q2FY27_with-QA.pdf",
+    "date": "2026-10-29",
+    "type": "company"
+   },
+   {
+    "id": "s6",
+    "publisher": "Business Today (on a Morgan Stanley note)",
+    "title": "Morgan Stanley sees double-digit returns for Indian REITs",
+    "url": "https://www.businesstoday.in/markets/stocks/story/morgan-stanley-sees-double-digit-returns-for-indian-reits-ups-mindspace-target-downgrades-embassy-brookfield-shares-560947-2026-10-12",
+    "date": "2026-10-12",
+    "type": "broker"
+   },
+   {
+    "id": "s7",
+    "publisher": "Reserve Bank of India",
+    "title": "Monetary policy statement, repo rate raised to 6.00 per cent",
+    "url": "https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=64220",
+    "date": "2026-12-04",
+    "type": "official"
+   },
+   {
+    "id": "s8",
+    "publisher": "Free Press Journal",
+    "title": "India's GCCs cut hiring plans by 30-50%: Taggd-CII report",
+    "url": "https://www.freepressjournal.in/business/indias-gccs-cut-hiring-plans-by-30-50-amid-ai-adoption-geopolitical-uncertainty-report",
+    "date": "2026-12-09",
+    "type": "news"
+   },
+   {
+    "id": "s9",
+    "publisher": "Trading Economics",
+    "title": "India 10-Year Government Bond Yield",
+    "url": "https://tradingeconomics.com/india/government-bond-yield",
+    "date": "2026-12-21",
+    "type": "news"
+   },
+   {
+    "id": "s10",
+    "publisher": "CalcGuru",
+    "title": "How REIT and InvIT distributions are taxed in India",
+    "url": "https://calcguru.in/reit-invit-distribution-taxation/",
+    "date": "2026-11-03",
+    "type": "news"
+   },
+   {
+    "id": "s11",
+    "publisher": "HDFC Sky / PTI",
+    "title": "Bain Capital sells 5.64% unitholding in Embassy REIT",
+    "url": "https://hdfcsky.com/news/bain-capital-sells-5-64-embassy-reit",
+    "date": "2026-08-18",
+    "type": "news"
+   },
+   {
+    "id": "s12",
+    "publisher": "Whalesbook",
+    "title": "Embassy REIT: sponsor pledges 98%",
+    "url": "https://www.whalesbook.com/corporate-news/English/real-estate/Embassy-REIT-Public-Stake-Tops-92percent-as-Sponsor-Pledges-98percent/69e0e9d87bc5659bb5b0f599",
+    "date": "2026-04-16",
+    "type": "news"
+   }
+  ],
+  "short": {
+   "what": "A trust that owns office parks, mostly in Bengaluru. You buy units like shares and it pays you most of the rent.",
+   "thesis": "The rent income is steady, and the units cost less than the stated value of the buildings. But Bengaluru is getting a lot of new offices, and growth may slow after this year. Fine to keep; no strong reason to add.",
+   "points": [
+    {
+     "text": "The valuers put the buildings behind one unit at Rs 524.74, well above what a unit costs.",
+     "source_id": "s1"
+    },
+    {
+     "text": "Management expects to pay out Rs 27.00 to 28.60 a unit this year, about 10% more than last year.",
+     "source_id": "s5"
+    },
+    {
+     "text": "Morgan Stanley lowered its rating in October. It sees little growth after this year.",
+     "source_id": "s6"
+    }
+   ],
+   "risk": "Bengaluru added 9.8 million sq ft of new offices in three months, while only 4.0 million was taken up. Too much space can push rents down.",
+   "watch": [
+    "Next year's payout guidance, due with the full-year results.",
+    "Whether the parks reach the 92% to 93% full that management expects by March 2027."
+   ],
+   "changed": {
+    "date": "2026-12-04",
+    "text": "India's central bank raised its main interest rate to 6.00%. Safe deposits and bonds now pay more, so a rent payout looks less special.",
+    "source_id": "s7"
+   },
+   "outlook": {
+    "unit": "Rs a unit",
+    "base": 423,
+    "base_date": "2026-12-21",
+    "by": "about 12 months",
+    "cost_pct": null,
+    "income_pct": 6.6,
+    "text": "This is one broker's target, set in October, plus about 6.6% a year in payouts.",
+    "forecasts": [
+     {
+      "who": "Morgan Stanley",
+      "value": 455,
+      "date": "2026-10-12",
+      "source_id": "s6"
+     }
+    ]
+   }
+  }
+ },
+ "MINDSPACE": {
+  "symbol": "MINDSPACE",
+  "as_of": "2026-12-22",
+  "by": "cloud research",
+  "what": "A trust that owns office parks in its main city, the Mumbai region, Pune and Chennai, sponsored by the K Raheja group. Rents in its main city and Mumbai, purchases from its sponsor, and interest rates move its price.",
+  "view": {
+   "lean": "for",
+   "text": "Rent income is growing quickly even without the new purchases, old leases are well below market rent, and no part of the last payout was interest taxed at your slab rate. The price for that is a low starting yield, about two points under the government bond before tax. The case holds only if growth keeps coming and purchases from the sponsor stay fairly priced.",
+   "confidence": "medium",
+   "why_confidence": "Rating agency, broker and property researchers support the growth case. The growth plan itself is management's, and rates are rising."
+  },
+  "for": [
+   {
+    "title": "Income is growing without help from purchases",
+    "text": "Rent income on the same buildings rose 16.8% in Q2 FY27, so growth is not only from buying. The payout per unit, which includes purchases, rose 14.4%.",
+    "source_ids": [
+     "s1"
+    ],
+    "quote": "Like to like NOI grows a healthy 16.8% YoY in Q2 FY27"
+   },
+   {
+    "title": "The area of its largest park is tight and rents are rising",
+    "text": "Vacancy in Madhapur, home of its largest park, was 7.1% in Q3 2026, and JLL put city rents up 8.9% in a year. Expiring leases can reset higher.",
+    "source_ids": [
+     "s2",
+     "s3"
+    ],
+    "quote": "Gachibowli accounted for 89% of leasing, while Madhapur vacancy stayed tight at 7.1%."
+   },
+   {
+    "title": "The last payout had no slab-taxed interest",
+    "text": "It was 62.5% dividend and 37.5% repayment of capital. Dividends are exempt here because its companies did not choose the lower company tax rate.",
+    "source_ids": [
+     "s4",
+     "s5",
+     "s6"
+    ],
+    "quote": "none of the Special Purpose Vehicles of MREIT have opted for the beneficial tax regime"
+   },
+   {
+    "title": "A rating agency expects debt to stay contained",
+    "text": "ICRA put debt at 29.7% of asset value in June 2026 and expects it to stay below 33%. That leaves room before lenders or the rating become a worry.",
+    "source_ids": [
+     "s7"
+    ],
+    "quote": "LTV to remain below 33% in the medium term"
+   }
+  ],
+  "against": [
+   {
+    "title": "The starting yield is well below government bonds",
+    "text": "It pays 6.67 a quarter on a price of Rs 508, while the ten-year bond yields 7.22%. If growth slows, there is little income to fall back on.",
+    "source_ids": [
+     "s8",
+     "s1",
+     "s9"
+    ],
+    "quote": "The yield on India 10Y Bond Yield eased to 7.22% on December 21, 2026"
+   },
+   {
+    "title": "It grows by buying from its own sponsor",
+    "text": "The Chennai deal was the fifth from the sponsor, with up to Rs 675 crore of new units. Buyer and seller are linked, and new units spread income thinner.",
+    "source_ids": [
+     "s10"
+    ],
+    "quote": "marks the fifth asset purchase from the sponsor portfolio"
+   },
+   {
+    "title": "Its main city is getting a flood of new offices",
+    "text": "The city took 52.0% of new completions in Q3 2026 and is 39.8% of Mindspace's asset value. Too much new space would slow the rent growth the case needs.",
+    "source_ids": [
+     "s3",
+     "s5"
+    ],
+    "quote": "[Its main city] dominated new completions with a 52.0% share"
+   },
+   {
+    "title": "Part of its debt must be refinanced in lumps",
+    "text": "ICRA lists refinancing as a credit challenge. Some 21.6% of debt falls due in FY28, and the repo rate has just gone to 6.00 per cent.",
+    "source_ids": [
+     "s7",
+     "s5",
+     "s11"
+    ],
+    "quote": "bullet repayments at the end of their maturity period, exposing the REIT to refinancing risk"
+   }
+  ],
+  "change_mind": [
+   "The two new Chennai parks stay near their current 77.5% and 75% let, or fill up.",
+   "Another purchase from the sponsor is paid for with new units priced below the value per unit of Rs 565.1.",
+   "Like-for-like rent income growth drops to single digits for two quarters."
+  ],
+  "facts": [
+   {
+    "label": "Price per unit",
+    "value": "Rs 508",
+    "period": "close, 21 Dec 2026",
+    "source_id": "s9"
+   },
+   {
+    "label": "Payout, latest quarter",
+    "value": "INR 6.67 a unit, up 14.4%",
+    "period": "Q2 FY27",
+    "source_id": "s1"
+   },
+   {
+    "label": "Yield",
+    "value": "about 5.3% (our sum: 6.67 times 4, divided by 508)",
+    "period": "Q2 FY27 payout, price 21 Dec 2026",
+    "source_id": "s1"
+   },
+   {
+    "label": "India 10-year government bond yield",
+    "value": "7.22%",
+    "period": "21 Dec 2026",
+    "source_id": "s8"
+   },
+   {
+    "label": "Price against value per unit",
+    "value": "about 10% below (our sum: 508 against 565.1)",
+    "period": "price 21 Dec 2026, value 30 Sep 2026",
+    "source_id": "s1"
+   },
+   {
+    "label": "Total payout growth against payout per unit",
+    "value": "24.3% against 14.4%; the gap is new units",
+    "period": "Q2 FY27, year on year",
+    "source_id": "s12"
+   },
+   {
+    "label": "Committed occupancy",
+    "value": "96.1% like for like; 93.8% with all purchases",
+    "period": "30 Sep 2026",
+    "source_id": "s1"
+   },
+   {
+    "label": "Scope to raise old rents to market",
+    "value": "22.8%",
+    "period": "30 Sep 2026",
+    "source_id": "s1"
+   },
+   {
+    "label": "Net debt to asset value",
+    "value": "29.1%, cost of debt 7.43%, 58% fixed",
+    "period": "30 Sep 2026",
+    "source_id": "s12"
+   },
+   {
+    "label": "Sponsor group holding",
+    "value": "65.8%",
+    "period": "30 Sep 2026",
+    "source_id": "s5"
+   },
+   {
+    "label": "Broker view",
+    "value": "Morgan Stanley Overweight, highest expected return in its coverage",
+    "period": "12 Oct 2026",
+    "source_id": "s13"
+   },
+   {
+    "label": "Tax on the repayment part",
+    "value": "lowers your purchase cost, so tax mostly comes when you sell",
+    "period": "2026 rules",
+    "source_id": "s6"
+   }
+  ],
+  "gaps": [
+   "Occupancy differs by source: 96.1% like for like and 93.8% overall from the trust, 90.7% from ICRA for June, 91 per cent from Morgan Stanley.",
+   "The value per unit (NAV) comes from valuers the trust hired, dated 30 September 2026. That is before the central bank raised rates in October and again, by half a point, on 4 December.",
+   "Researchers disagree on its main city. JLL gives it 52.0% of new offices in Q3 2026, Cushman & Wakefield 38%. City vacancy figures also differ widely, so none is used; the 7.1% is for Madhapur only.",
+   "The mix of dividend and repayment is for one quarter and can change.",
+   "The November call transcript was not found, so management's answers on rates were not read.",
+   "No page from Reuters, Mint or the Economic Times was opened. CBRE, Moneylife and Exchange4media refused the request. No Colliers report was opened."
+  ],
+  "sources": [
+   {
+    "id": "s1",
+    "publisher": "Mindspace REIT",
+    "title": "Q2 FY27 earnings press release",
+    "url": "https://www.mindspacereit.com/wp-content/uploads/2026/11/MREIT_Q2FY27_Earnings-Press-Release_Mn.pdf",
+    "date": "2026-11-02",
+    "type": "company"
+   },
+   {
+    "id": "s2",
+    "publisher": "Cushman & Wakefield",
+    "title": "India MarketBeat, city report, Q3 2026",
+    "url": "https://www.cushmanwakefield.com/en/india/insights/marketbeat-india",
+    "date": "",
+    "type": "primary"
+   },
+   {
+    "id": "s3",
+    "publisher": "JLL",
+    "title": "India Office Market Dynamics Q3 2026",
+    "url": "https://www.jll.com/en-in/insights/market-dynamics/india-office",
+    "date": "2026-12-08",
+    "type": "primary"
+   },
+   {
+    "id": "s4",
+    "publisher": "Mindspace REIT",
+    "title": "Distribution page, tax notes",
+    "url": "https://www.mindspacereit.com/investor-relations/distribution",
+    "date": "",
+    "type": "company"
+   },
+   {
+    "id": "s5",
+    "publisher": "Mindspace REIT",
+    "title": "Q2 FY27 investor presentation",
+    "url": "https://www.mindspacereit.com/wp-content/uploads/2026/11/Investor-Presentation_Q2-FY27.pdf",
+    "date": "2026-11-02",
+    "type": "company"
+   },
+   {
+    "id": "s6",
+    "publisher": "CalcGuru",
+    "title": "How REIT and InvIT distributions are taxed in India",
+    "url": "https://calcguru.in/reit-invit-distribution-taxation/",
+    "date": "2026-11-03",
+    "type": "news"
+   },
+   {
+    "id": "s7",
+    "publisher": "ICRA and CRISIL letters, NSE filing",
+    "title": "Mindspace REIT rating reaffirmed, rationale",
+    "url": "https://nsearchives.nseindia.com/corporate/MINDSPACE_21082026194918_MREIT_Rating_intimation_21082026_Signed.pdf",
+    "date": "2026-08-21",
+    "type": "primary"
+   },
+   {
+    "id": "s8",
+    "publisher": "Trading Economics",
+    "title": "India 10-Year Government Bond Yield",
+    "url": "https://tradingeconomics.com/india/government-bond-yield",
+    "date": "2026-12-21",
+    "type": "news"
+   },
+   {
+    "id": "s9",
+    "publisher": "Screener",
+    "title": "Mindspace Business Parks REIT page",
+    "url": "https://www.screener.in/company/MINDSPACE/",
+    "date": "2026-12-21",
+    "type": "news"
+   },
+   {
+    "id": "s10",
+    "publisher": "Business Standard",
+    "title": "Mindspace REIT to acquire Chennai assets for Rs 2,541 crore",
+    "url": "https://business-standard.com/companies/news/mindspace-reit-acquire-chennai-assets-rs-2541-crore-126033101145_1.html",
+    "date": "2026-03-31",
+    "type": "news"
+   },
+   {
+    "id": "s11",
+    "publisher": "Reserve Bank of India",
+    "title": "Monetary policy statement, repo rate raised to 6.00 per cent",
+    "url": "https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=64220",
+    "date": "2026-12-04",
+    "type": "official"
+   },
+   {
+    "id": "s12",
+    "publisher": "Multibagg",
+    "title": "Mindspace REIT lifts Q2 NOI 31.9% and DPU to Rs 6.67",
+    "url": "https://www.multibagg.ai/market-pulse/articles/mindspace-reit-q2-noi-growth-ppt-cmw000xoy008y2vpel901mnmb",
+    "date": "2026-11-03",
+    "type": "news"
+   },
+   {
+    "id": "s13",
+    "publisher": "Business Today (on a Morgan Stanley note)",
+    "title": "Morgan Stanley sees double-digit returns for Indian REITs",
+    "url": "https://www.businesstoday.in/markets/stocks/story/morgan-stanley-sees-double-digit-returns-for-indian-reits-ups-mindspace-target-downgrades-embassy-brookfield-shares-560947-2026-10-12",
+    "date": "2026-10-12",
+    "type": "broker"
+   }
+  ],
+  "short": {
+   "what": "A trust that owns office parks in Mumbai, Pune, Chennai and its main city. You buy units like shares and it pays you most of the rent.",
+   "thesis": "This is the strongest of the four property trusts. Rent is growing fast in buildings it already owns, and its debt is low. But it pays less today than a government bond, so there is no hurry to add.",
+   "points": [
+    {
+     "text": "Rent income from the same buildings grew 16.8% in July to September 2026.",
+     "source_id": "s1"
+    },
+    {
+     "text": "Only 7.1% of offices are empty in the area where its largest park stands.",
+     "source_id": "s2"
+    },
+    {
+     "text": "Morgan Stanley expects the best return here among the property trusts it covers, with a target of Rs 550.",
+     "source_id": "s13"
+    }
+   ],
+   "risk": "Its main city is getting more than half of India's newly built offices. Too much space would slow the rent growth this view needs.",
+   "watch": [
+    "Rent growth in the same buildings: below 10% for two quarters would weaken the view.",
+    "New purchases from its own sponsor, paid for with cheap new units."
+   ],
+   "changed": {
+    "date": "2026-11-02",
+    "text": "The July to September results showed faster rent growth, and the payout per unit rose 14.4%.",
+    "source_id": "s1"
+   },
+   "outlook": {
+    "unit": "Rs a unit",
+    "base": 508,
+    "base_date": "2026-12-21",
+    "by": "about 12 months",
+    "cost_pct": null,
+    "income_pct": 5.3,
+    "text": "This is one broker's target, set in October, plus about 5.3% a year in payouts.",
+    "forecasts": [
+     {
+      "who": "Morgan Stanley",
+      "value": 550,
+      "date": "2026-10-12",
+      "source_id": "s13"
+     }
+    ]
+   }
+  }
+ },
+ "BIRET": {
+  "symbol": "BIRET",
+  "as_of": "2026-12-22",
+  "by": "cloud research",
+  "what": "A trust run by Brookfield that owns office parks across Bengaluru, Mumbai, Noida, Gurugram, Kolkata and Delhi. Filling empty space, big purchases paid for with new units, and floating interest rates move its price.",
+  "view": {
+   "lean": "balanced",
+   "text": "This is the cheapest of the four office and mall trusts reviewed against its yield, it still has space to fill, and its cities are spread out. But most of its debt moves with interest rates, which are rising, and years of large purchases added little to the payout per unit. The higher yield looks like pay for those two risks, not a free gain.",
+   "confidence": "medium",
+   "why_confidence": "Broker, rating agency and press sources cover both sides. The occupancy target and rate sensitivity are management's own."
+  },
+  "for": [
+   {
+    "title": "The price is well under the stated value",
+    "text": "The units closed at Rs 318 against a stated value of Rs 392. The last quarterly payout was Rs 5.70, the highest yield of the four trusts reviewed.",
+    "source_ids": [
+     "s1",
+     "s2"
+    ],
+    "quote": "Rs 392 / unit"
+   },
+   {
+    "title": "There is still empty space to fill",
+    "text": "Occupancy is 93% and management aims for about 96% by March 2027. Filling space adds rent without buying anything or issuing units.",
+    "source_ids": [
+     "s3",
+     "s4"
+    ],
+    "quote": "we should be in the ZIP code of about 96% by the end of this fiscal"
+   },
+   {
+    "title": "The same buildings are earning more",
+    "text": "Income from buildings owned throughout rose 8% in Q2 FY27, on higher rents and fuller space. This is the part of growth that does not need new money.",
+    "source_ids": [
+     "s3"
+    ],
+    "quote": "Same-store NOI for the quarter increased by 8%, driven by higher operating lease rental"
+   },
+   {
+    "title": "Debt level is comfortable for the rating agency",
+    "text": "ICRA kept its top rating in April 2026 and expects debt to stay below 35% of asset value. It was 31.5% just after the Ecoworld purchase.",
+    "source_ids": [
+     "s5"
+    ],
+    "quote": "ICRA expects the LTV to remain below 35%"
+   }
+  ],
+  "against": [
+   {
+    "title": "Big purchases have barely lifted the payout",
+    "text": "Morgan Stanley cut it to Underweight. It bought around 10 million sq ft from FY23 to FY26, yet the payout per unit grew only 2 per cent a year.",
+    "source_ids": [
+     "s6"
+    ],
+    "quote": "DPU grew at a compound annual growth rate of only 2 per cent during the period, indicating limited growth accretion"
+   },
+   {
+    "title": "Most of its debt moves with interest rates",
+    "text": "Some 87% of debt is floating. Management says each quarter-point rise costs about INR29 crores a year, and the repo rate rose half a point in December.",
+    "source_ids": [
+     "s3",
+     "s7"
+    ],
+    "quote": "Our gross debt comprises 87% floating rate and 13% fixed rate debt."
+   },
+   {
+    "title": "It has often issued new units",
+    "text": "The December 2025 sale of ₹3,500 crore of units at ₹320 was its third placement since listing. More units mean each one owns a smaller share.",
+    "source_ids": [
+     "s8"
+    ],
+    "quote": "This is the third institutional placement by Brookfield India Reit since its initial public offering (IPO) in 2021."
+   },
+   {
+    "title": "It leans more on IT services tenants",
+    "text": "Technology services firms pay 18% of rent, led by TCS and Capgemini. JLL says such domestic firms now favour efficiency over adding staff, so they may need less space.",
+    "source_ids": [
+     "s1",
+     "s3",
+     "s9"
+    ],
+    "quote": "operational efficiency rather than headcount-driven growth"
+   }
+  ],
+  "change_mind": [
+   "Occupancy reaches about 96% by March 2027, or stays near 93%.",
+   "The average interest rate rises clearly above 7.3% in the next two quarters without the payout falling, or the payout is cut.",
+   "A new purchase from Brookfield is funded by units sold below the value per unit."
+  ],
+  "facts": [
+   {
+    "label": "Price per unit",
+    "value": "Rs 318",
+    "period": "close, 21 Dec 2026",
+    "source_id": "s2"
+   },
+   {
+    "label": "Payout, latest quarter",
+    "value": "Rs 5.70 a unit, up 9%",
+    "period": "Q2 FY27",
+    "source_id": "s4"
+   },
+   {
+    "label": "Yield",
+    "value": "about 7.2% (our sum: 5.70 times 4, divided by 318)",
+    "period": "Q2 FY27 payout, price 21 Dec 2026",
+    "source_id": "s4"
+   },
+   {
+    "label": "India 10-year government bond yield",
+    "value": "7.22%",
+    "period": "21 Dec 2026",
+    "source_id": "s10"
+   },
+   {
+    "label": "Price against value per unit",
+    "value": "about 19% below (our sum: 318 against 392)",
+    "period": "price 21 Dec 2026, value 30 Sep 2026",
+    "source_id": "s1"
+   },
+   {
+    "label": "Rent on renewed leases",
+    "value": "16% higher",
+    "period": "Q2 FY27",
+    "source_id": "s4"
+   },
+   {
+    "label": "Net debt to asset value",
+    "value": "26.7%, leaving out shareholder instruments",
+    "period": "30 Sep 2026",
+    "source_id": "s1"
+   },
+   {
+    "label": "Average interest rate",
+    "value": "7.3%",
+    "period": "30 Sep 2026",
+    "source_id": "s1"
+   },
+   {
+    "label": "How the payout was made up",
+    "value": "30% dividend, 39% loan repayment, 27% interest",
+    "period": "Q2 FY27",
+    "source_id": "s1"
+   },
+   {
+    "label": "Tax on the interest part",
+    "value": "taxable at your slab rate",
+    "period": "2026 rules",
+    "source_id": "s11"
+   },
+   {
+    "label": "Brookfield's holding",
+    "value": "21.45%",
+    "period": "31 Dec 2025",
+    "source_id": "s5"
+   },
+   {
+    "label": "Partly owned parks",
+    "value": "87% of Ecoworld; 50% of G1 and Downtown Powai commercial",
+    "period": "30 Sep 2026",
+    "source_id": "s1"
+   }
+  ],
+  "gaps": [
+   "The debt ratio depends on the method: the trust shows a higher figure when shareholder instruments are counted, and ICRA counted 31.5% in December 2025.",
+   "The value per unit (NAV) comes from valuers the trust hired, dated 30 September 2026. That is before the central bank raised rates in October and again, by half a point, on 4 December.",
+   "Rent income rose 51% in a year, but most of that came from the Ecoworld purchase, so it is not used as a point in favour.",
+   "The 360 ONE fund can ask the trust to buy out its Ecoworld stake from March 2028. The likely cost was not found.",
+   "The latest Brookfield holding found is from December 2025. No recent sponsor sale was found.",
+   "No page from Reuters, Mint or the Economic Times was opened. CBRE, Moneylife and Exchange4media refused the request. No Colliers report was opened."
+  ],
+  "sources": [
+   {
+    "id": "s1",
+    "publisher": "Brookfield India REIT",
+    "title": "Q2 FY2027 investor presentation",
+    "url": "https://files.brookfieldindiareit.in/Investor_Earnings_Presentation_Q2_2027_5a875fc11c.pdf",
+    "date": "2026-11-02",
+    "type": "company"
+   },
+   {
+    "id": "s2",
+    "publisher": "Screener",
+    "title": "Brookfield India Real Estate Trust page",
+    "url": "https://www.screener.in/company/BIRET/",
+    "date": "2026-12-21",
+    "type": "news"
+   },
+   {
+    "id": "s3",
+    "publisher": "Brookfield India REIT",
+    "title": "Q2 FY2027 earnings call transcript",
+    "url": "https://files.brookfieldindiareit.in/Brookfield_REIT_Earnings_Nov03_2026_docx_df0e0026ff.pdf",
+    "date": "2026-11-03",
+    "type": "company"
+   },
+   {
+    "id": "s4",
+    "publisher": "Brookfield India REIT",
+    "title": "Q2 FY2027 results press release",
+    "url": "https://files.brookfieldindiareit.in/Brookfield_India_Real_Estate_Trust_Reports_Q2_Financial_Year_2027_Results_e241b9892a.pdf",
+    "date": "2026-11-02",
+    "type": "company"
+   },
+   {
+    "id": "s5",
+    "publisher": "ICRA",
+    "title": "Brookfield India REIT rating rationale",
+    "url": "https://www.icra.in/Rating/GetRationalReportFilePdf?id=142311",
+    "date": "2026-04-10",
+    "type": "primary"
+   },
+   {
+    "id": "s6",
+    "publisher": "Business Today (on a Morgan Stanley note)",
+    "title": "Morgan Stanley sees double-digit returns for Indian REITs",
+    "url": "https://www.businesstoday.in/markets/stocks/story/morgan-stanley-sees-double-digit-returns-for-indian-reits-ups-mindspace-target-downgrades-embassy-brookfield-shares-560947-2026-10-12",
+    "date": "2026-10-12",
+    "type": "broker"
+   },
+   {
+    "id": "s7",
+    "publisher": "Reserve Bank of India",
+    "title": "Monetary policy statement, repo rate raised to 6.00 per cent",
+    "url": "https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=64220",
+    "date": "2026-12-04",
+    "type": "official"
+   },
+   {
+    "id": "s8",
+    "publisher": "Business Standard",
+    "title": "Brookfield India REIT raises Rs 3,500 crore via QIP",
+    "url": "https://www.business-standard.com/companies/news/brookfield-india-reit-raises-rs-3500-crore-via-qip-to-fund-ecoworld-acquisition-125121000630_1.html",
+    "date": "2025-12-10",
+    "type": "news"
+   },
+   {
+    "id": "s9",
+    "publisher": "The Federal",
+    "title": "India office leasing record 2026",
+    "url": "https://thefederal.com/category/business/india-office-leasing-record-2026-gccs-vacancies-260782",
+    "date": "2026-10-26",
+    "type": "news"
+   },
+   {
+    "id": "s10",
+    "publisher": "Trading Economics",
+    "title": "India 10-Year Government Bond Yield",
+    "url": "https://tradingeconomics.com/india/government-bond-yield",
+    "date": "2026-12-21",
+    "type": "news"
+   },
+   {
+    "id": "s11",
+    "publisher": "CalcGuru",
+    "title": "How REIT and InvIT distributions are taxed in India",
+    "url": "https://calcguru.in/reit-invit-distribution-taxation/",
+    "date": "2026-11-03",
+    "type": "news"
+   }
+  ],
+  "short": {
+   "what": "A trust run by Brookfield that owns office parks in Bengaluru, Mumbai, Delhi and other cities. You buy units like shares and it pays you most of the rent.",
+   "thesis": "It pays the most today of the four property trusts and looks cheap against the value of its buildings. But its payout has barely grown, and most of its loans get dearer when interest rates rise. Fine to keep; no strong reason to add.",
+   "points": [
+    {
+     "text": "The stated value of the buildings is Rs 392 a unit, well above what a unit costs.",
+     "source_id": "s1"
+    },
+    {
+     "text": "About 87% of its loans move with interest rates, and rates rose half a point in December.",
+     "source_id": "s3"
+    },
+    {
+     "text": "Morgan Stanley rates it below the others: the payout grew only 2% a year from FY23 to FY26.",
+     "source_id": "s6"
+    }
+   ],
+   "risk": "Higher interest rates cut straight into the payout. Each quarter-point rise costs about Rs 29 crore a year.",
+   "watch": [
+    "Offices reach about 96% full by March 2027, from 93% now.",
+    "The average interest rate on its loans goes clearly above 7.3%."
+   ],
+   "changed": {
+    "date": "2026-12-04",
+    "text": "India's central bank raised its main interest rate by half a point to 6.00%. Most of this trust's loans will cost more.",
+    "source_id": "s7"
+   },
+   "outlook": {
+    "unit": "Rs a unit",
+    "base": 318,
+    "base_date": "2026-12-21",
+    "by": "about 12 months",
+    "cost_pct": null,
+    "income_pct": 7.2,
+    "text": "This is one broker's target, set in October. Most of the return is the payout of about 7.2% a year.",
+    "forecasts": [
+     {
+      "who": "Morgan Stanley",
+      "value": 330,
+      "date": "2026-10-12",
+      "source_id": "s6"
+     }
+    ]
+   }
+  }
+ },
+ "NXST": {
+  "symbol": "NXST",
+  "as_of": "2026-12-22",
+  "by": "cloud research",
+  "what": "A trust that owns 19 shopping malls in 15 cities, plus a few offices and hotels, backed by Blackstone. Shoppers' spending, rents reset when leases end, new malls and interest rates move its price. It does not depend on technology hiring.",
+  "view": {
+   "lean": "balanced",
+   "text": "Good malls are scarce, Nexus is nearly full, and it has the lowest debt of the four trusts reviewed, so the income looks dependable. But the units trade close to their stated value, the payout is below the government bond yield, and a large part of it is taxed at your slab rate. Household budgets are also tighter, so sales growth is the thing to watch.",
+   "confidence": "medium",
+   "why_confidence": "Mall supply, debt and household spending each have an independent source. Sales and rent figures are the trust's own."
+  },
+  "for": [
+   {
+    "title": "Good malls are scarce",
+    "text": "Top-grade mall vacancy fell to 4.8% in Q3 2026, with no new top-grade supply for three quarters running. Retailers who want a good mall have few choices, which supports rents.",
+    "source_ids": [
+     "s1"
+    ],
+    "quote": "Grade A mall vacancy declined by 20 basis points QoQ to 4.8% in Q3 2026"
+   },
+   {
+    "title": "Leases are resetting at much higher rents",
+    "text": "Space re-let in Q2 FY27 fetched 25% more. About 50% of rent comes up for renewal over 3.5 years, so rises can continue without new malls.",
+    "source_ids": [
+     "s2"
+    ],
+    "quote": "we re-leased close to 0.5 million square feet at a spread of 25%"
+   },
+   {
+    "title": "Debt is low, which softens rate rises",
+    "text": "ICRA put net debt at 18% of asset value in June 2026. Low debt protects the payout and leaves room to buy malls without many new units.",
+    "source_ids": [
+     "s3"
+    ],
+    "quote": "18% on net debt basis), which provides financial flexibility"
+   }
+  ],
+  "against": [
+   {
+    "title": "The payout is below what bonds pay",
+    "text": "Guidance is INR 9.8 to 10 a unit on a price of Rs 162, while the ten-year government bond yields 7.22%. The unit must grow to make up the gap.",
+    "source_ids": [
+     "s4",
+     "s2",
+     "s5"
+    ],
+    "quote": "The yield on India 10Y Bond Yield eased to 7.22% on December 21, 2026"
+   },
+   {
+    "title": "Shoppers were cutting back this festive season",
+    "text": "LocalCircles projected urban festive spending down 6% this year. Nexus's 13% sales growth was helped by jewellery, up 54%, so other shops grew more slowly.",
+    "source_ids": [
+     "s6",
+     "s2"
+    ],
+    "quote": "projected to decline 6% to approximately ₹1.97 lakh crore in 2026"
+   },
+   {
+    "title": "A large part of the payout is taxed as income",
+    "text": "Interest was 41.6% of the Q2 FY27 payout and is taxed at your slab rate. A high earner keeps less than the headline yield suggests.",
+    "source_ids": [
+     "s7",
+     "s8"
+    ],
+    "quote": "Interest the SPVs pay the trust and the trust passes to you is taxable at your slab rate"
+   },
+   {
+    "title": "More units may come to market",
+    "text": "The Rs 975 crore Patna mall is to be paid for in new units. Blackstone sold 20.82 per cent in 2024, and the sponsor group still holds 21.6%.",
+    "source_ids": [
+     "s9",
+     "s10",
+     "s8"
+    ],
+    "quote": "settled through the issuance of Nexus Select Trust units and is subject to unitholder approval"
+   }
+  ],
+  "change_mind": [
+   "October to December tenant sales growth, due in the next results, falls below 10% or holds near 13%.",
+   "The Patna unit price and number of units are published, showing whether the payout per unit rises or falls.",
+   "Blackstone's group sells down its 21.6% holding."
+  ],
+  "facts": [
+   {
+    "label": "Price per unit",
+    "value": "Rs 162",
+    "period": "close, 21 Dec 2026",
+    "source_id": "s5"
+   },
+   {
+    "label": "Payout, latest quarter",
+    "value": "INR 2.367 a unit, up 8%",
+    "period": "Q2 FY27",
+    "source_id": "s11"
+   },
+   {
+    "label": "Yield on this year's guidance",
+    "value": "6.0% to 6.2% (our sum: 9.8 to 10 divided by 162)",
+    "period": "FY27 guidance, price 21 Dec 2026",
+    "source_id": "s2"
+   },
+   {
+    "label": "India 10-year government bond yield",
+    "value": "7.22%",
+    "period": "21 Dec 2026",
+    "source_id": "s4"
+   },
+   {
+    "label": "Price against value per unit",
+    "value": "about 6% below (our sum: 162 against 172)",
+    "period": "price 21 Dec 2026, value 30 Sep 2026",
+    "source_id": "s8"
+   },
+   {
+    "label": "Space let",
+    "value": "97% leased, 94% trading",
+    "period": "30 Sep 2026",
+    "source_id": "s8"
+   },
+   {
+    "label": "Sales growth without jewellery and electronics",
+    "value": "9.5%-10%",
+    "period": "Q2 FY27",
+    "source_id": "s2"
+   },
+   {
+    "label": "Average debt cost",
+    "value": "7.2%",
+    "period": "30 Sep 2026",
+    "source_id": "s11"
+   },
+   {
+    "label": "How the payout was made up",
+    "value": "44.4% dividend, 41.6% interest, 13.7% debt repayment",
+    "period": "Q2 FY27",
+    "source_id": "s8"
+   },
+   {
+    "label": "New top-grade malls expected in big cities",
+    "value": "12.7 MSF through 2028",
+    "period": "Q3 2026 forecast",
+    "source_id": "s1"
+   },
+   {
+    "label": "Chief executive change",
+    "value": "Siddharth Nawal takes over on 1st of January 2027",
+    "period": "announced before 3 Nov 2026",
+    "source_id": "s2"
+   },
+   {
+    "label": "Under construction",
+    "value": "malls in Guwahati and Dombivli, due 2028",
+    "period": "Q2 FY27",
+    "source_id": "s2"
+   }
+  ],
+  "gaps": [
+   "The number, price and income yield of the units for the Patna mall were not found, so its effect on the payout is unknown.",
+   "Management said this year's guidance could absorb one more rate rise. The half-point rise in December came after that, and no update was found.",
+   "The value per unit (NAV) comes from valuers the trust hired, dated 30 September 2026. That is before the central bank raised rates in October and again, by half a point, on 4 December.",
+   "Mall vacancy differs by source: 4.8% for top-grade malls from Cushman & Wakefield, 11.1% for all malls from JLL, which also counted some new mall space in the quarter.",
+   "The festive figure is a survey projection made before Diwali, not actual sales. No November or December mall sales were found.",
+   "Whether Blackstone plans to sell was not found.",
+   "No page from Reuters, Mint or the Economic Times was opened. CBRE, Moneylife and Exchange4media refused the request. No Colliers report was opened."
+  ],
+  "sources": [
+   {
+    "id": "s1",
+    "publisher": "Cushman & Wakefield",
+    "title": "India retail real estate sector growth in Q3 2026",
+    "url": "https://www.cushmanwakefield.com/en/india/news/2026/10/india-retail-sector-growth-in-q3-2026",
+    "date": "2026-10-01",
+    "type": "primary"
+   },
+   {
+    "id": "s2",
+    "publisher": "Nexus Select Trust",
+    "title": "Q2 FY27 earnings call transcript",
+    "url": "https://www.nexusselecttrust.com/resources/assets/pdf/NXST-Transcript-Q2-FY27-vf.pdf",
+    "date": "2026-11-03",
+    "type": "company"
+   },
+   {
+    "id": "s3",
+    "publisher": "ICRA",
+    "title": "Nexus Select Trust: ratings reaffirmed and assigned",
+    "url": "https://www.icra.in/Rating/GetRationalReportFilePdf?id=146219",
+    "date": "2026-10-08",
+    "type": "primary"
+   },
+   {
+    "id": "s4",
+    "publisher": "Trading Economics",
+    "title": "India 10-Year Government Bond Yield",
+    "url": "https://tradingeconomics.com/india/government-bond-yield",
+    "date": "2026-12-21",
+    "type": "news"
+   },
+   {
+    "id": "s5",
+    "publisher": "Screener",
+    "title": "Nexus Select Trust page",
+    "url": "https://www.screener.in/company/NXST/",
+    "date": "2026-12-21",
+    "type": "news"
+   },
+   {
+    "id": "s6",
+    "publisher": "The Federal",
+    "title": "India's Diwali shopping spend set to fall 6 pc",
+    "url": "https://thefederal.com/category/business/indias-diwali-shopping-spend-set-to-fall-6pc-as-inflation-squeezes-household-budgets-262150",
+    "date": "2026-11-07",
+    "type": "news"
+   },
+   {
+    "id": "s7",
+    "publisher": "CalcGuru",
+    "title": "How REIT and InvIT distributions are taxed in India",
+    "url": "https://calcguru.in/reit-invit-distribution-taxation/",
+    "date": "2026-11-03",
+    "type": "news"
+   },
+   {
+    "id": "s8",
+    "publisher": "Nexus Select Trust",
+    "title": "Q2 FY27 earnings update",
+    "url": "https://www.nexusselecttrust.com/resources/assets/pdf/Earnings-Update-Q2-FY27.pdf",
+    "date": "2026-11-03",
+    "type": "company"
+   },
+   {
+    "id": "s9",
+    "publisher": "BW Retail World",
+    "title": "Nexus Select Trust to acquire Patna mall for Rs 975 crore",
+    "url": "https://bwretailworld.com/retail/nexus-select-trust-to-acquire-ambuja-neotias-patna-mall-for-rs-975-cr-eyes-bengal-expansion",
+    "date": "2026-12-17",
+    "type": "news"
+   },
+   {
+    "id": "s10",
+    "publisher": "Outlook Business",
+    "title": "Blackstone sells over 31 crore units in Nexus Select Trust",
+    "url": "https://www.outlookbusiness.com/amp/story/corporate/blackstone-sells-over-31-crore-units-in-nexus-select-trust-for-rs-4355-crore",
+    "date": "2024-08-10",
+    "type": "news"
+   },
+   {
+    "id": "s11",
+    "publisher": "Nexus Select Trust",
+    "title": "Q2 FY27 press release",
+    "url": "https://www.nexusselecttrust.com/resources/assets/pdf/Press-Release-Q2-FY27.pdf",
+    "date": "2026-11-03",
+    "type": "company"
+   },
+   {
+    "id": "s12",
+    "publisher": "Emkay Global, carried by Moneycontrol and TradingView",
+    "title": "Buy Nexus Select Trust; target of Rs 190: Emkay Global Financial",
+    "url": "https://www.tradingview.com/news/moneycontrol:8917abdf3094b:0-buy-nexus-select-trust-target-of-rs-190-emkay-global-financial/",
+    "date": "2026-11-04",
+    "type": "broker"
+   }
+  ],
+  "short": {
+   "what": "A trust that owns 19 shopping malls in 15 cities. You buy units like shares and it pays you most of the rent.",
+   "thesis": "Good malls are scarce in India, so shops accept higher rents when leases end. Debt is low. But families are spending carefully, and new units may be sold, so there is no hurry to add.",
+   "points": [
+    {
+     "text": "Shops that signed again in July to September 2026 paid 25% more rent.",
+     "source_id": "s2"
+    },
+    {
+     "text": "Only 4.8% of space in the best malls is empty, and no new one opened for three quarters.",
+     "source_id": "s1"
+    },
+    {
+     "text": "Emkay repeated its target of Rs 190 a unit in November.",
+     "source_id": "s12"
+    }
+   ],
+   "risk": "If families spend less, shops sell less and rents stop rising. A survey found city spending plans for the festive season down 6%.",
+   "watch": [
+    "October to December shop sales: below 10% growth would be a warning.",
+    "How many new units are issued to pay for the Rs 975 crore Patna mall."
+   ],
+   "changed": {
+    "date": "2026-12-17",
+    "text": "Nexus is buying a mall in Patna for Rs 975 crore and paying with new units. Each unit will then own a smaller share of a bigger trust.",
+    "source_id": "s9"
+   },
+   "outlook": {
+    "unit": "Rs a unit",
+    "base": 162,
+    "base_date": "2026-12-21",
+    "by": "about 12 months",
+    "cost_pct": null,
+    "income_pct": 6.1,
+    "text": "This rests on one broker's target from November, plus about 6.1% a year in payouts. One forecast is thin evidence.",
+    "forecasts": [
+     {
+      "who": "Emkay",
+      "value": 190,
+      "date": "2026-11-04",
+      "source_id": "s12"
+     }
+    ]
+   }
+  }
+ },
+ "NIFTY50": {
+  "symbol": "NIFTY50",
+  "as_of": "2026-12-22",
+  "by": "cloud research",
+  "what": "An index of 50 of India's largest listed companies, with financial firms the biggest part at 39.18%. Its price follows company profits, what investors pay for those profits, interest rates, oil and foreign money.",
+  "view": {
+   "lean": "balanced",
+   "text": "Profits are growing fast again, the economy is expanding and an index fund costs very little. But inflation has passed the RBI's upper limit, rates are rising, a few companies drive much of the profit growth, and Indian shares still cost more than most emerging markets. The long-term case is sound on earnings, while the next year depends heavily on oil and interest rates.",
+   "confidence": "medium",
+   "why_confidence": "The earnings, inflation and index figures are official or from named brokers, but broker forecasts tend to be hopeful and hinge on oil."
+  },
+  "for": [
+   {
+    "title": "Company profits are growing at a fast pace",
+    "text": "Motilal Oswal counts 27% growth in Nifty profits for July to September 2026, a 17-quarter high; Elara counts 24.7%. Over many years, share prices tend to follow profits.",
+    "source_ids": [
+     "s1",
+     "s2"
+    ],
+    "quote": "The Nifty delivered a 27% YoY PAT growth"
+   },
+   {
+    "title": "India's economy is still growing quickly",
+    "text": "The RBI projects real growth (after inflation) of 7.5 per cent for 2026-27 and 7.2 per cent for April to June 2027. That supports sales, lending and profits at large companies.",
+    "source_ids": [
+     "s3"
+    ],
+    "quote": "real GDP growth for 2026-27 is projected at 7.5 per cent"
+   },
+   {
+    "title": "Shares are less expensive than in late 2024",
+    "text": "Schroders said in June that valuations are no longer as demanding as in late 2024. After November's rally Elara put the Nifty at about 18.9 times next year's expected profits, so some of that room has been used.",
+    "source_ids": [
+     "s4",
+     "s2"
+    ],
+    "quote": "valuations are no longer as demanding as they were in late 2024"
+   },
+   {
+    "title": "An index fund captures almost all of the return",
+    "text": "Nippon's Nifty 50 fund charges 0.04% a year and trailed the index by 0.03 of a percentage point over one year. Very little is lost to costs over a long holding period.",
+    "source_ids": [
+     "s5"
+    ],
+    "quote": "Direct : 0.04%"
+   }
+  ],
+  "against": [
+   {
+    "title": "Inflation is high and the RBI is raising rates",
+    "text": "Inflation reached 6.1 per cent in October, above the RBI's limit, and the RBI raised its main rate by 50 bps (half a point) to 6.00 per cent. Higher rates raise borrowing costs and make deposits and bonds a stronger rival to shares.",
+    "source_ids": [
+     "s3"
+    ],
+    "quote": "Headline inflation is now projected to remain above or close to 6 per cent over the next three quarters."
+   },
+   {
+    "title": "A few companies produced much of the profit growth",
+    "text": "Reliance and ONGC gave 27 per cent of the rise in Nifty profits, and five companies gave 46% on Motilal Oswal's count. If oil and metal profits fade, the index's growth can slow quickly.",
+    "source_ids": [
+     "s2",
+     "s1"
+    ],
+    "quote": "Reliance Industries Ltd and ONGC contributed 27 per cent"
+   },
+   {
+    "title": "India still costs more than most emerging markets",
+    "text": "At end-May India traded at roughly 20x expected profits, against under 12x for China and Indonesia. Jefferies also warns that a heavy supply of new shares could hold valuations back.",
+    "source_ids": [
+     "s6",
+     "s7"
+    ],
+    "quote": "MSCI India traded at roughly 20x forward earnings, against under 12x for China and Indonesia"
+   },
+   {
+    "title": "Oil and foreign money can turn quickly",
+    "text": "Goldman Sachs says valuations could fall 10-12% if oil goes the wrong way. Foreign investors put in Rs 1.56 lakh crore in November after taking out Rs 34,843 crore in October.",
+    "source_ids": [
+     "s8",
+     "s9"
+    ],
+    "quote": "could rise by 7-8% in a bull-case scenario or fall by 10-12% depending on oil's direction"
+   }
+  ],
+  "change_mind": [
+   "October to December results (due in January and February 2027) show profit growth spreading beyond oil, metals and banks, or fading.",
+   "The RBI's meeting of 3 to 5 February 2027 and the inflation figures before it show price rises easing, or more rate increases coming.",
+   "Oil moves sharply and foreign investors return to steady selling."
+  ],
+  "facts": [
+   {
+    "label": "Price to earnings (last year's profits)",
+    "value": "21.30",
+    "period": "30 November 2026",
+    "source_id": "s10"
+   },
+   {
+    "label": "Price to book value",
+    "value": "3.21",
+    "period": "30 November 2026",
+    "source_id": "s10"
+   },
+   {
+    "label": "Dividend yield",
+    "value": "1.31%",
+    "period": "30 November 2026",
+    "source_id": "s10"
+   },
+   {
+    "label": "Total return, 5 years a year",
+    "value": "10.29%",
+    "period": "to 30 November 2026",
+    "source_id": "s10"
+   },
+   {
+    "label": "Total return, 1 year",
+    "value": "0.82%",
+    "period": "to 30 November 2026",
+    "source_id": "s10"
+   },
+   {
+    "label": "Largest holding",
+    "value": "HDFC Bank, 11.09%",
+    "period": "30 November 2026",
+    "source_id": "s10"
+   },
+   {
+    "label": "Foreign investors' net selling of Indian shares",
+    "value": "around ₹1.21 lakh crore",
+    "period": "2026 to 13 December",
+    "source_id": "s11"
+   },
+   {
+    "label": "Tax on index fund gains",
+    "value": "12.5% above ₹1.25 lakh a year if held over 12 months, 20% if sold sooner",
+    "period": "guide dated January 2026",
+    "source_id": "s12"
+   }
+  ],
+  "gaps": [
+   "Brokers differ on profit growth for July to September (27% at Motilal Oswal, 24.7% at Elara) because they adjust profits differently.",
+   "No page we could open gave the Nifty's long-run average valuation, so whether 21.30 is high or low against its own history is not settled here.",
+   "The comparison with other emerging markets is from end-May 2026, before the November rally. No newer figure was found on a page we could open.",
+   "Foreign flow figures come from news reports; the depository's (NSDL) own tables were not opened.",
+   "The equity tax rule comes from a fund house guide of January 2026, before the new Income-tax Act began on 1 April 2026. The official site refused our reader."
+  ],
+  "sources": [
+   {
+    "id": "s1",
+    "publisher": "Motilal Oswal",
+    "title": "India Strategy: review of the July to September 2026 quarter",
+    "url": "https://investmentguruindia.com/editorial/uploads/news-pdf/b1e18aff_2QFY27_REVIEW_STRATEGY-20261115-MOFSL-SU-PG044.pdf",
+    "date": "2026-11-15",
+    "type": "broker"
+   },
+   {
+    "id": "s2",
+    "publisher": "Business Today, quoting Elara",
+    "title": "Top upgrades and downgrades after Q2 results",
+    "url": "https://www.businesstoday.in/markets/trending-stocks/story/ril-sail-indusind-bank-among-top-upgrades-tmpv-waaree-acc-among-top-downgrades-post-q2-568693-2026-11-20",
+    "date": "2026-11-20",
+    "type": "broker"
+   },
+   {
+    "id": "s3",
+    "publisher": "Reserve Bank of India",
+    "title": "Minutes of the Monetary Policy Committee, December 2026",
+    "url": "https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=64220",
+    "date": "2026-12-18",
+    "type": "official"
+   },
+   {
+    "id": "s4",
+    "publisher": "Schroders",
+    "title": "India's valuation reset has improved the opportunity, but patience remains warranted",
+    "url": "https://www.schroders.com/nl-be/be/individual/inzichten/india-s-valuation-reset-has-improved-the-opportunity-but-patience-remains-warranted/",
+    "date": "2026-06-12",
+    "type": "company"
+   },
+   {
+    "id": "s5",
+    "publisher": "Nippon India Mutual Fund",
+    "title": "Nifty 50 BeES factsheet, data to 30 November 2026",
+    "url": "https://mf.nipponindiaim.com/InvestorServices/FactsheetsDocuments/Fundamentals-December-2026/Innerpage/ETF-Nifty-BeES.html",
+    "date": "2026-11-30",
+    "type": "company"
+   },
+   {
+    "id": "s6",
+    "publisher": "Upstox",
+    "title": "India is cheaper. Why are foreign investors still selling?",
+    "url": "https://upstox.com/news/upstox-originals/investing/india-is-cheaper-why-are-foreign-investors-still-selling/article-202101/",
+    "date": "2026-10-22",
+    "type": "broker"
+   },
+   {
+    "id": "s7",
+    "publisher": "Devdiscourse (ANI), quoting Jefferies",
+    "title": "Jefferies sees Nifty at 29,500 by December 2027",
+    "url": "https://www.devdiscourse.com/article/business/4021906-jefferies-sees-nifty-at-29500-by-december-2027-projects-12-upside",
+    "date": "2026-12-16",
+    "type": "broker"
+   },
+   {
+    "id": "s8",
+    "publisher": "Business Today, quoting Goldman Sachs",
+    "title": "Goldman Sachs sees Nifty hitting 28,500 in 2027",
+    "url": "https://www.businesstoday.in/markets/story/goldman-sachs-sees-nifty-hitting-28500-in-2027-as-global-investors-seek-non-ai-diversification-571410-2026-12-05",
+    "date": "2026-12-05",
+    "type": "broker"
+   },
+   {
+    "id": "s9",
+    "publisher": "The Hans India",
+    "title": "FPIs carry November's buying frenzy into December",
+    "url": "https://www.thehansindia.com/business/market-compass/fpis-carry-novembers-buying-frenzy-into-december-1149042",
+    "date": "2026-12-07",
+    "type": "news"
+   },
+   {
+    "id": "s10",
+    "publisher": "NSE Indices",
+    "title": "Nifty 50 factsheet, 30 November 2026",
+    "url": "https://www.niftyindices.com/Factsheet/ind_nifty50.pdf",
+    "date": "2026-11-30",
+    "type": "primary"
+   },
+   {
+    "id": "s11",
+    "publisher": "Akashvani News",
+    "title": "FPIs infuse 16,743 crore into Indian equities in December so far",
+    "url": "https://newsonair.gov.in/fpis-infuse-%E2%82%B916743-crore-into-indian-equities-in-december-so-far/",
+    "date": "2026-12-13",
+    "type": "official"
+   },
+   {
+    "id": "s12",
+    "publisher": "Zerodha Fund House",
+    "title": "Understanding ETF taxation in India",
+    "url": "https://www.zerodhafundhouse.com/blog/understanding-etf-taxation-in-india-a-simplified-guide-in-2025/",
+    "date": "2026-01-15",
+    "type": "company"
+   },
+   {
+    "id": "s13",
+    "publisher": "Trendlyne",
+    "title": "Profits came through, the Nifty didn't: what brokerages missed in 2026 and what they're betting on next",
+    "url": "https://trendlyne.com/posts/5985566/profits-came-through-the-nifty-didn-t-what-brokerages-missed-in-2026-and-what-they-re-betting-on-next",
+    "date": "2026-12-16",
+    "type": "news"
+   }
+  ],
+  "short": {
+   "what": "A basket of India's 50 largest companies. You buy it through an index fund.",
+   "thesis": "Company profits are growing fast, and all six brokers I found expect the index to be higher by the end of 2027. But prices already assume good news, and interest rates are rising. So buy a little at a time, for example with a monthly plan, not all at once.",
+   "points": [
+    {
+     "text": "Profits of the 50 companies grew 27% in July to September 2026, the fastest in 17 quarters.",
+     "source_id": "s1"
+    },
+    {
+     "text": "India's central bank raised its main interest rate to 6.00%, because prices are rising 6.1% a year.",
+     "source_id": "s3"
+    },
+    {
+     "text": "Brokers expect the Nifty between 28,000 and 30,230 in December 2027.",
+     "source_id": "s13"
+    }
+   ],
+   "risk": "Goldman Sachs says share values could fall 10% to 12% if oil prices jump, because India buys most of its oil abroad.",
+   "watch": [
+    "Company results in January and February 2027: does growth spread beyond oil and metals?",
+    "The central bank's meeting on 3 to 5 February 2027."
+   ],
+   "changed": {
+    "date": "2026-12-16",
+    "text": "Brokers published their targets for December 2027. The middle of the six I found is 28,750, about 11% above the level that day.",
+    "source_id": "s13"
+   },
+   "outlook": {
+    "unit": "points",
+    "base": 25900,
+    "base_date": "2026-12-16",
+    "by": "December 2027",
+    "cost_pct": null,
+    "income_pct": 1.3,
+    "text": "Brokers are usually too hopeful. Nomura's own bad case is a fall of about 20%. The return counts about 1.3% a year in dividends.",
+    "forecasts": [
+     {
+      "who": "Nomura",
+      "value": 28000,
+      "date": "2026-12-16",
+      "source_id": "s13"
+     },
+     {
+      "who": "Citi",
+      "value": 28000,
+      "date": "2026-12-16",
+      "source_id": "s13"
+     },
+     {
+      "who": "Goldman Sachs",
+      "value": 28500,
+      "date": "2026-12-16",
+      "source_id": "s13"
+     },
+     {
+      "who": "JP Morgan",
+      "value": 29000,
+      "date": "2026-12-16",
+      "source_id": "s13"
+     },
+     {
+      "who": "Jefferies",
+      "value": 29500,
+      "date": "2026-12-16",
+      "source_id": "s7"
+     },
+     {
+      "who": "Axis Securities",
+      "value": 30230,
+      "date": "2026-12-16",
+      "source_id": "s13"
+     }
+    ]
+   }
+  }
+ },
+ "MOMENTUM30": {
+  "symbol": "MOMENTUM30",
+  "as_of": "2026-12-22",
+  "by": "cloud research",
+  "what": "An index of 30 shares from the Nifty 200 that rose the most over 6 and 12 months after allowing for their swings, re-picked twice a year. MOM30IETF, run by ICICI Prudential, follows it, so its price depends on whether recent winners keep winning.",
+  "view": {
+   "lean": "balanced",
+   "text": "The long record is strong, and the ICICI fund has beaten the Nifty 50 since August 2022. But the index was only launched in August 2020, so most of that record was worked out afterwards, and it now trails its parent index over three and five years with bigger swings. It asks for a long holding period and patience with long spells of lagging.",
+   "confidence": "low",
+   "why_confidence": "The live record is short, and whether it looks good or bad changes with the end date chosen."
+  },
+  "for": [
+   {
+    "title": "The long record beats the parent index",
+    "text": "From April 2005 to February 2026 the index returned 19.19% a year against 15.08% for the Nifty 200. Most of this is a backtest: the index was launched only in August 2020.",
+    "source_ids": [
+     "s1",
+     "s2"
+    ],
+    "quote": "The Nifty200 Momentum 30 has returned 19.19% versus 15.08% for Nifty 200"
+   },
+   {
+    "title": "It beat its parent in most calendar years",
+    "text": "NSE counts the index ahead of the Nifty 200 in 15 out of 20 calendar years. The edge did not come from one lucky year, though most of those years are before launch.",
+    "source_ids": [
+     "s1"
+    ],
+    "quote": "15 out of 20 calendar years"
+   },
+   {
+    "title": "A real fund has beaten the Nifty 50",
+    "text": "ICICI Prudential's fund returned 11.52% a year from August 2022 to October 2026, after costs, against 8.09% for the Nifty 50. This is real money, not a backtest, but it covers only about four years.",
+    "source_ids": [
+     "s3"
+    ],
+    "quote": "Scheme -9.04 9098.14 8.77 12867.01 - - 11.52 15880.28"
+   },
+   {
+    "title": "The rules now spread trading over three steps",
+    "text": "From December 2026 the half-yearly change of shares is made in 3 parts instead of one day. That may reduce the cost of many funds trading the same shares at once.",
+    "source_ids": [
+     "s4"
+    ],
+    "quote": "The staggered rebalancing of the Nifty200 Momentum 30 shall be implemented in 3 tranches."
+   }
+  ],
+  "against": [
+   {
+    "title": "It now trails its parent over five years",
+    "text": "To 30 November 2026 it returned 10.09% a year over five years against 11.51% for the Nifty 200, all of it after launch. In February 2026 the same measure was ahead (18.15% against 14.42%), so the result depends on the end date.",
+    "source_ids": [
+     "s5",
+     "s1"
+    ],
+    "quote": "Nifty200 Momentum 30 8.08 -1.34 -3.26 8.06 10.09"
+   },
+   {
+    "title": "Its worst losses were deeper than the parent's",
+    "text": "The largest fall from a peak was 68% against 64% for the Nifty 200, and in 2025 it lagged by 14.13 percentage points. Many investors would find that hard to hold through.",
+    "source_ids": [
+     "s1"
+    ],
+    "quote": "during downward market phases, the same momentum exposure can lead to sharper drawdowns"
+   },
+   {
+    "title": "It changes most of its shares, and trading costs money",
+    "text": "In December 2026, 20 of the 30 shares are being replaced, and ICICI's fund turned over its holdings 1.93 times in a year. The fund trailed its index by 0.64 points a year over three years.",
+    "source_ids": [
+     "s4",
+     "s3"
+    ],
+    "quote": "Equity - 1.93 times"
+   },
+   {
+    "title": "The edge may come from shares hard to trade",
+    "text": "A 19-year test found the easily traded momentum shares, the ones big funds can buy, returned 8.51% a year, nearly 2% below a Nifty 50 fund. It is one hypothetical study, but it questions whether funds can earn the past record.",
+    "source_ids": [
+     "s6"
+    ],
+    "quote": "returned just 8.51% net CAGR over 19 years, nearly 2% below a plain Nifty 50 index fund"
+   }
+  ],
+  "change_mind": [
+   "Over the next two half-yearly changes, the index moves back ahead of the Nifty 200 over five years, or falls further behind.",
+   "The fund's yearly gap to its index narrows or widens after the three-step change of shares starts on 31 December 2026.",
+   "NSE changes the selection rules or the weight limits again."
+  ],
+  "facts": [
+   {
+    "label": "How shares are weighted",
+    "value": "Capped at the lower of 5% or 5 times the normal weight; weights can drift above between reviews",
+    "period": "factsheet of 30 November 2026",
+    "source_id": "s2"
+   },
+   {
+    "label": "Total return, 3 years a year",
+    "value": "8.06%, against 11.84% for the Nifty 200",
+    "period": "to 30 November 2026",
+    "source_id": "s5"
+   },
+   {
+    "label": "Size of price swings (yearly volatility)",
+    "value": "19.86, against 15.16 for the Nifty 200",
+    "period": "November 2026 dashboard",
+    "source_id": "s5"
+   },
+   {
+    "label": "Price to earnings",
+    "value": "22.00",
+    "period": "30 November 2026",
+    "source_id": "s2"
+   },
+   {
+    "label": "Price to book value",
+    "value": "4.48",
+    "period": "30 November 2026",
+    "source_id": "s2"
+   },
+   {
+    "label": "Fund's base yearly cost, before levies",
+    "value": "0.26%",
+    "period": "30 October 2026",
+    "source_id": "s3"
+   },
+   {
+    "label": "Funds that follow this index",
+    "value": "13, with over ₹12,500 crore",
+    "period": "27 February 2026",
+    "source_id": "s1"
+   },
+   {
+    "label": "Tax on gains",
+    "value": "12.5% above ₹1.25 lakh a year if held over 12 months, 20% if sold sooner",
+    "period": "guide dated January 2026",
+    "source_id": "s7"
+   }
+  ],
+  "gaps": [
+   "Most of the record is a backtest. NSE does not publish one table that splits the returns before and after the August 2020 launch.",
+   "The price effect of many funds trading the same shares on the change date was not measured on any page we could open.",
+   "The ICICI factsheet gives a base cost of 0.26% that leaves out levies. The all-in figure on the fund house site was not checked.",
+   "The liquidity study uses its own yearly-rebalanced version, not the NSE index itself, and has not been independently confirmed.",
+   "The equity tax rule comes from a fund house guide of January 2026, before the new Income-tax Act began on 1 April 2026. The official site refused our reader."
+  ],
+  "sources": [
+   {
+    "id": "s1",
+    "publisher": "NSE Indices",
+    "title": "Momentum strategy whitepaper, 2026",
+    "url": "https://www.niftyindices.com/docs/default-source/indices/nifty200-momentum-30/momentum-strategy-whitepaper_2026.pdf",
+    "date": "",
+    "type": "primary"
+   },
+   {
+    "id": "s2",
+    "publisher": "NSE Indices",
+    "title": "Nifty200 Momentum 30 factsheet, 30 November 2026",
+    "url": "https://www.niftyindices.com/Factsheet/Factsheet_Nifty200_Momentum30.pdf",
+    "date": "2026-11-30",
+    "type": "primary"
+   },
+   {
+    "id": "s3",
+    "publisher": "ICICI Prudential Mutual Fund",
+    "title": "Nifty 200 Momentum 30 ETF factsheet, October 2026",
+    "url": "https://www.icicipruamc.com/blob/knowledgecentre/factsheet-schemes/Passive%20Schemes/ETFs%20Schemes/ICICI%20Prudential%20Nifty%20200%20Momentum%2030%20ETF.pdf",
+    "date": "2026-10-31",
+    "type": "company"
+   },
+   {
+    "id": "s4",
+    "publisher": "NSE Indices",
+    "title": "Press release on index changes, 11 December 2026",
+    "url": "https://www.niftyindices.com/Press_Release/ind_prs11122026.pdf",
+    "date": "2026-12-11",
+    "type": "primary"
+   },
+   {
+    "id": "s5",
+    "publisher": "NSE Indices",
+    "title": "Index Dashboard, November 2026",
+    "url": "https://niftyindices.com/Index_Dashboard/Index_Dashboard_NOV2026.pdf",
+    "date": "2026-11-30",
+    "type": "primary"
+   },
+   {
+    "id": "s6",
+    "publisher": "Freefincal",
+    "title": "Is Indian momentum investing just a liquidity illusion?",
+    "url": "https://freefincal.com/is-indian-momentum-investing-just-a-liquidity-illusion/",
+    "date": "2026-03-27",
+    "type": "news"
+   },
+   {
+    "id": "s7",
+    "publisher": "Zerodha Fund House",
+    "title": "Understanding ETF taxation in India",
+    "url": "https://www.zerodhafundhouse.com/blog/understanding-etf-taxation-in-india-a-simplified-guide-in-2025/",
+    "date": "2026-01-15",
+    "type": "company"
+   }
+  ],
+  "short": {
+   "what": "A basket of 30 Indian shares that rose the most over the past year, chosen again every six months.",
+   "thesis": "The idea has worked over 20 years, but most of that record is a test on old data. With real money in the last five years it did worse than a plain basket of large shares. I see no reason to add until that changes.",
+   "points": [
+    {
+     "text": "Over the last five years it returned 10.09% a year. The plain basket it is picked from returned 11.51%.",
+     "source_id": "s5"
+    },
+    {
+     "text": "Over 20 years it returned 19.19% a year against 15.08%, but most of that is a test on old data.",
+     "source_id": "s1"
+    },
+    {
+     "text": "It swaps most of its shares twice a year, and that trading costs money.",
+     "source_id": "s4"
+    }
+   ],
+   "risk": "It falls harder than the market. Its worst fall was 68%, against 64% for the plain basket.",
+   "watch": [
+    "Whether it moves back ahead of the plain basket over five years.",
+    "Whether the new way of swapping shares in three steps lowers its costs."
+   ],
+   "changed": {
+    "date": "2026-12-11",
+    "text": "From December 2026 the shares are swapped in three steps instead of one day, which may lower the cost.",
+    "source_id": "s4"
+   }
+  }
+ }
+}

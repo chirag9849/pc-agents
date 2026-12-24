@@ -19,7 +19,7 @@ import lean_set                                # noqa: E402
 
 CHARS_PER_TOKEN = 3.6          # English with ids and punctuation; an estimate, the API's own count is the truth
 OUT_TOKENS = 150               # the verdict JSON
-PRICES = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}   # claudekit.PRICE
+PRICES = {"claude-opus-5-6": (4.0, 20.0), "claude-sonnet-5-6": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}   # claudekit.PRICE
 INR = 89.0                     # rupees a dollar, the figure the report uses
 MAILS_A_MONTH = 600            # about 20 judged a day
 

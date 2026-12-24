@@ -192,6 +192,7 @@ def _task(g, t: dict, action: str, args: dict, now: datetime) -> dict:
             if not due:
                 raise Refused(400, "date must be YYYY-MM-DD, an ISO date-time, '28 Nov' or '28/11'")
         g.store.update_task(tid, now, due=due)
+        g.follow_due(t, due)
         said = f"Due {due[:16].replace('T', ' ')}" if due else "Due date cleared"
         # 2026-11-22: also in Google Tasks, else the hourly full read would put the old date back
         went = g.gtask_change(t, "set_due", now, due=due)
@@ -325,6 +326,10 @@ def _add_task(g, ref: str, args: dict, now: datetime) -> dict:
     google = g._on(g.gtasks)
     p = {"title": title, "notes": notes, "due": _due(day, clock), "via": "site"}
     where = "a task here only (Google Tasks isn't signed in)"
+    req = args.get("req")                              # the same tap again (the publisher stops waiting after 60 s
+    for r in (g.store.get("task_results", []) or []) if isinstance(req, str) and REQ_ID.match(req) else ():
+        if r.get("req") == req and r.get("ok") and r.get("action") == "addtask" and r.get("ref"):   # and resends)
+            return {"outcome": r["outcome"], "title": title, "detail": r["detail"], "task_ref": r["ref"]}
     if (lst or parent) and not google:
         raise Refused(409, "Google Tasks isn't signed in, so a list or a parent task can't be used")
     if parent:
@@ -354,7 +359,9 @@ def _add_task(g, ref: str, args: dict, now: datetime) -> dict:
     if not r.get("ok"):
         raise Refused(400, str(r.get("error") or "couldn't add it"))
     due = f" due {day}{' ' + clock if clock else ''}" if day else ""
-    return {"outcome": "task added", "title": r["title"], "detail": f"Added in {where}{due}", "task_ref": f"task:{r['task_id']}"}
+    said = (f"Added here{due}; Google Tasks didn't take it yet, Guardian retries until it does" if r.get("queued")
+            else f"Added in {where}{due}")
+    return {"outcome": "task added", "title": r["title"], "detail": said, "task_ref": f"task:{r['task_id']}"}
 
 
 def _edit_task(g, t: dict, args: dict, now: datetime) -> dict:
@@ -520,7 +527,7 @@ def _pin(g, m: dict, ref: str, want: bool, now: datetime) -> dict:
     and the page goes back)."""
     owa = getattr(g, "owa", None)
     if owa is None or not getattr(owa, "can_pin", lambda: False)():
-        raise Refused(409, "Pinning works through the Outlook read in your Brave, which isn't set up")
+        raise Refused(409, "Pinning works through the Outlook read in your browser, which isn't set up")
     conv = m.get("conv") or conv_of(m.get("id"))
     if not conv:
         raise Refused(409, "This email can't be pinned from here (no Outlook conversation id)")

@@ -1,0 +1,681 @@
+{
+ "_note": "Figures behind the strength of each asset's case (equity/case.py, table ASSETS). Public figures only. good_days: how long a reading may be used; after that the check counts as not known.",
+ "as_of": "2026-12-22",
+ "assets": {
+  "NIFTY50": {
+   "kind": "index",
+   "about": "The Nifty 50 is a list of India's 50 largest companies. A fund on it holds a small part of each.",
+   "companies": {
+    "v": 50,
+    "date": "2026-11-30",
+    "good_days": 400,
+    "largest_pct": 11.09,
+    "source": {
+     "title": "Nifty 50 factsheet, 30 November 2026",
+     "publisher": "NSE Indices",
+     "url": "https://www.niftyindices.com/Factsheet/ind_nifty50.pdf",
+     "date": "2026-11-30"
+    }
+   },
+   "cost": {
+    "v": 0.05,
+    "date": "2026-11-30",
+    "good_days": 400,
+    "say": "A plain index fund ended about 0.05% a year behind the index over 5 years.",
+    "source": {
+     "title": "Nifty 50 BeES factsheet, data to 30 November 2026",
+     "publisher": "Nippon India Mutual Fund",
+     "url": "https://mf.nipponindiaim.com/InvestorServices/FactsheetsDocuments/Fundamentals-December-2026/Innerpage/ETF-Nifty-BeES.html",
+     "date": "2026-11-30"
+    }
+   },
+   "close": {
+    "v": true,
+    "date": "2026-11-30",
+    "good_days": 400,
+    "say": "Funds on this index follow it closely, and an index fund is bought and sold at the day's value.",
+    "source": {
+     "title": "Nifty 50 BeES factsheet, data to 30 November 2026",
+     "publisher": "Nippon India Mutual Fund",
+     "url": "https://mf.nipponindiaim.com/InvestorServices/FactsheetsDocuments/Fundamentals-December-2026/Innerpage/ETF-Nifty-BeES.html",
+     "date": "2026-11-30"
+    }
+   },
+   "record": {
+    "v": 68,
+    "date": "2026-09-30",
+    "good_days": 800,
+    "periods": 11,
+    "say": "It beat cash in 68 of 100 past 3-year periods. We give full marks from about 67, fewer below that, and none under 55. Two limits: only 11 of those periods do not overlap, and the count is of the whole Indian share market since 1993, not of the Nifty 50 alone.",
+    "source": {
+     "title": "Indian share market returns since 1993 (our own count of every 3-year period)",
+     "publisher": "IIM Ahmedabad factor library",
+     "url": "https://faculty.iima.ac.in/iffm/Indian-Fama-French-Momentum/",
+     "date": "2026-09-30"
+    }
+   },
+   "price": {
+    "v": "usual",
+    "date": "2026-12-21",
+    "good_days": 45,
+    "say": "At 20.8 times a year's profit its price is about usual. Price is no reason to wait with an index fund.",
+    "source": {
+     "title": "Handbook of Statistics, share price ratios (our own ranking of 20 years)",
+     "publisher": "Reserve Bank of India",
+     "url": "https://www.rbi.org.in/Scripts/PublicationsView.aspx?id=24069",
+     "date": "2026-07-31"
+    }
+   },
+   "chance": "Since 1993 the Indian share market beat cash in about 7 of 10 three-year periods.",
+   "share": "The main home for new share money.",
+   "answered": [
+    {
+     "check": "price",
+     "gap": "No page we could open gave the Nifty's long-run average valuation",
+     "now": "No page gave the Nifty's long-run average price directly. Our own ranking of 20 years of the central bank's figures says today's price is about usual."
+    }
+   ]
+  },
+  "MOMENTUM30": {
+   "kind": "momentum",
+   "about": "A fund that holds 30 big Indian shares whose prices rose most lately. ETF means a fund you buy and sell like a share.",
+   "companies": {
+    "v": 30,
+    "date": "2026-11-30",
+    "good_days": 400,
+    "largest_pct": 5,
+    "source": {
+     "title": "Nifty200 Momentum 30 factsheet, 30 November 2026",
+     "publisher": "NSE Indices",
+     "url": "https://www.niftyindices.com/Factsheet/Factsheet_Nifty200_Momentum30.pdf",
+     "date": "2026-11-30"
+    }
+   },
+   "cost": {
+    "v": 0.26,
+    "date": "2026-10-31",
+    "good_days": 400,
+    "say": "The fund costs 0.26% a year before taxes and levies.",
+    "source": {
+     "title": "Nifty 200 Momentum 30 ETF factsheet, October 2026",
+     "publisher": "ICICI Prudential Mutual Fund",
+     "url": "https://www.icicipruamc.com/blob/knowledgecentre/factsheet-schemes/Passive%20Schemes/ETFs%20Schemes/ICICI%20Prudential%20Nifty%20200%20Momentum%2030%20ETF.pdf",
+     "date": "2026-10-31"
+    }
+   },
+   "close": {
+    "v": null,
+    "date": "2026-12-22",
+    "good_days": 400,
+    "say": "Whether this fund trades close to the value of its shares was not checked.",
+    "source": null
+   },
+   "record": {
+    "v": 84,
+    "date": "2026-09-30",
+    "good_days": 800,
+    "periods": 8,
+    "max": 0.5,
+    "say": "Shares picked this way beat the Indian market in most 3-year periods since 2000, but the index itself is only live since August 2020.",
+    "source": {
+     "title": "Indian share market returns since 1993 (our own count of every 3-year period)",
+     "publisher": "IIM Ahmedabad factor library",
+     "url": "https://faculty.iima.ac.in/iffm/Indian-Fama-French-Momentum/",
+     "date": "2026-09-30"
+    }
+   },
+   "lead": {
+    "v": -1.4,
+    "date": "2026-11-30",
+    "good_days": 130,
+    "say": "Over 5 years it made 10.1% a year. The plain Nifty 200 made 11.5%.",
+    "source": {
+     "title": "Nifty200 Momentum 30 factsheet, 30 November 2026",
+     "publisher": "NSE Indices",
+     "url": "https://www.niftyindices.com/Factsheet/Factsheet_Nifty200_Momentum30.pdf",
+     "date": "2026-11-30"
+    }
+   },
+   "chance": "Too short a record of its own to say: the index has been live only since August 2020.",
+   "share": "A small side holding with a fixed limit. A plain index fund comes first.",
+   "label": {
+    "v": null,
+    "date": "2026-11-30",
+    "good_days": 45,
+    "say": "22 times a year's profit. There is no fair way yet to call that cheap or dear.",
+    "source": {
+     "title": "Nifty200 Momentum 30 factsheet, 30 November 2026",
+     "publisher": "NSE Indices",
+     "url": "https://www.niftyindices.com/Factsheet/Factsheet_Nifty200_Momentum30.pdf",
+     "date": "2026-11-30"
+    }
+   }
+  },
+  "GOLDBEES": {
+   "kind": "gold",
+   "about": "GOLDBEES is a fund that holds gold. It is an ETF: a fund you buy and sell like a share.",
+   "record": {
+    "v": 66,
+    "date": "2026-11-30",
+    "good_days": 800,
+    "periods": 13,
+    "max": 0.5,
+    "say": "Gold was higher after 66 of 100 three-year periods since 1985, in dollars and before inflation. It pays no income.",
+    "source": {
+     "title": "Pink Sheet monthly prices (our own count of every 3-year period since 1985)",
+     "publisher": "World Bank",
+     "url": "https://www.worldbank.org/en/research/commodity-markets",
+     "date": "2026-11-30"
+    }
+   },
+   "spread": {
+    "v": 0.5,
+    "date": "2026-12-10",
+    "good_days": 400,
+    "say": "It often holds up when shares fall, but not always. The best evidence comes from firms that live from gold.",
+    "source": {
+     "title": "Gold Outlook 2027",
+     "publisher": "World Gold Council",
+     "url": "https://www.gold.org/goldhub/research/gold-outlook-2027",
+     "date": "2026-12-10"
+    }
+   },
+   "rates": {
+    "v": 2.84,
+    "date": "2026-12-18",
+    "good_days": 45,
+    "say": "US interest after inflation is 2.84%, among the highest since 2003. That works against gold.",
+    "source": {
+     "title": "US 10-year interest rate after inflation",
+     "publisher": "Federal Reserve Bank of St. Louis",
+     "url": "https://fred.stlouisfed.org/series/DFII10",
+     "date": "2026-12-18"
+    }
+   },
+   "buyers": {
+    "v": 1,
+    "date": "2026-12-10",
+    "good_days": 130,
+    "say": "Central banks are expected to buy more than their ten-year average in 2027.",
+    "source": {
+     "title": "Gold Outlook 2027",
+     "publisher": "World Gold Council",
+     "url": "https://www.gold.org/goldhub/research/gold-outlook-2027",
+     "date": "2026-12-10"
+    }
+   },
+   "price": {
+    "v": "dearer",
+    "date": "2026-11-30",
+    "good_days": 45,
+    "say": "After inflation it costs about twice its middle price of the last 20 years, even after its fall.",
+    "source": {
+     "title": "Pink Sheet monthly prices (our own count of every 3-year period since 1985)",
+     "publisher": "World Bank",
+     "url": "https://www.worldbank.org/en/research/commodity-markets",
+     "date": "2026-11-30"
+    }
+   },
+   "cost": {
+    "v": 0.81,
+    "date": "2026-11-30",
+    "good_days": 400,
+    "say": "The fund costs 0.81% a year. Some rivals cost less.",
+    "source": {
+     "title": "Gold BeES factsheet, data to 30 November 2026",
+     "publisher": "Nippon India Mutual Fund",
+     "url": "https://mf.nipponindiaim.com/InvestorServices/FactsheetsDocuments/Fundamentals-December-2026/Innerpage/ETF-Gold-BeES.html",
+     "date": "2026-11-30"
+    }
+   },
+   "chance": "Since 1985 gold was higher after about 6 to 7 of 10 three-year periods, in dollars and before inflation.",
+   "share": "A small fixed share, about 5 to 10% of a mix. Never a bet.",
+   "note": {
+    "text": "Does jewellery count towards the 5 to 10%? Our own suggestion: no. Its making charges do not come back when you sell, and most of it is not pure gold.",
+    "source": {
+     "title": "Why gold jewellery isn't investment",
+     "publisher": "Business Today",
+     "url": "https://www.businesstoday.in/personal-finance/investment/story/why-gold-jewellery-isnt-investment-ca-says-breaking-even-may-take-up-to-7-years-493113-2025-09-09",
+     "date": "2025-09-09"
+    }
+   }
+  },
+  "SILVERBEES": {
+   "kind": "silver",
+   "about": "SILVERBEES is a fund that holds silver. It is an ETF: a fund you buy and sell like a share.",
+   "record": {
+    "v": 60,
+    "date": "2026-11-30",
+    "good_days": 800,
+    "periods": 13,
+    "max": 0.5,
+    "say": "Silver was higher after 60 of 100 three-year periods since 1985, in dollars and before inflation. It pays no income.",
+    "source": {
+     "title": "Pink Sheet monthly prices (our own count of every 3-year period since 1985)",
+     "publisher": "World Bank",
+     "url": "https://www.worldbank.org/en/research/commodity-markets",
+     "date": "2026-11-30"
+    }
+   },
+   "calm": {
+    "v": -38,
+    "date": "2026-11-30",
+    "good_days": 800,
+    "say": "It swings hard: its worst year took 38% off the price.",
+    "source": {
+     "title": "Pink Sheet monthly prices (our own count of every 3-year period since 1985)",
+     "publisher": "World Bank",
+     "url": "https://www.worldbank.org/en/research/commodity-markets",
+     "date": "2026-11-30"
+    }
+   },
+   "supply": {
+    "v": 0.5,
+    "date": "2026-11-15",
+    "good_days": 130,
+    "say": "Most sources see a shortage of silver again in 2026, but they do not agree.",
+    "source": {
+     "title": "World Silver Survey, April 2026, reported by Mining.com",
+     "publisher": "Mining.com",
+     "url": "https://www.mining.com/solar-thrifting-not-enough-to-curb-demand/",
+     "date": "2026-04-15"
+    }
+   },
+   "demand": {
+    "v": 0,
+    "date": "2026-11-15",
+    "good_days": 130,
+    "say": "Factories use less of it: solar makers were expected to need 19% less in 2026.",
+    "source": {
+     "title": "World Silver Survey, April 2026, reported by Mining.com",
+     "publisher": "Mining.com",
+     "url": "https://www.mining.com/solar-thrifting-not-enough-to-curb-demand/",
+     "date": "2026-04-15"
+    }
+   },
+   "rates": {
+    "v": 2.84,
+    "date": "2026-12-18",
+    "good_days": 45,
+    "say": "US interest after inflation is 2.84%, among the highest since 2003. That works against silver too.",
+    "source": {
+     "title": "US 10-year interest rate after inflation",
+     "publisher": "Federal Reserve Bank of St. Louis",
+     "url": "https://fred.stlouisfed.org/series/DFII10",
+     "date": "2026-12-18"
+    }
+   },
+   "cost": {
+    "v": 0.58,
+    "date": "2026-11-30",
+    "good_days": 400,
+    "say": "The fund costs 0.58% a year.",
+    "source": {
+     "title": "Silver ETF factsheet, data to 30 November 2026",
+     "publisher": "Nippon India Mutual Fund",
+     "url": "https://mf.nipponindiaim.com/InvestorServices/FactsheetsDocuments/Fundamentals-December-2026/Innerpage/Silver-ETF.html",
+     "date": "2026-11-30"
+    }
+   },
+   "chance": "Since 1985 silver was higher after about 6 of 10 three-year periods, in dollars and before inflation.",
+   "share": "If any, less than your gold.",
+   "label": {
+    "v": null,
+    "date": "2026-11-30",
+    "good_days": 45,
+    "say": "One ounce of gold buys about 81 of silver, so silver is a little cheap against gold. But gold itself is dear.",
+    "source": {
+     "title": "Pink Sheet monthly prices (our own count of every 3-year period since 1985)",
+     "publisher": "World Bank",
+     "url": "https://www.worldbank.org/en/research/commodity-markets",
+     "date": "2026-11-30"
+    }
+   }
+  },
+  "EMBASSY": {
+   "kind": "reit",
+   "about": "A property trust (REIT): it owns office buildings and pays most of the rent out to its owners.",
+   "payout": {
+    "last_4": 26.35,
+    "before_4": 23.89,
+    "price": 423,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "quarters": {
+     "last": [
+      6.47,
+      6.5,
+      6.31,
+      7.07
+     ],
+     "before": [
+      5.9,
+      5.68,
+      5.8,
+      6.51
+     ]
+    },
+    "how": "October 2024 to September 2026, a quarter each",
+    "source": {
+     "title": "Distribution history",
+     "publisher": "Embassy REIT",
+     "url": "https://www.embassyofficeparks.com/investors/distribution-history",
+     "date": "2026-10-31"
+    }
+   },
+   "full": {
+    "v": 90,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "Tenants fill 90% of its space.",
+    "source": {
+     "title": "Q2 FY2027 earnings presentation",
+     "publisher": "Embassy REIT",
+     "url": "https://www.embassyofficeparks.com/wp-content/uploads/2026/10/Earnings-Presentation-Q2-FY27_VF.pdf",
+     "date": "2026-10-28"
+    }
+   },
+   "debt": {
+    "v": 30,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "Its net debt is 30% of what its buildings are worth.",
+    "source": {
+     "title": "Q2 FY2027 earnings call transcript",
+     "publisher": "Embassy REIT",
+     "url": "https://www.embassyofficeparks.com/wp-content/uploads/2026/11/Embassy-REIT_Earnings-Call-Transcript-Q2FY27_with-QA.pdf",
+     "date": "2026-10-29"
+    }
+   },
+   "fixed": {
+    "v": 57,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "About 57% of its debt has a fixed interest rate.",
+    "source": {
+     "title": "Q2 FY2027 earnings call transcript",
+     "publisher": "Embassy REIT",
+     "url": "https://www.embassyofficeparks.com/wp-content/uploads/2026/11/Embassy-REIT_Earnings-Call-Transcript-Q2FY27_with-QA.pdf",
+     "date": "2026-10-29"
+    }
+   },
+   "chance": "Too short a record to say: Indian property trusts began in 2019.",
+   "share": "One trust owns only a few buildings, so keep it a small part.",
+   "label": {
+    "v": null,
+    "date": "2026-12-21",
+    "good_days": 45,
+    "say": "The price is about 19% below the value its own valuer gives.",
+    "source": {
+     "title": "Q2 FY2027 press release",
+     "publisher": "Embassy REIT",
+     "url": "https://www.embassyofficeparks.com/wp-content/uploads/2026/10/Embassy-REIT-Press-Release-Q2-FY2027.pdf",
+     "date": "2026-10-28"
+    }
+   }
+  },
+  "MINDSPACE": {
+   "kind": "reit",
+   "about": "A property trust (REIT): it owns office buildings and pays most of the rent out to its owners.",
+   "payout": {
+    "last_4": 25.81,
+    "before_4": 23.39,
+    "price": 508,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "quarters": {
+     "last": [
+      5.83,
+      6.64,
+      6.67,
+      6.67
+     ],
+     "before": [
+      5.32,
+      6.45,
+      5.79,
+      5.83
+     ]
+    },
+    "how": "January to March 2025 is our own sum: 24.09 for the year to March 2026, up 9.7%, gives 21.96 for the year before; its first nine months were 17.45 / 1.125 = 15.51",
+    "source": {
+     "title": "Q1 FY27 summary, with the quarters before it",
+     "publisher": "Quartr",
+     "url": "https://quartr.com/events/mindspace-business-parks-reit-mindspace-q1-26-27_F9na7IUA",
+     "date": "2026-08-05"
+    }
+   },
+   "full": {
+    "v": 93.8,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "Tenants fill 93.8% of its space.",
+    "source": {
+     "title": "Q2 FY27 earnings press release",
+     "publisher": "Mindspace REIT",
+     "url": "https://www.mindspacereit.com/wp-content/uploads/2026/11/MREIT_Q2FY27_Earnings-Press-Release_Mn.pdf",
+     "date": "2026-11-02"
+    }
+   },
+   "debt": {
+    "v": 29.1,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "Its net debt is 29.1% of what its buildings are worth.",
+    "source": {
+     "title": "Mindspace REIT lifts Q2 NOI 31.9% and DPU to Rs 6.67",
+     "publisher": "Multibagg",
+     "url": "https://www.multibagg.ai/market-pulse/articles/mindspace-reit-q2-noi-growth-ppt-cmw000xoy008y2vpel901mnmb",
+     "date": "2026-11-03"
+    }
+   },
+   "fixed": {
+    "v": 58,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "About 58% of its debt has a fixed interest rate.",
+    "source": {
+     "title": "Mindspace REIT lifts Q2 NOI 31.9% and DPU to Rs 6.67",
+     "publisher": "Multibagg",
+     "url": "https://www.multibagg.ai/market-pulse/articles/mindspace-reit-q2-noi-growth-ppt-cmw000xoy008y2vpel901mnmb",
+     "date": "2026-11-03"
+    }
+   },
+   "chance": "Too short a record to say: Indian property trusts began in 2019.",
+   "share": "One trust owns only a few buildings, so keep it a small part.",
+   "label": {
+    "v": null,
+    "date": "2026-12-21",
+    "good_days": 45,
+    "say": "The price is about 10% below the value its own valuer gives.",
+    "source": {
+     "title": "Q2 FY27 earnings press release",
+     "publisher": "Mindspace REIT",
+     "url": "https://www.mindspacereit.com/wp-content/uploads/2026/11/MREIT_Q2FY27_Earnings-Press-Release_Mn.pdf",
+     "date": "2026-11-02"
+    }
+   }
+  },
+  "BIRET": {
+   "kind": "reit",
+   "about": "A property trust (REIT): it owns office buildings and pays most of the rent out to its owners.",
+   "payout": {
+    "last_4": 22.2,
+    "before_4": 20.65,
+    "price": 318,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "quarters": {
+     "last": [
+      5.4,
+      5.5,
+      5.6,
+      5.7
+     ],
+     "before": [
+      4.9,
+      5.25,
+      5.25,
+      5.25
+     ]
+    },
+    "how": "October 2024 to September 2026, a quarter each",
+    "source": {
+     "title": "Q1 FY27 summary, with the quarters before it",
+     "publisher": "Quartr",
+     "url": "https://quartr.com/events/brookfield-india-real-estate-trust-biret-q1-26-27_F4ayB3Xr",
+     "date": "2026-08-10"
+    }
+   },
+   "full": {
+    "v": 93,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "Tenants fill about 93% of its space.",
+    "source": {
+     "title": "Brookfield India REIT: value per unit rises",
+     "publisher": "Multibagg",
+     "url": "https://www.multibagg.ai/market-pulse/articles/brookfield-india-reit-nav-rise-announcement-cmvz1k4wb004z2cpc0rgr1qss",
+     "date": "2026-11-02"
+    }
+   },
+   "debt": {
+    "v": 26.7,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "Its net debt is 26.7% of what its buildings are worth.",
+    "source": {
+     "title": "Q2 FY2027 investor presentation",
+     "publisher": "Brookfield India REIT",
+     "url": "https://files.brookfieldindiareit.in/Investor_Earnings_Presentation_Q2_2027_5a875fc11c.pdf",
+     "date": "2026-11-02"
+    }
+   },
+   "fixed": {
+    "v": 13,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "About 13% of its debt has a fixed interest rate.",
+    "source": {
+     "title": "Q2 FY2027 earnings call transcript",
+     "publisher": "Brookfield India REIT",
+     "url": "https://files.brookfieldindiareit.in/Brookfield_REIT_Earnings_Nov03_2026_docx_df0e0026ff.pdf",
+     "date": "2026-11-03"
+    }
+   },
+   "chance": "Too short a record to say: Indian property trusts began in 2019.",
+   "share": "One trust owns only a few buildings, so keep it a small part.",
+   "label": {
+    "v": null,
+    "date": "2026-12-21",
+    "good_days": 45,
+    "say": "The price is about 19% below the value its own valuer gives.",
+    "source": {
+     "title": "Q2 FY2027 investor presentation",
+     "publisher": "Brookfield India REIT",
+     "url": "https://files.brookfieldindiareit.in/Investor_Earnings_Presentation_Q2_2027_5a875fc11c.pdf",
+     "date": "2026-11-02"
+    }
+   }
+  },
+  "NXST": {
+   "kind": "reit",
+   "about": "A property trust (REIT): it owns shopping malls and pays most of the rent out to its owners.",
+   "payout": {
+    "last_4": 9.462,
+    "before_4": 8.625,
+    "price": 162,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "quarters": {
+     "last": [
+      2.367,
+      2.286,
+      2.442,
+      2.367
+     ],
+     "before": [
+      2.192,
+      2.005,
+      2.23,
+      2.198
+     ]
+    },
+    "how": "October 2024 to March 2025 worked back from the growth stated a year later: 2.367 / 1.08 and 2.286 / 1.14",
+    "source": {
+     "title": "Q1 FY27 summary, with the quarters before it",
+     "publisher": "Quartr",
+     "url": "https://quartr.com/events/nexus-select-trust-nxst-q1-26-27_FMqWFKpR",
+     "date": "2026-08-03"
+    }
+   },
+   "full": {
+    "v": 97,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "Shops fill 97% of its space.",
+    "source": {
+     "title": "Q2 FY27 earnings update",
+     "publisher": "Nexus Select Trust",
+     "url": "https://www.nexusselecttrust.com/resources/assets/pdf/Earnings-Update-Q2-FY27.pdf",
+     "date": "2026-11-03"
+    }
+   },
+   "debt": {
+    "v": 18,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "Its net debt is 18% of what its buildings are worth.",
+    "source": {
+     "title": "Nexus Select Trust: ratings reaffirmed and assigned",
+     "publisher": "ICRA",
+     "url": "https://www.icra.in/Rating/GetRationalReportFilePdf?id=146219",
+     "date": "2026-10-08"
+    }
+   },
+   "fixed": {
+    "v": null,
+    "date": "2026-09-30",
+    "good_days": 190,
+    "say": "How much of its debt has a fixed rate is not on record.",
+    "source": null
+   },
+   "chance": "Too short a record to say: Indian property trusts began in 2019.",
+   "share": "One trust owns only a few buildings, so keep it a small part.",
+   "label": {
+    "v": null,
+    "date": "2026-12-21",
+    "good_days": 45,
+    "say": "The price is about 6% below the value its own valuer gives.",
+    "source": {
+     "title": "Q2 FY27 earnings update",
+     "publisher": "Nexus Select Trust",
+     "url": "https://www.nexusselecttrust.com/resources/assets/pdf/Earnings-Update-Q2-FY27.pdf",
+     "date": "2026-11-03"
+    }
+   }
+  }
+ },
+ "bonds": {
+  "IN": {
+   "pct": 7.22,
+   "date": "2026-12-21",
+   "source": {
+    "title": "India 10-year government bond yield",
+    "publisher": "Trading Economics",
+    "url": "https://tradingeconomics.com/india/government-bond-yield",
+    "date": "2026-12-21"
+   }
+  },
+  "US": {
+   "pct": 4.98,
+   "date": "2026-12-18",
+   "source": {
+    "title": "Treasury Yields Snapshot: December 18, 2026",
+    "publisher": "Advisor Perspectives",
+    "url": "https://www.advisorperspectives.com/dshort/updates/2026/12/18/treasury-yields-snapshot-december-18-2026",
+    "date": "2026-12-18"
+   }
+  }
+ }
+}

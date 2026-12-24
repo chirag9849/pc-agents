@@ -205,7 +205,7 @@ def main(argv=None):
 
     if cmd == "owa-signin":                     # one-time: sign in to Outlook in the invisible reader's own profile
         from .owaheadless import HeadlessOutlook
-        print("A Brave window opens on Outlook (a separate profile, only for Guardian's background reads).\n"
+        print("A browser window opens on Outlook (a separate profile, only for Guardian's background reads).\n"
               "Sign in, tick 'Stay signed in', wait until your inbox shows, then close that window.")
         HeadlessOutlook().open_signin().wait()
         from .store import Store

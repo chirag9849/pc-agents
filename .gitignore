@@ -82,3 +82,6 @@ public/
 .claude/settings.local.json
 .claude/launch.json
 /Demo Drill/
+/_shared/cloud/pf_sent_catalogue.json
+/_shared/cloud/pf_left_instruments.json
+/_shared/cloud/pf_upkeep_state.json

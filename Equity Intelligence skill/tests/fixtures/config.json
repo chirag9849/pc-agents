@@ -1,6 +1,6 @@
 {
  "_note": "Test fixture: made-up watchlist settings for the unit tests. Not anyone's holdings; the MAPLELEAF position is invented.",
- "model": "claude-sonnet-5-5",
+ "model": "claude-sonnet-5-6",
  "thesis_rollup_days": 7,
  "fast_model": "claude-haiku-5-5",
  "port": 8784,

@@ -4,13 +4,15 @@
    booked ring = time an agent booked (events with a span)
    quiet ring  = things handled quietly (mail triaged, tasks created, merged, re-planned, closed)
    centre      = the day's counts; a "now" hand when the day is today.
-   SUI.dial(el, {events, agents, day, now, onPick, rings}) -> {update(opts)}. `rings` = agent ids,
+   A visitor's copy says how many alerts, never when (`untimed: true`, owner 22 Dec 2026): no hours, no hand, the pings
+   evenly spaced around their ring.
+   SUI.dial(el, {events, agents, day, now, onPick, rings, untimed}) -> {update(opts)}. `rings` = agent ids,
    outermost first (default: every agent in `agents`, in SUI.dialRings order). A one-ring dial (an
    agent's own page) draws that agent in its own colour, news included. Text is set with
    textContent only (titles come from mail). */
 (function () {
   const NS = "http://www.w3.org/2000/svg";
-  const KIND = { ping: "Pinged you", mail: "Triaged mail", task: "Created task", merge: "Merged duplicate",
+  const KIND = { ping: "Alerted you", mail: "Triaged mail", task: "Created task", merge: "Merged duplicate",
     block: "Booked time", replan: "Re-planned", done: "Closed task", digest: "Sent digest", alert: "Raised alert",
     ack: "You acted on it", restart: "Restarted a service", health: "System check" };
   const txt = (v) => (window.SUI && SUI.text ? SUI.text(v) : document.createTextNode(String(v)));
@@ -23,13 +25,13 @@
   // A ping is any event that reached the owner. News = stock news (every Equity ping, plus any
   // "low" routine line): background, drawn grey on the outermost ring. A ping is handled when it
   // has an outcome, or the owner later closed / snoozed / rescheduled the same item.
-  const isPing = (e) => !!(e.channels && e.channels.length);
+  const isPing = (e) => !!((e.channels && e.channels.length) || e.unsent);   // unsent: sent, but it did not arrive (ledger.is_ping)
   const isLow = (e) => e.priority === "low";
   const isNews = (e) => e.agent === "equity" || e.priority === "low";
   const isAck = (e) => e.kind === "ack";
   function isHandled(e, all) {
     if (!isPing(e)) return false;
-    if (e.outcome) return true;
+    if (e.outcome || e.handled) return true;       // handled: worked out by the site, whose visitors get no times to compare
     // design note: long-term investor; stock news is read, not acted on. Equity pings count as
     // handled unless one asks him to change a position (needs_decision).
     if (e.agent === "equity" && !e.needs_decision) return true;
@@ -50,6 +52,8 @@
     return ORDER.filter((id) => ids.includes(id)).concat(extra, ids.includes("guardian") ? ["guardian"] : []);
   }
   const LABEL = { equity: "News" };
+  // Academic's near-white is invisible on the light theme: the same role's variable is near-black there
+  const agentColor = (c) => (/^#eef2fa$/i.test(c || "") ? "var(--sui-white)" : c);
   const mins = (iso) => +iso.slice(11, 13) * 60 + +iso.slice(14, 16);
   const ang = (m) => (m / 1440) * 2 * Math.PI - Math.PI / 2;
   const pt = (r, m) => [r * Math.cos(ang(m)), r * Math.sin(ang(m))];
@@ -70,13 +74,13 @@
     tip.className = "sui-dial-tip";
     tip.hidden = true;
     host.appendChild(tip);
-    let o = opts;
+    let o = opts, drawnW = 0;
 
     function show(e, x, y) {
       tip.replaceChildren();
       const t = document.createElement("div");
       t.className = "t";
-      t.textContent = `${e.ts.slice(11, 16)}${e.span ? `  ·  ${e.span[0].slice(11, 16)}–${e.span[1].slice(11, 16)}` : ""}  ·  ${KIND[e.kind] || e.kind}`;
+      t.textContent = !e.ts ? KIND[e.kind] || e.kind : `${e.ts.slice(11, 16)}${e.span ? `  ·  ${e.span[0].slice(11, 16)}–${e.span[1].slice(11, 16)}` : ""}  ·  ${KIND[e.kind] || e.kind}`;
       const b = document.createElement("div");
       b.className = "b";
       b.append(txt(e.title || ""));                 // hidden titles (public site) render blurred
@@ -99,26 +103,37 @@
       node.addEventListener("click", () => o.onPick && o.onPick(e));
     }
 
+    const isSmall = () => { const w = host.clientWidth; return w > 0 && w < 560 && innerWidth <= 860; };
     function draw() {
       svg.replaceChildren();
-      const evs = o.events || [], agents = o.agents || {}, color = (a) => (agents[a] && agents[a].color) || (a === "orchestrator" ? "#ffb547" : "#1e6cff");   // orchestrator = system lines
+      const small = isSmall(), fs = small ? 12.5 * 256 / host.clientWidth : 0;     // --fs: 12.5 screen px in drawing units
+      drawnW = small ? host.clientWidth : 0;
+      host.classList.toggle("small", small);
+      host.style.setProperty("--fs", fs.toFixed(2));
+      const evs = o.events || [], agents = o.agents || {}, color = (a) => agentColor(agents[a] && agents[a].color) || (a === "orchestrator" ? "#ffb547" : "#1e6cff");   // orchestrator = system lines
       let rings = o.rings && o.rings.length ? o.rings.slice() : dialRings(agents);
       if (!rings.length) rings = dialRings([...new Set(evs.filter(isPing).map((e) => e.agent).filter(Boolean))]);
       if (!rings.length) rings = ["guardian"];
       const multi = rings.length > 1, step = multi ? (R_OUT - R_IN) / (rings.length - 1) : 0;
       const radius = {}; rings.forEach((id, i) => (radius[id] = multi ? R_OUT - i * step : 90));
       const dotR = multi ? Math.min(4.2, step * 0.42) : 4.6;
+      const free = o.untimed === true, spot = new Map();       // no times: each ring's pings share it evenly, clear of its name
+      if (free) for (const id of [...rings, null]) {
+        const on = evs.filter((e) => isPing(e) && (radius[e.agent] ? e.agent : null) === id);
+        on.forEach((e, i) => spot.set(e, (LABEL_AT + 230 + ((i + 0.5) * 1180) / on.length) % 1440));
+      }
+      const minOf = (e) => (free ? spot.get(e) : mins(e.ts));
       const muted = (e) => multi && isNews(e);      // news is background only next to other agents
       // face, hour ticks and labels (outside every ring)
       el("circle", { r: 117, class: "face" }, svg);
-      el("path", { d: arc(R_BOOK, 9 * 60, 22 * 60 + 30), class: "work" }, svg);    // working hours band
+      if (!free) el("path", { d: arc(R_BOOK, 9 * 60, 22 * 60 + 30), class: "work" }, svg);    // working hours band
       for (const r of [R_BOOK, 50]) el("circle", { r, class: "track" }, svg);
-      for (let h = 0; h < 24; h++) {
+      for (let h = free ? 24 : 0; h < 24; h++) {
         const [x0, y0] = pt(116, h * 60), [x1, y1] = pt(h % 3 ? 113.5 : 111, h * 60);
         el("line", { x1: x0, y1: y0, x2: x1, y2: y1, class: h % 3 ? "tick" : "tick major" }, svg);
         if (h % 3 === 0) {
-          const [lx, ly] = pt(122.5, h * 60);
-          const t = el("text", { x: lx, y: ly + 2.2, class: "hour" }, svg);
+          const [lx, ly] = pt(small ? 126 : 122.5, h * 60);
+          const t = el("text", { x: lx, y: ly + (small ? fs * 0.34 : 2.2), class: "hour" }, svg);
           t.textContent = String(h).padStart(2, "0");
         }
       }
@@ -128,7 +143,7 @@
         el("circle", { r, class: "ring" + (grey ? " news" : ""), stroke: grey ? "" : color(id) }, svg);
         const pid = `${uid}-${i}`;
         el("path", { id: pid, d: arc(r - 1.75, LABEL_AT, LABEL_AT + 200), class: "rpath" }, svg);
-        const t = el("text", { class: "rlabel" + (grey ? " news" : ""), fill: grey ? "" : color(id) }, svg);
+        const t = el("text", { class: "rlabel" + (grey ? " news" : ""), fill: grey ? "" : color(id), style: grey ? "" : `--rc:${color(id)}` }, svg);
         const tp = el("textPath", { href: "#" + pid }, t);
         tp.textContent = (LABEL[id] && multi ? LABEL[id] : (agents[id] && agents[id].short) || id).toUpperCase();
       });
@@ -140,7 +155,8 @@
       }
       // quiet work. "ack" lines are the owner acting on a ping (ACK CONTRACT, ledger.py): they only
       // mark that ping handled, so they are never drawn as the agent's own quiet work.
-      for (const e of evs.filter((e) => !isPing(e) && e.kind !== "block" && !isAck(e))) {
+      // untimed: a visitor's copy has no time, so it is counted, never placed ("Hide the times", 22 Dec 2026)
+      for (const e of evs.filter((e) => !isPing(e) && e.kind !== "block" && !isAck(e) && !e.untimed)) {
         const m = mins(e.ts), [x0, y0] = pt(46, m), [x1, y1] = pt(54, m);
         hook(el("line", { x1: x0, y1: y0, x2: x1, y2: y1, class: `quiet k-${e.kind}` }, svg), e);
       }
@@ -149,7 +165,7 @@
       // get a halo, the latest one today blinks.
       const pingEvs = evs.filter(isPing), rOf = (e) => radius[e.agent] || radius[rings[rings.length - 1]];
       for (const e of pingEvs.filter(muted)) {
-        const m = mins(e.ts), [x, y] = pt(rOf(e), m), done = isHandled(e, evs), hi = e.priority === "high" || e.kind === "alert";
+        const m = minOf(e), [x, y] = pt(rOf(e), m), done = isHandled(e, evs), hi = e.priority === "high" || e.kind === "alert";
         const cls = `np${done ? " done" : ""}${hi ? " high" : ""}`;
         const n = e.kind === "digest"
           ? el("rect", { x: x - 1.9, y: y - 1.9, width: 3.8, height: 3.8, class: cls + " digest" }, svg)
@@ -158,7 +174,7 @@
       }
       let lastPing = null;
       for (const e of pingEvs.filter((e) => !muted(e))) {
-        const m = mins(e.ts), [x, y] = pt(rOf(e), m), done = isHandled(e, evs), hi = e.priority === "high" || e.kind === "alert";
+        const m = minOf(e), [x, y] = pt(rOf(e), m), done = isHandled(e, evs), hi = e.priority === "high" || e.kind === "alert";
         if (hi && !done) el("circle", { cx: x, cy: y, r: dotR + 3, class: "halo", stroke: color(e.agent) }, svg);
         const cls = `ping k-${e.kind}${done ? " done" : " open"}${hi ? " high" : ""}`, s = dotR * 0.85;
         const n = e.kind === "digest"
@@ -167,7 +183,7 @@
         hook(n, e);
         if (!lastPing || e.ts >= lastPing.ts) lastPing = { n, ts: e.ts };
       }
-      const today = o.now && o.now.slice(0, 10) === o.day;
+      const today = !free && o.now && o.now.slice(0, 10) === o.day;
       if (lastPing && today) lastPing.n.classList.add("newest");
       // now hand
       if (today) {
@@ -178,15 +194,25 @@
       // centre
       const c = counts(evs);
       el("circle", { r: R_HUB, class: "hub" }, svg);
-      const big = el("text", { y: -4, class: "big" }, svg); big.textContent = c.pings;
-      const l1 = el("text", { y: 8, class: "lab" }, svg); l1.textContent = "PINGS";
-      const l2 = el("text", { y: 18.5, class: "lab2" }, svg); l2.textContent = `${c.handled} handled · ${c.open} open`;
-      if (multi && c.news) { const l3 = el("text", { y: 27.5, class: "lab3" }, svg); l3.textContent = `${c.news} stock news`; }
-      svg.setAttribute("aria-label", `${o.day}: ${c.pings} pings${multi && c.news ? ` (${c.news} stock news)` : ""}, ${c.handled} handled, ${c.open} open`);
+      const line = (y, cls, s) => { el("text", { y, class: cls }, svg).textContent = s; };
+      const news = multi && c.news, word = c.pings === 1 ? "ALERT" : "ALERTS";
+      const among = (w) => (c.news === c.pings ? `all ${w}` : `${c.news} ${c.news === 1 ? "is" : "are"} ${w}`);   // part of the number above, never added to it
+      if (small) {
+        const y0 = news ? -13 : -8;
+        line(y0, "big", c.pings); line(y0 + 11, "lab", word);
+        line(y0 + 22, "lab2", `${c.handled} handled`); line(y0 + 33, "lab2", `${c.open} open`);
+        if (news) line(y0 + 44, "lab3", c.news === c.pings ? "all news" : `(${c.news} news)`);
+      } else {
+        line(-4, "big", c.pings); line(8, "lab", word); line(18.5, "lab2", `${c.handled} handled · ${c.open} open`);
+        if (news) line(27.5, "lab3", among("stock news"));
+      }
+      svg.setAttribute("aria-label", `${free ? "" : o.day + ": "}${c.pings} alert${c.pings === 1 ? "" : "s"}${multi && c.news ? ` (${among("stock news")})` : ""}, ${c.handled} handled, ${c.open} open`);
     }
     draw();
+    // a turned phone or a resized window: draw again only when the small dial's size changes
+    if (window.ResizeObserver) new ResizeObserver(() => { if ((isSmall() ? host.clientWidth : 0) !== drawnW) draw(); }).observe(host);
     return { update(next) { o = Object.assign({}, o, next); draw(); } };
   }
 
-  window.SUI = Object.assign(window.SUI || {}, { dial, dialRings, KIND, isPing, isLow, isNews, isAck, isHandled, pingCounts: counts });
+  window.SUI = Object.assign(window.SUI || {}, { dial, dialRings, agentColor, KIND, isPing, isLow, isNews, isAck, isHandled, pingCounts: counts });
 })();

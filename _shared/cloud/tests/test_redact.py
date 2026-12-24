@@ -115,13 +115,15 @@ class Synthetic(unittest.TestCase):
         for s in ("Jane Doe", "Offer letter", "Acme Bank", "Pay hostel fee", "Due Friday"):
             self.assertNotIn(s, text)
         t = p["tasks"][0]
-        self.assertEqual((t["id"], t["status"], t["priority"], t["due"], t["est_min"]), ("t1", "open", "P1", "2026-11-22", 30))
+        # "Hide the times": how many, never when
+        self.assertEqual((t["id"], t["status"], t["priority"], t["due"], t["est_min"], t["slot"]), ("t1", "open", "P1", "", None, None))
         self.assertEqual(t["link"], "")
-        self.assertEqual(t["slot"]["label"], "Today 14:00")
+        self.assertEqual((p["how_many"]["open"], p["how_many"]["booked"]), (1, 1))
         self.assertEqual(p["kpis"]["open"], 3)
 
     def test_orchestrator_home_and_rupees(self):
-        """Homepage boxes (2026-11-22): text masked, flags/times/labels kept, stocks public, rupees like dollars."""
+        """Homepage boxes (2026-11-22): text masked, flags/labels kept, stocks public, rupees like dollars.
+        Tasks and classes are counts only ("Hide the times", design note)."""
         task = {"title": "Pay hostel fee", "ref": "task:t1", "priority": "P1", "due": "2026-11-21",
                 "when": "1 day", "at": "2026-11-22T21:30:00+05:30", "list": "College admin"}
         st = {"home": {
@@ -153,27 +155,19 @@ class Synthetic(unittest.TestCase):
         for s in ("Pay hostel fee", "College admin", "Offer letter", "Jane Doe", "Dear Sam",
                   "Simulation 1", "Call Jane", "my target price"):
             self.assertNotIn(s, text)
-        o = h["tasks"]["overdue"][0]
-        self.assertEqual((o["ref"], o["priority"], o["due"], o["at"], o["when"]),
-                         ("task:t1", "P1", "2026-11-21", "2026-11-22T21:30:00+05:30", "1 day"))
-        self.assertTrue(locked(o["title"]) and locked(o["list"]))
-        self.assertEqual(h["tasks"]["today"][0]["when"], "20:45–21:15")
-        self.assertEqual([t["when"] for t in h["tasks"]["next"]][0::2], ["Tomorrow 09:00–10:00", "Mon 24 Nov"])
-        self.assertTrue(locked(h["tasks"]["next"][1]["when"]))          # not just a time: masked
+        self.assertEqual((h["tasks"]["overdue"], h["tasks"]["today"], h["tasks"]["next"], h["academic"]), ([], [], [], []))
+        n = p["how_many"]
+        self.assertEqual((n["tasks_overdue"], n["tasks_today"], n["tasks_next"], n["academic_7d"]), (1, 1, 3, 1))
+        for s in ("21:30", "20:45", "09:00", "24 Nov", "10:15", "2026-11-21", "2026-11-24", "MKTG", "simulation"):
+            self.assertNotIn(s, text)
         m = h["mail"][0]
         self.assertTrue(all(locked(m[k]) for k in ("subject", "sender", "preview")))
         self.assertEqual({k: m[k] for k in ("received", "important", "label", "priority", "handled", "pinned", "ref")},
-                         {"received": "2026-11-22T12:51:00+05:30", "important": True, "label": "Action",
+                         {"received": "", "important": True, "label": "Action",
                           "priority": "P1", "handled": False, "pinned": True, "ref": "mail:abc"})
-        a = h["academic"][0]
-        self.assertTrue(locked(a["title"]) and locked(a["course"]))
-        self.assertEqual((a["due"], a["when"]), ("2026-11-24T10:15:00+05:30", "Tue 24 Nov 10:15"))
-        self.assertTrue(a["ref"].startswith("assess:h"))                     # course code and title slug hashed
-        self.assertNotIn("MKTG", a["ref"])
-        self.assertNotIn("simulation", a["ref"])
         e0, e1 = h["equity"]
         self.assertEqual({k: e0[k] for k in ("symbol", "name", "market", "chg_pct", "level", "ts", "ref", "title")},
-                         st["home"]["equity"][0])                       # public market news stays readable
+                         {**st["home"]["equity"][0], "ts": ""})         # public market news stays readable; `ts` may be a sent time
         self.assertTrue(locked(e1["title"]))                            # talks about his own position
         self.assertEqual((e1["name"], e1["chg_pct"]), ("Maple Leaf Hotels", 3.2))
         self.assertEqual(h["usd_inr"], 92.66)
@@ -192,13 +186,9 @@ class Synthetic(unittest.TestCase):
                        "expected_return": {"pct": 12.4, "target": 461.0, "currency": "INR", "basis": "Average target",
                                            "source": "Trendlyne", "date": "2026-11-24"},
                        "updated": "2026-11-25T10:00:00+05:30"}}]}}}
-        v = public_state("equity", st)["markets"]["india"]["stocks"][0]["view"]
-        for x in (v["stance"], v["why"], v["shaky"][0]["text"], v["expected_return"]["pct"], v["expected_return"]["target"],
-                  v["expected_return"]["basis"]):
-            self.assertTrue(locked(x), x)
-        self.assertEqual(v["updated"], "2026-11-25T10:00:00+05:30")
-        self.assertEqual(v["expected_return"]["currency"], "INR")
-        self.assertEqual(public_state("equity", st)["markets"]["india"]["stocks"][0]["symbol"], "ITC")
+        s = public_state("equity", st)["markets"]["india"]["stocks"][0]
+        self.assertEqual(s["symbol"], "ITC")
+        self.assertNotIn("view", s)                     # since 22 Dec 2026 not even blurred: a block on one stock says that he owns it
 
     def test_equity_position_and_headlines(self):
         st = {"markets": {"india": {"name": "India", "benchmark": {"symbol": "^NSEI", "last": 25800.6},
@@ -222,22 +212,11 @@ class Synthetic(unittest.TestCase):
         # market prices are public market data (main session 2026-11-21); his position is not
         self.assertEqual((s["last"], s["now"]["price"], s["history_1m"][0]["close"], s["range52"]["low"]),
                          (127.9, 127.9, 127.9, 90.5))
-        for v in (s["position"]["avg_cost"], s["thesis"]["authorship"], s["thesis"]["adopted"]["line"],
-                  s["thesis"]["chats"][0]["name"], s["thesis"]["holds"][0]["text"], s["position"]["target"], s["position"]["return_pct"],
-                  s["thesis"]["expected_return"]["target"], s["research"][0]["target"], s["thesis"]["why_own"][0],
-                  s["research"][0]["view"], s["position"]["target_note"]):
-            self.assertTrue(locked(v), v)
-        self.assertIsNone(s["position"]["buy_date"])
-        self.assertEqual((s["thesis"]["written"], s["thesis"]["adopted"]["at"], s["thesis"]["holds"][0]["date"],
-                          s["research"][0]["date"]), ("2026-11-19", "2026-11-19", "2026-11-03", "3 Nov"))
-        self.assertEqual(s["thesis"]["status"], "draft")
-        self.assertEqual(s["thesis"]["expected_return"]["analysts"], 7)
-        self.assertEqual(s["research"][0]["broker"], "ICICI")
+        self.assertFalse({"position", "thesis", "view", "research"} & set(s))     # since 22 Dec 2026 gone, not blurred: the key alone says that he owns it
         self.assertEqual(p["markets"]["india"]["benchmark"]["last"], 25800.6)        # the index is not his
         self.assertEqual(s["news"][0]["title"], "Maple Leaf opens 10 hotels")
         self.assertEqual(s["news"][0]["url"], "https://news.example/a")
-        self.assertTrue(locked(s["news"][1]["title"]))                                 # talks about his target
-        self.assertTrue(locked(s["news"][2]["title"]))                                 # quotes his cost
+        self.assertEqual(len(s["news"]), 1)             # the two about his target and his cost are gone: masked beside their public link they gave the figure away
         self.assertEqual(s["now"]["highlights"], ["Hotel demand rises"])
 
     def test_events(self):
@@ -246,13 +225,17 @@ class Synthetic(unittest.TestCase):
              "outcome": "", "ref": "agent:placement:x", "span": None, "origin": "live", "priority": "P1"}
         p = public_event(e)
         self.assertNotIn("origin", p)
-        for k in ("id", "ts", "agent", "kind", "channels", "outcome", "ref", "span", "priority"):
+        for k in ("id", "agent", "kind", "channels", "outcome", "ref", "span", "priority"):
             self.assertEqual(p[k], e[k])
+        self.assertEqual((p["ts"], p["untimed"]), ("", True))         # when it was sent is his (2026-12-22)
         self.assertTrue(locked(p["title"]) and locked(p["detail"]))
         self.assertEqual(p["group"], "Deadlines")                     # ping type survives the mask
         news = dict(e, agent="equity", title="Nvidia falls 14% on SEC probe", detail="NVDA · US · Negative")
         self.assertEqual(public_event(news)["title"], news["title"])
         self.assertEqual(public_event(news)["detail"], news["detail"])
+        for tail in ("Phone push failed: SSLError", "It did not reach your phone."):       # his phone is not a visitor's business
+            q = public_event(dict(news, detail=news["detail"] + " \u00b7 " + tail, channels=[], unsent=True))
+            self.assertEqual((q["detail"], q["unsent"]), (news["detail"], True))
         decide = dict(news, needs_decision=True, title="MAPLELEAF hit your target: sell?")
         self.assertTrue(locked(public_event(decide)["title"]))
         self.assertTrue(public_event(decide)["needs_decision"])
@@ -322,30 +305,18 @@ class LiveStates(Base):
                 self.assertEqual(ps["name"], s["name"])
                 self.assertEqual(ps.get("last"), s.get("last"))              # market prices are public
                 self.assertEqual((ps.get("now") or {}).get("price"), (s.get("now") or {}).get("price"))
-                pos = s.get("position")
-                if pos:
-                    for k, v in pos.items():
-                        if v is not None:
-                            self.assertTrue(locked(ps["position"][k]), f"{s['symbol']} position.{k} visible")
-                        if isinstance(v, (int, float)) and not isinstance(v, bool):
-                            self.assertNotIn(v, [x for x in leaves(ps.get("position")) if isinstance(x, (int, float))])
+                self.assertFalse({"position", "thesis", "view"} & set(ps), s["symbol"])
                 th = s.get("thesis") or {}
                 for t in th.get("why_own") or []:
                     self.assertHidden(t, p, "thesis")
                 for h in (th.get("holds") or []) + (th.get("shaky") or []):
                     self.assertHidden(h.get("text"), p, "thesis evidence")
-                er = th.get("expected_return") or {}
-                for k in ("target", "price", "upside_pct"):
-                    if er.get(k) is not None:
-                        self.assertTrue(locked(ps["thesis"]["expected_return"][k]))
-                for r, pr in zip(s.get("research") or [], ps.get("research") or []):
-                    if r.get("target") is not None:
-                        self.assertTrue(locked(pr["target"]))
                 for k in ("authorship", "label"):
                     self.assertHidden(th.get(k), p, f"thesis {k}")
                 for c in th.get("chats") or []:
                     self.assertHidden(c.get("name"), p, "thesis chat name")
                 # his cost and target never appear as visible numbers anywhere in that stock
+                pos = s.get("position")
                 for k in ("avg_cost", "target"):
                     if pos and isinstance(pos.get(k), (int, float)):
                         self.assertNotIn(pos[k], [x for x in leaves({kk: vv for kk, vv in ps.items()
@@ -375,7 +346,8 @@ class LiveStates(Base):
                 for b in x.get("bullets") or []:
                     self.assertHidden(b, p, "summary bullet")
         self.assertHidden(st.get("term"), p, "term")
-        self.assertEqual(p["kpis"], st["kpis"])
+        self.assertEqual({k: v for k, v in p["kpis"].items() if isinstance(v, int)},       # numbers stay, "next 23 Dec" texts go (2026-12-22)
+                         {k: v for k, v in st["kpis"].items() if isinstance(v, int)})
 
     def test_guardian(self):
         st = self.state("guardian")
@@ -390,8 +362,8 @@ class LiveStates(Base):
             self.assertHidden(e.get("title"), p, "calendar title")
         for a in st.get("activity") or []:
             self.assertHidden(a.get("text"), p, "activity")
-        self.assertEqual({k: v for k, v in p["kpis"].items() if isinstance(v, int)},
-                         {k: v for k, v in st["kpis"].items() if isinstance(v, int)})
+        self.assertEqual({k: v for k, v in p["kpis"].items() if isinstance(v, int)},       # focus_min is a length of booked time (2026-12-22)
+                         {k: v for k, v in st["kpis"].items() if isinstance(v, int) and k != "focus_min"})
         self.assertEqual([c["status"] for c in p["connections"]], [c["status"] for c in st["connections"]])
 
     def test_orchestrator(self):
@@ -411,21 +383,20 @@ class LiveStates(Base):
         if not h:
             return
         for k in ("overdue", "today", "next"):
-            for t, pt in zip(h["tasks"][k], ph["tasks"][k]):
+            for t in h["tasks"][k]:
                 self.assertHidden(t["title"], ph, "home task title")
-                self.assertEqual((pt["ref"], pt["priority"], pt["due"], pt["at"], pt["when"]),
-                                 (t["ref"], t["priority"], t["due"], t["at"], t["when"]))
+            self.assertEqual((ph["tasks"][k], p["how_many"]["tasks_" + k]), ([], len(h["tasks"][k])))      # counts only (2026-12-22)
         for m, pm in zip(h["mail"], ph["mail"]):
             for f in ("subject", "sender", "preview"):
                 self.assertHidden(m[f], ph, f"home mail {f}")
             self.assertEqual({k: pm[k] for k in ("received", "important", "label", "priority", "handled", "pinned")},
-                             {k: m[k] for k in ("received", "important", "label", "priority", "handled", "pinned")})
-        for x, px in zip(h["academic"], ph["academic"]):
+                             {**{k: m[k] for k in ("important", "label", "priority", "handled", "pinned")}, "received": ""})
+        for x in h["academic"]:
             self.assertHidden(x["title"], ph, "home academic title")
-            self.assertTrue(locked(px["course"]) or not x["course"])
+        self.assertEqual((ph["academic"], p["how_many"]["academic_7d"]), ([], len(h["academic"])))
         for e, pe in zip(h["equity"], ph["equity"]):
             self.assertEqual({k: pe[k] for k in ("symbol", "name", "market", "chg_pct", "level", "ref", "ts")},
-                             {k: e[k] for k in ("symbol", "name", "market", "chg_pct", "level", "ref", "ts")})
+                             {**{k: e[k] for k in ("symbol", "name", "market", "chg_pct", "level", "ref")}, "ts": ""})
         c, pc = st.get("costs") or {}, p.get("costs") or {}
         for k in ("today_usd", "today_inr", "month_inr", "usd_inr", "usd_inr_as_of"):
             if k in c:
@@ -445,11 +416,16 @@ class LiveLedger(Base):
         for e in evs:
             p = public_event(e)
             self.assertNotIn("origin", p)
-            self.assertEqual((p["id"], p["ts"], p["agent"], p["kind"]), (e["id"], e["ts"], e["agent"], e["kind"]))
+            self.assertEqual((p["id"], p["agent"], p["kind"]), (e["id"], e["agent"], e["kind"]))
+            self.assertEqual((p["ts"], p["untimed"]), ("", True), e["id"])      # "Hide the times": no moment and no day
             if e["agent"] != "equity" and e.get("title"):
                 self.assertTrue(locked(p["title"]), e["id"])
                 if e.get("detail"):
-                    self.assertTrue(locked(p["detail"]), e["id"])
+                    rest = redact.PHONE_NOTE.sub("", e["detail"])      # "how it reached the phone" is dropped, not masked
+                    if rest:
+                        self.assertTrue(locked(p["detail"]), e["id"])
+                    else:
+                        self.assertEqual(p["detail"], "", e["id"])     # that note was all there was: nothing is shown
             elif e["agent"] == "equity" and p.get("title") == e.get("title"):
                 kept_eq += 1
         if any(e["agent"] == "equity" for e in evs):

@@ -90,7 +90,7 @@
   function openStock(s, m) {
     const n = s.now || {}, T = s.thesis, er = T && T.expected_return;
     const sec = (id, title, ...kids) => h("section", { id: "eq-" + id }, h("h4", {}, title), ...kids);
-    const nav = h("nav", { class: "tabs" }, ...[["Now", "now"], ["Price", "price"], ["My thesis", "thesis"], ["Research", "research"], ["News", "news"]].map(([t, id]) =>
+    const nav = h("nav", { class: "tabs" }, ...[["Now", "now"], ["Price", "price"], ["My thesis", "thesis"], ["Research", "research"], ["News", "news"]].filter(([, id]) => !["thesis", "research"].includes(id) || id in s).map(([t, id]) =>     // a visitor's copy has neither
       h("a", { href: "#", onclick: (e) => { e.preventDefault(); document.getElementById("eq-" + id).scrollIntoView({ behavior: "smooth" }); } }, t)));
 
     // Now
@@ -106,7 +106,7 @@
     seg.append(...[["7d", "7 days"], ["1m", "1 month"]].map(([k, t]) => h("button", { "data-k": k, onclick: () => show(k) }, t)));
     const r = s.range52 || {};
     const price = sec("price", "Price", seg, box,
-      h("div", { class: "rng" }, h("span", {}, "52 weeks"), h("span", {}, num(r.low, m.currency)), rangeBar(s), h("span", {}, num(r.high, m.currency))),
+      h("div", { class: "rng" }, h("span", {}, "52 weeks, day's low to day's high"), h("span", {}, num(r.low, m.currency)), rangeBar(s), h("span", {}, num(r.high, m.currency))),
       h("dl", { class: "facts" },
         h("dt", {}, "Today"), h("dd", {}, pct(moveOf(s))), h("dt", {}, "7 days"), h("dd", {}, pct(s.chg_7d_pct)),
         h("dt", {}, "1 month"), h("dd", {}, pct(s.chg_1m_pct))));
@@ -154,7 +154,7 @@
       s.position ? h("dl", { class: "facts" }, h("dt", {}, "My cost"), h("dd", {}, num(s.position.avg_cost, m.currency, 0), " (", s.position.cost_note || "approx.", ")"),
         h("dt", {}, "Return"), h("dd", {}, pct(s.position.return_pct, 1)), h("dt", {}, "My target"), h("dd", {}, num(s.position.target, m.currency, 0), " ", h("span", { class: "cite" }, s.position.to_target_pct != null ? [s.position.to_target_pct, hidden(s.position.to_target_pct) ? " to go" : "% to go"] : "")),
         h("dt", {}, "Bought"), h("dd", {}, s.position.buy_date || s.position.buy_date_note || "date not given")) : null,
-      nav, now, price, thesis, research, news,
+      nav, now, price, "thesis" in s ? thesis : null, "research" in s ? research : null, news,
       h("div", { class: "src" }, "Decision support, not advice"));
     const d = document.querySelector("aside.drawer");
     if (d) d.classList.add("eqd");
@@ -223,12 +223,12 @@
     });
     const macro = arr(br.macro).slice(0, 3);
     return [
-      h("h2", {}, m.name, h("span", { class: "n" }, m.open ? "Market open" : "Market closed"), h("span", { class: "right" }, `Brief ${m.report_time || ""}`)),
-      h("div", { class: "sui-panel mnews" },
+      h("h2", {}, m.name, h("span", { class: "n" }, m.open ? "Market open" : "Market closed"), m.next_brief_at ? h("span", { class: "right" }, `Brief ${m.report_time || ""}`) : null),
+      !m.brief && !m.next_brief_at ? null : h("div", { class: "sui-panel mnews" },
         h("div", { class: "lb" }, "Market news", h("span", {}, br.at ? ` ${day(br.at)} ${hm(br.at)}` : "")),
         macro.length ? h("ul", {}, ...macro.map((x) => h("li", {}, x))) : h("div", { class: "empty" }, "No brief yet.")),
       h("div", { class: "sui-panel stks" }, ...cards),
-    ];
+    ].filter(Boolean);
   }
 
   function tape(M) {
@@ -249,15 +249,13 @@
     const M = S.markets || {}, a = S.agent || {};
     $("#checked").textContent = a.last_check ? `Checked ${hm(a.last_check)}` : "";
     tape(M);
-    const today = (S.generated_at || "").slice(0, 10);
-    const pingsToday = (S.pings || []).filter((p) => (p.at || "").slice(0, 10) === today).length;
     const st = [];
     for (const k of ["india", "us"]) {
       const m = M[k]; if (!m) continue;
       const b = m.benchmark || {}, bn = b.now || {};
       st.push(h("div", {}, h("b", {}, pct(bn.chg_pct != null ? bn.chg_pct : b.chg_pct)), h("span", {}, `${b.name || b.symbol} today · ${m.open ? "open" : "closed"}`)));
     }
-    st.push(h("div", {}, h("b", {}, pingsToday), h("span", {}, "Pings today")));
+    // the day's pings are counted once, in the dial below
     const next = ["india", "us"].map((k) => M[k] && M[k].next_brief_at).filter(Boolean).sort()[0];
     if (next) st.push(h("div", {}, h("b", {}, hm(next)), h("span", {}, `Next brief · ${day(next)}`)));
     $("#stats").replaceChildren(...st);

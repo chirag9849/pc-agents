@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import _sandbox  # noqa: E402,E702  no real data, network or key
 from equity import core  # noqa: E402
 
 notes, agentlive, claudekit = core.notes, core.agentlive, core.claudekit
@@ -322,7 +323,7 @@ class WebSearchCall(unittest.TestCase):
         lines = [json.loads(x) for x in (tmp / "usage.jsonl").read_text().splitlines()]
         self.assertEqual([x["searches"] for x in lines], [2, 1])
         self.assertAlmostEqual(lines[0]["usd"], claudekit.cost("claude-haiku-5-5", 1000, 100) + 0.02, places=6)
-        self.assertEqual(claudekit.search_tool("claude-sonnet-5-5", 2)["type"], "web_search_20260209")
+        self.assertEqual(claudekit.search_tool("claude-sonnet-5-6", 2)["type"], "web_search_20260209")
 
     def test_no_schema_with_web_search(self):
         rep = claudekit.request("equity", "x", "s", "u", {"type": "object"}, web_search=2)
@@ -420,9 +421,9 @@ class ReviewReply(unittest.TestCase):
 
 
 class Visitors(unittest.TestCase):
-    """A design rule: visitors see the digest, the research read and the review blurred."""
+    """A design rule: visitors see the research read blurred; the digest and the review, written against his thesis, are not there (22 Dec 2026)."""
 
-    def test_digest_is_masked_for_visitors(self):
+    def test_visitors_get_no_digest_and_a_blurred_research_read(self):
         sys.path.insert(0, str(ROOT.parent / "_shared" / "cloud"))
         import redact
         st = {"markets": {"india": {"stocks": [{"symbol": "ITC", "last": 400.0, "position": {"avg_cost": 380},
@@ -433,11 +434,8 @@ class Visitors(unittest.TestCase):
                               "reports": [{"broker": "ICICI", "points": ["FMCG margins widen"], "url": "https://example.in/itc"}]},
             "review": {"at": NOW.isoformat(), "view": "Keep holding.", "from": "digest"}}]}}}
         p = redact.public_state("equity", st)["markets"]["india"]["stocks"][0]
-        for path in (("digest", "title"), ("digest", "take"), ("digest", "stance"), ("research_read", "consensus"),
-                     ("review", "view")):
-            orig = st["markets"]["india"]["stocks"][0][path[0]][path[1]]
-            self.assertNotEqual(p[path[0]][path[1]], orig, path)
-        self.assertNotEqual(p["digest"]["points"][0]["text"], "Margins widened.")
+        self.assertFalse({"digest", "review", "position"} & set(p))
+        self.assertNotEqual(p["research_read"]["consensus"], "Mostly Buy.")
         self.assertEqual(p["symbol"], "ITC")
 
 

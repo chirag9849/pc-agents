@@ -43,6 +43,19 @@ const count = (xs) => xs.reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {});
   check(ok2.status === 200, "a right password is not counted as a failure");
 }
 
+// 2b. One home line has a whole IPv6 /64 (2^64 addresses): moving through it is still one visitor, else the "one try
+// for a clean address" above is a try without end.
+{
+  const s = mk();
+  const codes = [];
+  for (let i = 1; i <= 100; i++) codes.push((await login(s, "2001:db8:1:2::" + i.toString(16), "wrong" + i)).status);
+  check(codes.filter((x) => x === 401).length === 8, `100 guesses from one IPv6 /64: 8 reach the password check (${JSON.stringify(count(codes))})`);
+  const other = await login(s, "2001:db8:1:3::1", PASS);
+  check(other.status === 200, "the /64 next door is another visitor");
+  const long = await login(s, "2001:0db8:0001:0002:aaaa:bbbb:cccc:dddd", "wrong");
+  check(long.status === 429, "the same /64 written out in full is the same visitor");
+}
+
 // 3. Junk taps cannot use up the tap budget: after 300 bad tokens, a genuine signed tap is queued.
 {
   const s = mk();
@@ -99,18 +112,20 @@ const count = (xs) => xs.reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {});
     ref: "task:tk-plumvale-77" }] };
   await s.fetch(R("/api/push", { method: "POST", headers: H, body: JSON.stringify({ agent: "academic", state: academic }) }));
   await s.fetch(R("/api/push", { method: "POST", headers: H, body: JSON.stringify({ agent: "news-watch", state: other }) }));
+  const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);      // a visitor's list is always today's
   await s.fetch(R("/api/push", { method: "POST", headers: H, body: JSON.stringify({ events: [
-    { id: "e1", ts: "2026-12-01T09:00:00+05:30", agent: "academic", ref: "assess:QZX9:zebra-ledger-quiz", title: "quiz" },
-    { id: "e2", ts: "2026-12-01T09:01:00+05:30", agent: "news-watch", ref: "task:tk-plumvale-77", title: "Plumvale" }] }) }));
+    { id: "e1", ts: today + "T00:00:00+05:30", agent: "academic", ref: "assess:QZX9:zebra-ledger-quiz", title: "quiz" },
+    { id: "e2", ts: today + "T00:00:00+05:30", agent: "news-watch", ref: "task:tk-plumvale-77", title: "Plumvale" }] }) }));
   const texts = [];
-  for (const p of ["/api/state?agent=academic", "/api/state?agent=news-watch", "/api/ledger?day=2026-12-01"])
+  for (const p of ["/api/state?agent=academic", "/api/state?agent=news-watch", "/api/ledger"])
     texts.push(await (await s.fetch(R(p))).text());
+  check(JSON.parse(texts[2]).events.length === 2, "signed out: both events are listed");
   for (const sec of SECRETS)
     check(!texts.some((t) => t.toLowerCase().includes(sec.toLowerCase())), `signed out: ${sec} appears nowhere`);
   const pub = JSON.parse(texts[0]);
   // the fallback drops the rest ("assess:hidden"), then the read-time mask tags it: only the kind is readable
   check(/^assess:[0-9a-f]{12}$/.test(pub.subjects[0].assessments[0].ref), "an assessment ref keeps only its kind");
-  check(pub.subjects[0].assessments[0].due === "2026-12-04", "the outline (dates) stays");
+  check(pub.subjects[0].assessments[0].due === "" && !texts[0].includes("2026-12-04"), "no due date (Hide the times, design note)");
   const sb = Buffer.from(JSON.stringify({ typ: "owner", exp: Math.floor(Date.now() / 1000) + 3600, v: 1 })).toString("base64url");
   const ck = `sui_owner=${sb}.${createHmac("sha256", PUSH).update(sb).digest("base64url")}`;
   const own = await (await s.fetch(R("/api/state?agent=academic", { headers: { cookie: ck } }))).json();
@@ -126,7 +141,9 @@ const count = (xs) => xs.reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {});
     check(!(k in out), `signed out: no ${k}`);
   const sb = Buffer.from(JSON.stringify({ typ: "owner", exp: Math.floor(Date.now() / 1000) + 3600, v: 1 })).toString("base64url");
   const ck = `sui_owner=${sb}.${createHmac("sha256", PUSH).update(sb).digest("base64url")}`;
+  check(!("events" in out), "signed out: no count of events, which would give away each ping's minute");
   const own = await (await s.fetch(R("/api/health", { headers: { cookie: ck } }))).json();
+  check("events" in own, "signed in: the count of events");
   check("owners" in own && "pc_connected" in own && "acts_waiting" in own, "signed in: the full health answer");
 }
 

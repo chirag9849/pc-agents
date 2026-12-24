@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import _sandbox  # noqa: E402,E702  no real data, network or key
 from equity import core, server  # noqa: E402
 FIX = Path(__file__).resolve().parent / "fixtures"     # made-up settings, never the owner's config.json
 core.CONFIG = FIX / "config.json"

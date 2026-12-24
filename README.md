@@ -130,6 +130,7 @@ These files are git-ignored:
 - Optional environment variables: `BRAVE_EXE` (Brave's path), `OUTLOOK_LOGIN_EXT` (a sign-in helper extension folder).
 - Made at first run: `.venv` and `data/` in each agent folder, and the ledger's `events.jsonl` and `log/`.
 
+<!-- repository only -->
 ## Tests
 Every Python suite below runs on Linux, macOS and Windows with no accounts and no keys. GitHub Actions runs them on each push.
 - Guardian, Orchestrator and Equity: `python -m unittest discover -s tests` inside the folder.
@@ -139,6 +140,7 @@ Every Python suite below runs on Linux, macOS and Windows with no accounts and n
 - Equity's PowerShell tests (`tests/Run-Tests.ps1` in `india/` and `us/`) need Windows.
 - The Windows-only parts (pop-ups, Task Scheduler, the headless Brave reader) are tested with stand-ins. Try the real parts on Windows.
 
+<!-- end -->
 ## Uninstall
 1. Remove the logon tasks, in PowerShell:
    ```

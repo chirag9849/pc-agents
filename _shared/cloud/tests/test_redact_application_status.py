@@ -63,11 +63,13 @@ class ApplicationStatusHidden(unittest.TestCase):
         before = copy.deepcopy(st)
         p = public_state("placement", st)
         self.assertNoStatus(p, "placement state")
-        for r, pr in zip(st["roles"], p["roles"]):
+        shown = {r["id"]: r for r in p["roles"]}                   # in no order of time ("Hide the times", design note)
+        self.assertEqual(len(p["roles"]), len(st["roles"]))
+        for r in st["roles"]:
+            pr = shown[r["id"]]
             self.assertTrue(locked(pr["application_status"]), "the status is blurred, not dropped")
-            self.assertEqual(pr["id"], r["id"])
             self.assertEqual(pr["status"], r["status"])            # the role's open / closed state stays
-            self.assertEqual(pr["deadline"], r["deadline"])
+            self.assertEqual(pr["deadline"], "")                   # its date does not (2026-12-22)
         self.assertEqual(p["kpis"], st["kpis"])
         self.assertEqual(st, before, "the owner's own copy is unchanged")
 

@@ -12,7 +12,7 @@ import subprocess
 import unittest
 
 from test_owner_actions import CLOUD, HERE, Base, publisher
-from redact import locked, public_state
+from redact import public_state
 
 
 class WorkerArgs(unittest.TestCase):
@@ -121,8 +121,7 @@ class PublicCopy(unittest.TestCase):
         full, pub = publisher.site_state("equity", st)
         s = pub["markets"]["india"]["stocks"][0]
         self.assertEqual((s["symbol"], s["name"], s["last"]), ("ETERNAL", "Eternal", 250.5))   # tickers and prices public
-        for k, v in s["position"].items():
-            self.assertTrue(locked(v), k)
+        self.assertFalse({"position", "thesis", "view"} & set(s))                              # gone, not blurred: the key alone says that he owns it
         text = json.dumps(pub, ensure_ascii=False)
         for secret in ("212.5", "330", "10020", "Quick commerce", "Blinkit", "Check Q3", "2026-03-04"):
             self.assertNotIn(secret, text)

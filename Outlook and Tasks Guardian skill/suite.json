@@ -1,7 +1,8 @@
 {
   "id": "outlook-tasks-guardian",
   "title": "Outlook and Tasks Guardian",
-  "about": "Reads your mail and tasks, plans your day and pings you when something needs you.",
+  "about": "Reads your Outlook mail and Google Tasks, plans your day and pings you when something needs you.",
+  "icon": "suite.ico",
   "python": "3.12",
   "requirements": "requirements.txt",
   "setup": [
@@ -28,13 +29,19 @@
   "keys": [
     {
       "env": "ANTHROPIC_API_KEY",
-      "need": "required",
-      "why": "Sorts mail and writes the day plan with Claude."
-    },
+      "need": "optional",
+      "shared": "claude",
+      "why": "Sorts your mail and writes your day plan. Without it, simple word rules do the sorting."
+    }
+  ],
+  "inputs": [
     {
       "env": "BRAVE_EXE",
+      "label": "Browser",
+      "kind": "file",
       "need": "optional",
-      "why": "Path to Brave, if it is not in the usual place; used to read your Outlook calendar."
+      "find": "browser",
+      "why": "Used in the background to read your Outlook mail. Any browser built on Chromium works, such as Edge or Chrome."
     }
   ],
   "at_sign_in": true,

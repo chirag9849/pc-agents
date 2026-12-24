@@ -4,7 +4,8 @@
    - A "Sign in" button in the header; a small dialog with one password field -> POST /api/login.
    - Signed in: "Signed in" + "Sign out" (POST /api/logout). GET /api/session once per page load,
      no polling (a design rule: Cloudflare's free 100,000 requests a day).
-   - A slim notice for visitors: "Details are hidden. Sign in to see them."
+   - A slim notice for visitors: "Private details are blurred. Only <the owner> can sign in." The name is the
+     word-mark's own "by <name>" (build.py); a site without one says "the owner".
    - Safety net: any text that reaches the page with a hidden value (U+2063 ...) is drawn blurred,
      even when a page set it with textContent; titles and aria-labels never show filler. */
 (() => {
@@ -86,8 +87,10 @@
     }
     slot.append(el("button", { class: "sui-btn", type: "button", onclick: openLogin }, "Sign in"));
     const note = el("div", { class: "sui-hidden-note", role: "note" });
+    const by = document.querySelector(".sui-mark-by");
+    const who = (by && /^by\s+(\S.*)$/i.exec(by.textContent.trim()) || [])[1] || "the owner";
     note.innerHTML = LOCK;
-    note.append(el("span", {}, "Details are hidden. Sign in to see them."), el("button", { type: "button", onclick: openLogin }, "Sign in"));
+    note.append(el("span", {}, `Private details are blurred. Only ${who} can sign in.`), el("button", { type: "button", onclick: openLogin }, "Sign in"));
     const top = document.querySelector(".top, .ap-top, header");
     if (top) top.after(note); else document.body.prepend(note);
   }

@@ -1,21 +1,41 @@
 # Site login contract (a design rule, design note)
 
 Owner: the public site https://your-site.example shows visitors only the outline (agents, how many pings,
-what type, times, statuses, stock tickers). Details are visible only after he signs in with his password. Hidden
-things are not removed: they show as blurred text, so a visitor sees that something is there.
+what type, statuses, stock tickers). Details are visible only after he signs in with his password. Hidden
+texts are not removed: they show as blurred text, so a visitor sees that something is there.
+
+"Hide the times": of his meetings, tasks, interviews, assignments and deadlines a visitor learns
+only HOW MANY there are. Their times and dates are removed from the data, not blurred (see "Times" below).
 
 ## What visitors may see (public)
-- Agent names, ping/event counts, kinds/types, times, channels, outcomes (handled/open), statuses, health.
-- Equity: the stock tickers / company names he holds and market news headlines.
+- Agent names, ping/event counts, kinds/types, when an agent last synced (not Guardian), channels, outcomes (handled/open), statuses, health.
+- Equity: the stock tickers / company names he follows (never which ones he owns) and market news headlines.
 - Everything else that is text about him is masked: task titles, mail, placement jobs (company, role, CTC,
   deadlines text), assignments and courses, equity prices (buy price, avg cost, quantity, P&L, values,
   weights), thesis, notes, reasons/"why", digests, ping titles and details of non-equity agents.
+
+## Times (2026-12-22)
+- Agents guardian, academic, placement, orchestrator. Gone from every signed-out answer and the live socket: start, end,
+  due, finished, booked and next-reminder times, their labels ("Today 19:15"), durations, "Overdue" on a single item, and
+  the order of lists (sorted by the hashed ref instead). Lists that are themselves a date ("Today", "Up next", due in 7
+  days, the day's timeline) are empty.
+- In their place: `"times_hidden": true` and `"how_many": {...}`: guardian open, late, stale, due_today, booked, booked_today,
+  meetings_today; academic overdue, due_7d, due_later, undated, classes_today, classes_7d (and `classes_ahead` per
+  course); placement open, deadlines, events; orchestrator tasks_overdue, tasks_today, tasks_next, academic_7d, needs_you.
+- Mail and pings (owner, later on 2026-12-22: "visitors should stop seeing when emails arrived and when past reminders were
+  sent"): no date, day, clock time or "2 h ago" of either, in any key, id, text or answer; nor when Guardian last checked.
+  Dates of public news, research and prices stay.
+- Ledger: every event has `"ts": ""` and `"untimed": true`, no `span`; `"handled": true` when he dealt with it. The answer
+  says `"times_hidden": true`, `"day": ""`, `"days": []`, and `?day=` does nothing: a visitor gets the current list only.
+- Pages show the counts only when `times_hidden` / `untimed` is there. The owner's answers and the PC's own pages never have them.
+- Two twins, changed together: `redact.py` (hide_sent_times, hide_times, hide_event_times) and `src/times.js`, which also cleans rows already
+  stored and an older publisher's copy when they are read. Tests: `tests/test_hide_times.py`, and `tests/test_hide_times_pages.py` in a browser.
 
 ## Masked value format (the only thing the two sides share)
 - A masked value is a STRING that starts with U+2063 (INVISIBLE SEPARATOR) followed by filler letters
   with the same word-length shape as the original (e.g. "Northbridge Bank" -> "⁣Lorem ipsumdolor"),
   capped at 120 chars. Numbers (prices, quantities) become masks too ("⁣" + digit-shaped filler like
-  "0000.00"). Booleans, nulls, ids, kinds, times (ts/at/start/end/due dates), statuses stay as they are.
+  "0000.00"). Booleans, nulls, ids, kinds, statuses and the times listed above as visible stay as they are.
   Refs stay when their kind is an opaque id (task, mail, role, role-deadline, stock, stock-news, system, agent);
   any other kind keeps only "<kind>:" plus a keyed hash (assess:..., course:... carry course codes and titles).
   Data used as a key name (a portal host name) is replaced. An agent with no rules is denied by default:
@@ -45,9 +65,11 @@ things are not removed: they show as blurred text, so a visitor sees that someth
   Links to private pages (`url`, `link`, `jd_url`, `portal`...) are blanked to "" in the public copy, not masked;
   equity news / research links stay.
 - Equity market prices (last, now.price, history closes, 52-week range, index levels, % moves) stay visible; his
-  position (cost, target, return, notes, buy date), analyst targets and views, and the whole thesis are masked.
-  Market headlines (news titles, highlights, briefs, ping titles, equity ledger lines) stay unless they mention his
-  own position or quote his cost/target figures. Equity events with `needs_decision` are masked.
+  position (cost, target, return, notes, buy date), the view on it, the whole thesis, digests, reviews, mutes and broker
+  actions are left out of the public copy, not masked (since 22 Dec 2026: a blurred block on one stock said that he owns
+  it). `STOCK_PUBLIC` in redact.py and src/times.js lists what stays; a stock he owns must look like one he does not.
+  Market headlines (news titles, highlights, briefs, ping titles, equity ledger lines) stay; one that mentions his
+  own position or quotes his cost/target figures is left out (a ledger line is masked). His taps on a stock say "handled". Equity events with `needs_decision` are masked.
 - Every public event carries `group` (Urgent, Deadlines, Reminders, ...), computed from the full title on the PC
   (`redact.group_of`, twin of `groupOf()` in `_shared/sui/agentpage.js`); the Worker does the same for old rows.
 - Cookie payload is `{typ: "owner", exp, v}`: `typ` stops a phone-button token (same HMAC key) passing as a session.

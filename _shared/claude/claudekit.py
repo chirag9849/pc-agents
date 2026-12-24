@@ -15,13 +15,16 @@
   from 100% non-essential calls (essential=False) are skipped and return None. Each decision is
   logged once per agent/call/day to decisions.jsonl.
 - cache_prefix=True marks the system prompt for prompt caching; a string is sent as a cached first
-  system block ahead of `system`. Prefixes under the model's minimum (512 tokens on the 5.5 models)
+  system block ahead of `system`. Prefixes under the model's minimum (512 tokens on the 5.5 and 5.6 models)
   simply don't cache; cache_read / cache_write in the log show what happened.
+- An answer is read only when Claude finished it. A refusal, an answer cut at max_tokens, or one that never matched
+  its schema (stop_reason "schema_enforcement_failed", a billed 200 on Opus 5.6 and Sonnet 5.6) gives None and an
+  error: the caller uses its fallback or asks again on its next run. Thinking is always on and counts in max_tokens.
 - web_search=N (2026-12-02, Equity research reader) gives Claude the server-side web search tool, at most N
   searches. The answer is text (no schema: web search answers carry citations, which structured output
   refuses); Reply.sources lists the pages the searches returned, so a caller can refuse a link Claude did
-  not actually find. A paused turn (pause_turn) is resumed up to 3 times. Searches cost $10 per 1,000 on top
-  of tokens; the log line carries "searches" and the dollars include them.
+  not actually find. A paused turn (pause_turn) is resumed up to 3 times, each paused answer added to the history
+  unchanged. Searches cost $10 per 1,000 on top of tokens; the log line carries "searches" and the dollars include them.
 - The API key comes from ANTHROPIC_API_KEY or the Windows user environment. It is never printed or logged.
 """
 from __future__ import annotations
@@ -32,6 +35,7 @@ import os
 import re
 import sys
 import threading
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -44,15 +48,18 @@ DECISIONS = HERE / "decisions.jsonl"
 IST = ZoneInfo("Asia/Kolkata")
 log = logging.getLogger("claudekit")
 
-OPUS, SONNET, HAIKU = "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"
+OPUS, SONNET, HAIKU = "claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
+BINDING_BETA = "thinking-binding-controls-2026-08-01"
 # $ per million tokens: input, output, cache read, cache write (5-minute TTL = 1.25x input).
-# Batch API = 50% of all four. Source: claude-api skill, cached 2026-11-03.
+# Batch API = 50% of all four. Source: claude-api skill, 5.6 rows added 2026-12-22.
 PRICE = {
     OPUS: (4.0, 20.0, 0.20, 5.0),
     SONNET: (2.0, 10.0, 0.10, 2.5),
     HAIKU: (0.10, 0.50, 0.01, 0.125),
-    "claude-opus-5": (5.0, 25.0, 0.50, 6.25),      # possible server-side fallback targets
+    "claude-opus-5-5": (4.0, 20.0, 0.20, 5.0),     # earlier models: old log lines, configs that still name them,
+    "claude-sonnet-5-5": (2.0, 10.0, 0.10, 2.5),   # and the models a refused Opus call can be answered by
+    "claude-opus-5": (5.0, 25.0, 0.50, 6.25),
     "claude-opus-4-8": (5.0, 25.0, 0.50, 6.25),
     "claude-sonnet-5": (2.0, 10.0, 0.20, 2.5),
 }
@@ -258,11 +265,6 @@ def _heads_up(level: str, m: float, b: dict) -> None:
         st = {"month": month, "told": []}
     if level in st["told"]:
         return
-    st["told"].append(level)
-    try:
-        BUDGET_STATE.write_text(json.dumps(st), encoding="utf-8")
-    except OSError:
-        pass
     # No spend figure in the ping or in a skip reason: both can show on the websites, and the amount behind
     # them includes testing calls. The figure goes to the local log only.
     title, body = {"warn": ("first warning", "At the next level optional calls stop (task estimates, quick takes, highlights)."),
@@ -282,9 +284,25 @@ def _heads_up(level: str, m: float, b: dict) -> None:
             req = urllib.request.Request(HUB, data=json.dumps(p).encode("utf-8"),
                                          headers={"Content-Type": "application/json"}, method="POST")
             urllib.request.urlopen(req, timeout=10).close()
-        except Exception:  # noqa: BLE001  the hub may be down; the log line above stays
+        except Exception:  # noqa: BLE001  the hub may be down: not marked as told, so the next call tries again
             log.debug("budget ping failed", exc_info=True)
+            _btold.discard((month, level))
+            return
+        st["told"].append(level)                        # only once it went out (it was marked first, so a hub that was
+        try:                                            # restarting lost the month's one warning); the hub drops repeats
+            BUDGET_STATE.write_text(json.dumps(st), encoding="utf-8")
+        except OSError:
+            pass
     threading.Thread(target=send, daemon=True).start()
+
+
+def _worst_usd(model: str, system: str, user: str, max_tokens: int, web_search: int = 0) -> float:
+    usd = cost(model, (len(system or "") + len(user or "")) // 3, max_tokens)
+    if web_search:                                      # F3 (4 Dec): searches and their result pages count too
+        rounds = 4                                      # the first request and up to 3 resumes, each re-reading results
+        usd += web_search * SEARCH_USD + cost(model, web_search * SEARCH_RESULT_TOKENS * rounds,
+                                              max_tokens * (rounds - 1))
+    return usd
 
 
 def _budget_check(agent: str, call: str, essential: bool, model: str, system: str, user: str,
@@ -295,11 +313,7 @@ def _budget_check(agent: str, call: str, essential: bool, model: str, system: st
     level = next((k for k in ("hard", "routine", "optional", "warn") if m >= b[k]), None)
     if level:
         _heads_up(level, m, b)
-    worst = cost(model, (len(system or "") + len(user or "")) // 3, max_tokens) * fx()
-    if web_search:                                      # F3 (4 Dec): searches and their result pages count too
-        rounds = 4                                      # the first request and up to 3 resumes, each re-reading results
-        worst += (web_search * SEARCH_USD + cost(model, web_search * SEARCH_RESULT_TOKENS * rounds,
-                                                 max_tokens * (rounds - 1))) * fx()
+    worst = _worst_usd(model, system, user, max_tokens, web_search) * fx()
     if m + worst > b["hard"]:
         return f"monthly budget: this call (up to Rs {worst:.1f}) would pass the monthly limit", model
     if t != "core" and m >= b["routine"]:
@@ -358,11 +372,53 @@ def client():
             if not k:
                 return None
             import anthropic
-            _client = anthropic.Anthropic(api_key=k, max_retries=3, timeout=120)
+            _client = anthropic.Anthropic(api_key=k, max_retries=0, timeout=120)   # retries: _send
     return _client
 
 
 # ------------------------------------------------------------------ calls
+RETRIES = 3
+
+
+class _Late(Exception):
+    """The request went out and no answer came in time. Claude may well have written (and charged for) the answer."""
+
+
+def _send(once, retries: int):
+    """`once()` with the SDK's own retries (busy, rate limit, no connection), except after a read timeout: the SDK sent
+    the same paid question up to 3 more times then, and nothing was logged for any of them (22 Dec 2026)."""
+    import anthropic
+    for n in range(retries + 1):
+        try:
+            return once()
+        except Exception as e:  # noqa: BLE001  sorted below, everything else goes on up
+            if "ReadTimeout" in (type(e).__name__, type(e.__cause__).__name__):
+                raise _Late() from e
+            head = {}
+            if isinstance(e, anthropic.APIStatusError):
+                head = getattr(e.response, "headers", None) or {}
+                again = {"true": True, "false": False}.get(head.get("x-should-retry"),
+                                                           e.status_code in (408, 409, 429) or e.status_code >= 500)
+            else:
+                again = isinstance(e, anthropic.APIConnectionError)
+            if not again or n >= retries:
+                raise
+            try:
+                wait = float(head.get("retry-after") or 0)
+            except ValueError:
+                wait = 0.0
+            time.sleep(wait if 0 < wait <= 60 else min(0.5 * 2 ** n, 8.0))
+
+
+def _replaced(r) -> list:
+    """The attempts a refusal fallback replaced: `usage` covers only the model that answered (usage.iterations has all)."""
+    its = getattr(r.usage, "iterations", None)
+    its = its if isinstance(its, (list, tuple)) else []
+    if not any(getattr(i, "type", "") == "fallback_message" for i in its):
+        return []
+    return [i for i in its if getattr(i, "type", "") == "message" and getattr(i, "model", None) not in (None, r.model)]
+
+
 @dataclass
 class Reply:
     data: object = None
@@ -410,8 +466,7 @@ def _system(system: str, cache_prefix) -> object:
 SEARCH_USD = 0.01                                   # $10 per 1,000 web searches
 SEARCH_RESULT_TOKENS = 12_000                       # worst-case allowance: input tokens one search's result pages add
 # the dynamic-filtering web search version; other models get the basic one
-SEARCH_NEW = ("claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6", "claude-sonnet-5",
-              "claude-sonnet-4-6", "claude-fable", "claude-mythos")
+SEARCH_NEW = ("claude-opus-5", "claude-opus-4-8", "claude-sonnet-5", "claude-fable", "claude-mythos")
 
 
 _UNREACHABLE: set[str] = set()   # sites the search API said it cannot read (a 400 names them); dropped from later calls
@@ -493,8 +548,8 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
         _decide(agent, call, f"{use} -> {to} (budget warn level)", spent(agent), cap or 0)
         note, use = f"budget: {use} -> sonnet", to
     import anthropic
-    opts = {k: v for k, v in (("timeout", timeout), ("max_retries", max_retries)) if v is not None}
-    cl = c.with_options(**opts) if opts else c
+    cl = c.with_options(timeout=timeout) if timeout is not None else c
+    again = RETRIES if max_retries is None else max_retries
     kw = dict(model=use, max_tokens=max_tokens, system=_system(system, cache_prefix),
               messages=[{"role": "user", "content": user}])
     oc = {}
@@ -504,8 +559,6 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
         oc["format"] = {"type": "json_schema", "schema": schema}
     if oc:
         kw["output_config"] = oc
-    if web_search:
-        kw["tools"] = [search_tool(use, web_search, allowed_domains)]
     if use.startswith("claude-opus"):
         kw.update(betas=[FALLBACK_BETA], fallbacks="default")
     tries = 2 if use == HAIKU else 1                    # Haiku: once more on Haiku, then skip
@@ -519,21 +572,36 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
     while attempt < tries:
         try:
             blocks: list = []
+            msg = dict(kw)                              # this attempt's request; a resume changes only the copy
             if web_search:
-                kw["tools"] = [search_tool(use, web_search, allowed_domains)]
+                msg["tools"] = [search_tool(use, web_search, allowed_domains)]
             for turn in range(4 if web_search else 1):  # web search: a paused turn is resumed, at most 3 times
                 if turn:
                     left = web_search - rep.searches    # the call's search limit holds across resumes (F2, 4 Dec)
                     if left <= 0:
                         break
-                    kw["tools"] = [search_tool(use, left, allowed_domains)]
-                    kw["messages"] = [{"role": "user", "content": user}, {"role": "assistant", "content": blocks}]
-                if stream:
-                    with cl.beta.messages.stream(**kw) as st:
-                        r = st.get_final_message()
-                else:
-                    r = cl.beta.messages.create(**kw)
+                    msg["messages"] = msg["messages"] + [{"role": "assistant", "content": list(r.content)}]
+                    if left < web_search and "thinking" not in msg:
+                        # A smaller max_uses is a changed tool list, so the thinking sent back no longer fits it: a 400
+                        # on the 5.6 models. The search limit is money, so it stays and that thinking is dropped.
+                        msg["betas"] = msg.get("betas", []) + [BINDING_BETA]
+                        msg["thinking"] = {"type": "adaptive",
+                                           "block_binding": {"prefix_mismatch_behavior": "drop_block"}}
+                    msg["tools"] = [search_tool(use, left, allowed_domains)]
+                    box = getattr(getattr(r, "container", None), "id", None)
+                    if box:                             # the search filter's sandbox: the resumed turn needs the same one
+                        msg["container"] = box
+                def once():
+                    if not stream:
+                        return cl.beta.messages.create(**msg)
+                    with cl.beta.messages.stream(**msg) as st:
+                        return st.get_final_message()
+                r = _send(once, again)
                 rep.calls += 1
+                for i in _replaced(r):
+                    i_n = [getattr(i, k, 0) or 0 for k in ("input_tokens", "output_tokens", "cache_read_input_tokens",
+                                                           "cache_creation_input_tokens")]
+                    rep.usd += log_usage(agent, call, i.model, *i_n, usd=cost(i.model, *i_n), note="declined, then fell back")
                 u = r.usage
                 tk = {"in": u.input_tokens or 0, "out": u.output_tokens or 0,
                       "cache_read": getattr(u, "cache_read_input_tokens", 0) or 0,
@@ -550,13 +618,14 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
                 blocks = blocks + list(r.content)
                 if r.stop_reason != "pause_turn":
                     break
-            kw["messages"] = [{"role": "user", "content": user}]
             if r.stop_reason == "pause_turn":
                 raise ValueError("search still paused after 3 resumes")
             if r.stop_reason == "refusal":
                 raise ValueError(f"refused: {getattr(r, 'stop_details', None)}")
-            if r.stop_reason == "max_tokens":
-                raise ValueError("answer cut at max_tokens")
+            if r.stop_reason in ("max_tokens", "model_context_window_exceeded"):
+                raise ValueError(f"answer cut at {r.stop_reason}")
+            if r.stop_reason == "schema_enforcement_failed":    # billed, and the JSON can be cut short: never read it
+                raise ValueError("answer did not match its schema")
             if web_search:
                 rep.sources = _sources(blocks)
                 text = [_answer_text(blocks)] if _answer_text(blocks) else []
@@ -568,6 +637,12 @@ def request(agent: str, call: str, system: str, user: str, schema: dict | None =
             rep.error = None
             _flow_tick("ok", agent, call)
             return rep
+        except _Late:                                   # counted at its worst case, and never asked a second time
+            rep.error = "no answer in time"
+            rep.usd += log_usage(agent, call, use, 0, 0, usd=_worst_usd(use, system, user, max_tokens, web_search),
+                                 note="no answer in time: counted at its worst case")
+            log.warning("claude (%s %s, %s): %s", agent, call, use, rep.error)
+            break
         except anthropic.RateLimitError:
             rep.error = "rate limited"
         except anthropic.APIStatusError as e:

@@ -63,6 +63,15 @@ def read_token() -> dict | None:
             return None
 
 
+def same_words(title, notes, title2, notes2) -> bool:
+    return (title or "").strip() == (title2 or "").strip() and (notes or "").strip() == (notes2 or "").strip()
+
+
+def refused(e: Exception) -> bool:
+    """Google answered and said no for good (400 / 404 / 410): sending the same thing again can't work."""
+    return bool(re.search(r": (400|404|410) ", str(e)))
+
+
 class GTasks:
     def __init__(self, cfg: dict, tz):
         self.cfg, self.tz = cfg["google"], tz
@@ -195,11 +204,37 @@ class GTasks:
                                 "notes": t.get("notes", ""), "due": due[:10] if due else None,
                                 "done": t.get("status") == "completed", "deleted": t.get("deleted", False),
                                 "link": t.get("webViewLink", "https://tasks.google.com/"),
-                                "position": t.get("position") or "", "parent": t.get("parent") or ""})
+                                "position": t.get("position") or "", "parent": t.get("parent") or "",
+                                "updated": t.get("updated") or ""})
                 page = j.get("nextPageToken")
                 if not page:
                     break
         return out
+
+    def gone(self, list_id: str, task_id: str) -> bool:
+        """Is this one task really deleted (or no longer in that list)? tasks() can't say: Google leaves deleted tasks
+        out of a list unless showDeleted is asked for, so a missing task is looked up by its id (2026-12-22)."""
+        try:
+            return bool(self._req("GET", f"/lists/{list_id}/tasks/{task_id}").get("deleted"))
+        except RuntimeError as e:
+            if ": 404 " in str(e):
+                return True
+            raise
+
+    def find_new(self, list_id: str | None, title: str, notes: str, since: datetime) -> list[str]:
+        """Ids of the tasks in that list changed since then with exactly this title and notes: did an add whose answer
+        was lost arrive after all? (Google has no way to send the same add twice safely.)"""
+        out, page = [], None
+        while True:
+            p = {"maxResults": 100, "showCompleted": "true", "showHidden": "true",
+                 "updatedMin": since.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.000Z")}
+            if page:
+                p["pageToken"] = page
+            j = self._req("GET", f"/lists/{list_id or self.cfg['mirror_list'] or '@default'}/tasks", params=p)
+            out += [t["id"] for t in j.get("items", []) if same_words(t.get("title"), t.get("notes"), title, notes)]
+            page = j.get("nextPageToken")
+            if not page:
+                return out
 
     def move(self, list_id: str, task_id: str, previous: str | None = None, parent: str | None = None) -> dict:
         """Reorder one task inside its list (Google Tasks API tasks.move, design note). previous = the task it

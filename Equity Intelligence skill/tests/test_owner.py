@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent)); import _sandbox  # noqa: E402,E702  no real data, network or key
 from equity import core, server  # noqa: E402
 FIX = Path(__file__).resolve().parent / "fixtures"     # made-up settings, never the owner's config.json
 core.CONFIG = FIX / "config.json"
@@ -31,7 +32,7 @@ NOW = datetime(2026, 11, 21, 10, 0, tzinfo=ZoneInfo("Asia/Kolkata"))
 def market():
     return {"price_as_of": NOW.isoformat(), "stocks": [
         {"symbol": "MAPLELEAF", "name": "Maple Leaf Hotels", "sector": "Hotels", "chg_pct": 1.0, "chg_1m_pct": 4.0,
-         "news": [{"id": "n1", "at": NOW.isoformat(), "source": "Mint", "title": "Maple Leaf adds 5 hotels",
+         "news": [{"id": "n1", "at": NOW.isoformat(), "source": "Mint", "title": "Maple Leaf Hotels adds 5 hotels",
                    "material": True, "why": "growth"}]},
         {"symbol": "ITC", "name": "ITC", "sector": "FMCG", "chg_pct": -0.5, "news": []}]}
 

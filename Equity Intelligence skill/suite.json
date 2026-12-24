@@ -2,6 +2,7 @@
   "id": "equity-intelligence",
   "title": "Equity Intelligence",
   "about": "Watches your stocks and news and sends a short brief each evening.",
+  "icon": "suite.ico",
   "python": "3.12",
   "requirements": "requirements.txt",
   "setup": [
@@ -29,7 +30,8 @@
     {
       "env": "ANTHROPIC_API_KEY",
       "need": "required",
-      "why": "Writes the news briefs with Claude."
+      "shared": "claude",
+      "why": "Reads the news on your stocks and writes the evening brief."
     }
   ],
   "at_sign_in": true,

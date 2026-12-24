@@ -4,6 +4,7 @@
    - the day dial (SUI.page.dayPanel, styled by agentpage.css) opened in place above the boxes
    - read-only rows for visitors on the public site (.ro, rows without a circle: .nock) */
 .top { flex-wrap: wrap; }
+.ttl .what { margin: 6px 0 0; font: 400 15px/1.4 var(--sui-font-reg); color: var(--sui-text); }
 .top .right { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: flex-end; }
 .top .right .sui-live { padding: 3px 9px 3px 8px; font-size: 10px; }
 button.lk { background: none; border: 0; padding: 0; cursor: pointer; }
@@ -57,7 +58,8 @@ button.lk[aria-expanded="true"]::after { content: " ▴"; }
 .tkform .addmsg { min-height: 1.4em; margin: 4px 0 10px; font: 13px/1.5 var(--sui-font-reg); color: var(--sui-dim); }
 .tkform .addmsg.wait { color: var(--sui-blue-soft); }
 .tkform .addmsg.ok { color: var(--sui-text); }
-.tkform .addmsg.err { color: var(--sui-warn); }
+.tkform .addmsg.err { color: var(--sui-orange-text); }
+.empty.one { padding: 14px 16px; text-align: left; font-size: 13px; }
 .m .lst { color: var(--sui-grey); }
 .m .pend, .d-sub .pend { color: var(--sui-blue-soft); font: 10px var(--sui-mono); letter-spacing: .05em; text-transform: uppercase; }
 .row.subrow { padding-left: 34px; }
@@ -68,8 +70,14 @@ button.lk[aria-expanded="true"]::after { content: " ▴"; }
 @media (max-width: 860px) {
   .tkform .fgrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .hov .wide { display: none; }
+  .top .right .sui-live, .gday > h2, .tkform .fl, .tkform .fh, .m .pend, .d-sub .pend { font-size: 12px; }
   .row.subrow { padding-left: 24px; }
   .row .grip { display: none; }
+  /* a phone row gives its width to the title: Snooze, Book, Pin and Ignore are in the row once it is tapped open (22 Dec 2026) */
+  .row .hov .ib { display: none; }
+  .row .hov::after { content: "›"; font: 18px/1 var(--sui-font-reg); color: var(--sui-grey); padding: 0 4px; }
+  .row.sel .hov::after { transform: rotate(90deg); }
+  .row .t, .mailrow .t { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
   .top { align-items: flex-start; }
   .top .right { width: 100%; justify-content: flex-start; gap: 14px; }
   .top .right .sui-live { margin-left: auto; }

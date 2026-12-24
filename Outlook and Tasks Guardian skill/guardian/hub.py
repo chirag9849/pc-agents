@@ -7,9 +7,11 @@ caller's key, `agent` = the caller's ledger id, est_min = the exact minutes aske
 due = book_by, snoozed_until = not_before."""
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta
 
 from . import notify, planner
+from .gtasks import refused
 
 AGENT_NAMES = {"placement": "Placement Intelligence", "academic": "Academic Command Center"}
 
@@ -126,13 +128,15 @@ def flush_held(g, now):
             # several held overnight: one notification, two lines, instead of a burst
             for h in hs:
                 g.store.mark_sent(h["key"], now)
-            first = hs[-1]["n"]
-            lines = [(h["n"].get("title") or "")[:70] for h in hs[-2:]]
+            # the urgent ones are named first, then the newest (an interview mail was hidden behind two later ones)
+            top = sorted(reversed(hs), key=lambda h: not h["n"].get("urgent"))
+            first, urgent = top[0]["n"], bool(top[0]["n"].get("urgent"))
+            lines = [(h["n"].get("title") or "")[:70] for h in top[:4 if urgent else 2]]
             key = f"held:{agent}:{now:%Y%m%d%H%M}"
             title = f"{AGENT_NAMES.get(agent, agent)}: {len(hs)} updates overnight"
             private = any(h["n"].get("private") for h in hs)     # mail: subjects go to his devices only
             g._notify(now, key, dict(
-                first, title=title, body="\n".join(lines), urgent=False, ref=key, priority=first.get("priority"),
+                first, title=title, body="\n".join(lines), urgent=urgent, ref=key, priority=first.get("priority"),
                 ask=None, private=private, public_title=f"{len(hs)} updates overnight" if private else None), force=True)
 
 
@@ -184,7 +188,7 @@ def new_task(g, p: dict) -> dict:
     minutes = int(p["minutes"]) if str(p.get("minutes") or "").isdigit() else None
     with g.lock:
         now = g.now_fn()
-        google = False
+        google, why, into = False, "", None
         if g._on(g.gtasks):
             # his own asks (by voice via Jarvis, or from his page: via "site") go to his list, or the list he chose
             # (p["list_id"], 2026-12-13); tasks an agent decided on go to "From my agents". p["parent"] = the Google
@@ -193,20 +197,33 @@ def new_task(g, p: dict) -> dict:
             want = str(p.get("list_id") or "") or None
             own = via in ("jarvis", "site")
             kw = {"parent": parent} if parent else {}
-            lid, gid = g.gtasks.add(title, notes=notes, due=due, list_id=want or (None if own else g._agent_list()), **kw)
-            fields = dict(list_id=lid, title=title, notes=notes, due=due, link="https://tasks.google.com/")
+            into = want or (None if own else g._agent_list())
+            fields = dict(title=title, notes=notes, due=due)
             if parent:
                 fields["parent"] = parent
-            source, sid, google = "gtasks", gid, True
+            try:
+                lid, gid = g.gtasks.add(title, notes=notes, due=due, list_id=into, **kw)
+                fields.update(list_id=lid, link="https://tasks.google.com/")
+                source, sid, google = "gtasks", gid, True
+            except Exception as e:  # noqa: BLE001
+                if refused(e):
+                    return {"ok": False, "error": f"Google Tasks didn't take it: {str(e)[:160]}"}
+                # no answer: Google may or may not have it. Kept here and sent (or found) by the next cycles, never
+                # lost and never added twice (2026-12-22)
+                why, source, sid = str(e)[:200], "manual", "m-" + uuid.uuid4().hex[:10]
+                fields["list_id"] = into
         else:
-            import uuid
             fields = dict(title=title, notes=notes, due=due)
             source, sid = "manual", "m-" + uuid.uuid4().hex[:10]
+            if g.store.get("gtasks_ok_at"):           # it worked before: only offline or signed out for now
+                why, into, parent = "Google Tasks isn't signed in", str(p.get("list_id") or "") or None, None
         if minutes:
             fields["est_min"] = max(5, min(240, minutes))
         if pri:
             fields["priority"] = pri
         row, _ = g.store.upsert_task(now, source, sid, **fields)
+        if why:
+            g.queue_add(row, now, into, parent, why)
         if due:                                       # he asked for this task on a day / at a time
             req = g.store.get("requested_reminders", {}) or {}
             req[str(row["id"])] = due
@@ -226,7 +243,7 @@ def new_task(g, p: dict) -> dict:
         row = g.store.task(row["id"])
         g.version += 1
     slot = {"start": row["slot_start"], "end": row["slot_end"]} if row["slot_start"] else None
-    return {"ok": True, "task_id": row["id"], "title": row["title"], "due": row["due"], "google_task": google,
+    return {"ok": True, "task_id": row["id"], "title": row["title"], "due": row["due"], "google_task": google, "queued": bool(why),
             "slot": slot, "calendar": g.cal_name(), "note": None if slot else g.errors.get("calendar") or (
                 None if planner.qualifies(row, now, g.cfg) else
                 "Not put in the calendar: only P1 tasks due within 48 h, or ones you tap Book time on")}

@@ -41,15 +41,17 @@
 
   if (LOCAL) { const b = $("#back"); if (b) b.remove(); }
 
-  /* ---------------- the state: visitors' mail has no ref / subject / sender (redact.py keeps received,
-     important, label, priority, sender_org), so give each a page-only ref and a time ---------------- */
+  /* ---------------- the state: visitors' mail has no ref / subject / sender (redact.py keeps important,
+     label, priority, sender_org; when it arrived is the owner's, 22 Dec 2026), so give each a page-only ref; his get a time ---------------- */
   function prep(s) {
     const day = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", timeZone: "Asia/Kolkata" });
     const hmm = (iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Kolkata" });
+    // Outlook's pinned list often gives a day only (received ends in T00:00): the date then, never "00:00"
+    const date = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
     const fix = (m, i, pre) => {
       m._mail = true;
       if (!m.ref) { m.ref = pre + i; m._noref = true; }
-      if (!m.when && m.received && !locked(m.received) && !isNaN(Date.parse(m.received))) m.when = `${day(m.received)} ${hmm(m.received)}`;
+      if (!m.when && m.received && !locked(m.received) && !isNaN(Date.parse(m.received))) m.when = /T00:00(:00)?([+Z]|$)/.test(m.received) ? date(m.received) : `${day(m.received)} ${hmm(m.received)}`;
     };
     (s.mail || []).forEach((m, i) => fix(m, i, "mailx:"));
     // Outlook pins: top-level `pinned` (mail items with pinned: true) plus `pinned` on mail items
@@ -94,6 +96,9 @@
 
   /* ---------------- grouping: what he needs to do, all in ONE list (design note: "I can only see three...
      the someday ones should also be here... I'll miss things I haven't put a time to but are important") ---- */
+  // "Hide the times": a visitor's state says times_hidden, with counts instead of due dates and slots.
+  // The PC's own state and the signed-in owner's never carry the mark, so everything below stays theirs as it was.
+  const hid = (s) => s.times_hidden === true;
   function sections(s) {
     const notes = OWNER ? (s.notes || {}) : {};
     const all = overlaid(s.tasks || []);
@@ -109,9 +114,10 @@
     const nowIds = new Set(now.map((t) => t.id));
     const isPinned = (m) => (pinOver.has(m.ref) ? pinOver.get(m.ref) : !!m.pinned);
     const allMail = (s.mail || []).filter((m) => !gone.has(m.ref));
-    // the Pinned section: state.pinned plus mail flagged pinned, once each (visitors' mail has no ref: match on time)
+    // the Pinned section: state.pinned plus mail flagged pinned, once each (visitors' mail has no ref and no time: the
+    // site has already taken a mail that is in both lists out of `pinned`)
     const seen = new Set(), pinned = [];
-    const keys = (m) => [m._noref ? null : m.ref, m.received && !locked(m.received) ? "t:" + m.received : null].filter(Boolean);
+    const keys = (m) => [m._noref ? null : m.ref, m.received && !locked(m.received) ? "t:" + m.received : null, m].filter(Boolean);
     const known = (m) => keys(m).some((k) => seen.has(k));
     for (const m of [...(Array.isArray(s.pinned) ? s.pinned : []), ...allMail]) {
       if (known(m) || gone.has(m.ref)) continue;
@@ -130,8 +136,13 @@
     // the Hidden list is the owner's own (signed in or on the PC), like the classic page's sui-owneronly box
     const hidden = OWNER ? (s.hidden_tasks || []).filter((t) => !gone.has(t.ref)) : [];
     // [key, jump label, hot count?, groups: [label, items, folded?]]
-    const list = [
-      ["now", "Now", true, [["Now · late, today and urgent", sorted(now, order)]]],
+    const list = hid(s) ? [
+      ["open", "Open tasks", false, [["Open tasks", tasks.slice().sort((a, b) => pr(a) - pr(b))]]],
+      ["pinned", "Pinned", false, [["Pinned · in Outlook", pinned]]],
+      ["mail", "Mail", true, [["Mail that needs you", imp.sort((a, b) => (reply(b) - reply(a)) || pr(a) - pr(b))]]],
+      ["aside", "Set aside", false, [["Set aside mail · newsletters and notices", mail.filter((m) => !m.important), true]]],
+    ] : [
+      ["now", "Now", true, [["Now · late, next 24 hours and urgent", sorted(now, order)]]],
       ["pinned", "Pinned", false, [["Pinned · in Outlook", pinned]]],
       ["mail", "Mail", true, [["Mail that needs you", imp.sort((a, b) => (reply(b) - reply(a)) || pr(a) - pr(b))]]],
       ["coming", "Coming up", false, [["Coming up · has a date", coming]]],
@@ -150,6 +161,18 @@
   /* ---------------- header + jump bar (jumps, never hides) ---------------- */
   function header(s, secs) {
     const k = s.kpis || {}, nx = s.next_notification;
+    if (hid(s)) $("#sum").innerHTML = countLine(s.how_many || {}, secs.needN);
+    else sumLine(k, nx, secs);
+    jumpBar(secs);
+  }
+  // visitors: how many, never when
+  function countLine(c, mails) {
+    const n = (v, one, many = one) => (+v > 0 ? `${+v} ${+v === 1 ? one : many}` : "");
+    return [`${+c.open || 0} open`, c.late > 0 ? `<span class="warn">${n(c.late, "late")}</span>` : "", n(c.stale, "stale"), n(c.due_today, "due today"),
+      n(c.booked, "booked time", "booked times"), n(c.meetings_today, "meeting today", "meetings today"), n(mails, "email needs you", "emails need you"),
+      "Sign in to see the times"].filter(Boolean).join(" · ");
+  }
+  function sumLine(k, nx, secs) {
     const get = (key) => secs.list.find((x) => x[0] === key);
     const lateN = (get("now")[3][0][1]).filter((t) => t.status === "overdue").length, staleN = count(get("stale"));
     const bits = [];
@@ -157,19 +180,22 @@
     if (nx && nx.title) bits.push(`Next <b>${tx(nx.title)}</b>${at ? ` at ${tx(at)}` : ""}`);
     if (lateN) bits.push(`<span class="warn">${lateN} late</span>`);
     const mc = secs.needN;
-    if (mc) bits.push(`${mc} email${mc > 1 ? "s" : ""} need you`);
+    if (mc) bits.push(`${mc} email${mc > 1 ? "s need" : " needs"} you`);
     if (staleN) bits.push(`${staleN} stale`);
     const bk = Number.isFinite(+k.blocks) ? +k.blocks : 0;
     bits.push(`${bk} booked today`);
     $("#sum").innerHTML = bits.join(" · ");
+  }
+  function jumpBar(secs) {
     const nav = $("#splits"); nav.replaceChildren();
-    secs.list.forEach((sec, i) => {
+    secs.list.forEach((sec) => {
       const [key, label, hot] = sec, n = count(sec);
       if (!n) return;
-      const b = h(`<button type="button" data-k="${key}" title="${i + 1}">${label}<span class="c ${hot ? "hot" : ""}">${n}</span></button>`);
+      const b = h(`<button type="button" data-k="${key}" title="Key ${nav.children.length + 1}">${label}<span class="c ${hot ? "hot" : ""}">${n}</span></button>`);
       b.onclick = () => jump(key);
       nav.append(b);
     });
+    const jk = $("#jumpk"); if (jk) { jk.hidden = !nav.children.length; $("#jumpn").textContent = Math.min(9, nav.children.length); }   // only the sections shown have a key
   }
   function jump(key) {
     const g = document.getElementById("g-" + key);
@@ -241,6 +267,11 @@
     }
     return r;
   }
+  // visitors: pinned and set-aside mail has nothing left to read, so one line instead of a row reading "Email" for each
+  function visitorLine(key, n) {
+    if (key !== "pinned" && key !== "aside") return "";
+    return `${n} email${n === 1 ? "" : "s"}. Only the owner sees ${n === 1 ? "it" : "them"}.`;
+  }
   const isMail = (x) => !!(x && (x._mail || String(x.ref || "").startsWith("mail:")));
 
   const MAIL_KEYS = new Set(["pinned", "mail", "aside"]);              // two boxes: Tasks on top, Mail right below
@@ -256,6 +287,8 @@
         if (!folded) n[k] += arr.length;
         const g = h(`<div class="grp" id="g-${key}"><span>${esc(label)}</span><span>${arr.length}</span></div>`);
         box.append(g);
+        const one = OWNER ? "" : visitorLine(key, arr.length);
+        if (one) { box.append(h(`<div class="empty one">${esc(one)}</div>`)); continue; }
         if (folded) {
           const b = h(`<button type="button">Show ${arr.length}</button>`); g.lastChild.replaceWith(b);
           const body = h(`<div hidden></div>`); box.append(body);
@@ -274,7 +307,7 @@
       const why = ol && ol.status !== "ok" ? (ol.detail || "Outlook isn't connected.") : "";
       boxes.m.append(h(`<div class="empty">No email needs you.${why ? `<small>${tx(why)}</small>` : ""}</div>`));
     }
-    $("#n-tasks").textContent = n.t ? `${n.t} open` : ""; $("#n-mail").textContent = [secs.needN ? `${secs.needN} need you` : "", secs.pinN ? `${secs.pinN} pinned` : ""].filter(Boolean).join(" · ");
+    $("#n-tasks").textContent = n.t ? `${n.t} open` : ""; $("#n-mail").textContent = [secs.needN ? `${secs.needN} need${secs.needN === 1 ? "s" : ""} you` : "", secs.pinN ? `${secs.pinN} pinned` : ""].filter(Boolean).join(" · ");
     boxes.t.scrollTop = keep.t; boxes.m.scrollTop = keep.m;
     boxes.t.onscroll = spy; spy();
     if (OWNER) wireDrag(boxes.t);
@@ -282,7 +315,10 @@
   function bind(x, notes) {
     const r = isMail(x) ? mailRow(x, notes) : taskRow(x, notes);
     r.dataset.ref = x.ref; items.push(x);
-    r.onclick = () => select(x);
+    r.onclick = () => {                                      // on a phone a second tap closes the row again
+      const d = narrow() && sel && sel.ref === x.ref && r.querySelector(".inline-detail");
+      if (d) { closeForm(); d.remove(); r.classList.remove("sel"); sel = null; } else select(x);
+    };
     if (sel && sel.ref === x.ref) r.classList.add("sel");
     return r;
   }
@@ -302,7 +338,9 @@
     }
   }
   function fact(k, v, cls = "") { return v ? `<dt>${k}</dt><dd class="${cls}">${tx(v)}</dd>` : ""; }
-  const SRC = { gtasks: "From Google Tasks", outlook: "From an email", agent: "Asked by another agent" };
+  const SRC = { gtasks: "From Google Tasks", outlook: "From an email", flagged: "Flagged in Outlook", agent: "Asked by another agent" };
+  // a task made from mail links to the mail, not to Google Tasks
+  const openIn = (u) => (/^https:\/\/tasks\.google\.com\//.test(u) ? "Open in Google Tasks" : /^https:\/\/[^/]*(outlook|office)[^/]*\//.test(u) ? "Open in Outlook" : "Open the link");
   function detail(x) {
     const notes = OWNER ? ((S && S.notes) || {}) : {};
     const ro = !OWNER || x._noref;
@@ -343,7 +381,7 @@
           <button type="button" class="btn primary" data-a="reopen">Not done <kbd>E</kbd></button>
           <button type="button" class="btn" data-a="edit">Edit</button>
         </div>
-        ${x.link && /^https:\/\//.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open in Google Tasks ›</a>` : ""}` : `<div class="acts">
+        ${x.link && /^https:\/\//.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">${openIn(x.link)} ›</a>` : ""}` : `<div class="acts">
           <button type="button" class="btn primary" data-a="done">Done <kbd>E</kbd></button>
           ${ctl ? `<button type="button" class="btn" data-a="edit">Edit</button>` : ""}
           <button type="button" class="btn" data-a="snooze">Snooze <kbd>H</kbd></button>
@@ -353,7 +391,7 @@
           ${ctl && secOf.has(x.ref) ? `<button type="button" class="btn" data-a="up">Move up <kbd>Alt+&uarr;</kbd></button><button type="button" class="btn" data-a="down">Move down <kbd>Alt+&darr;</kbd></button>` : ""}
         </div>
         <div class="chips" hidden></div>
-        ${x.link && /^https:\/\//.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">Open in Google Tasks ›</a>` : ""}`}`;
+        ${x.link && /^https:\/\//.test(x.link) ? `<a class="link" href="${esc(x.link)}" target="_blank" rel="noopener">${openIn(x.link)} ›</a>` : ""}`}`;
     }
     if (ro) return wrap;                                  // visitors: read-only, no note box
     const nt = h(`<div class="note"><label for="note-in">Note</label>

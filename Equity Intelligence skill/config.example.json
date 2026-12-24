@@ -1,6 +1,6 @@
 {
   "_note": "Copy to config.json. Add your own tickers under each market's stocks (see equity/core.py for the fields: symbol, yahoo, name, query, sector, aliases). No quantities or positions are needed.",
-  "model": "claude-sonnet-5-5",
+  "model": "claude-sonnet-5-6",
   "thesis_rollup_days": 7,
   "fast_model": "claude-haiku-5-5",
   "port": 8784,
@@ -90,9 +90,16 @@
     "reit_min_spread_pp": -0.5,
     "research": {
       "enabled": true,
-      "model": "claude-haiku-5-5",
-      "min_days": 7,
-      "cap_usd": 2.0
+      "auto_paid": false,
+      "case_model": "claude-sonnet-5-6",
+      "effort": "low",
+      "max_tokens": 7000,
+      "cap_usd": 2.0,
+      "refresh_days": 30,
+      "signal_days": 7,
+      "news_days": 7,
+      "retry_h": 6,
+      "max_paid_week": 3
     }
   }
 }

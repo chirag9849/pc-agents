@@ -75,7 +75,7 @@ DEFAULTS: dict = {
         "agent_list": "From my agents",
     },
     "claude": {
-        "model": "claude-opus-5-5",     # set "claude-haiku-5-5" to match Jarvis's cheaper tier
+        "model": "claude-opus-5-6",     # set "claude-haiku-5-5" to match Jarvis's cheaper tier
         "effort": "low",
         "max_body_chars": 6000,
         "lean_prompt": "shadow",        # "shadow" = measure a short task list for free, send the full list; "on" = send the short list; "off" = nothing (guardian/lean.py)
